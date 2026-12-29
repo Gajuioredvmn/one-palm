@@ -2,7 +2,7 @@ set -e; cd /home/claude/wx; python3 font.py >/dev/null 2>&1; rm -rf dist; mkdir 
 npx esbuild js/game.js --bundle --minify --format=iife --target=es2020 --outfile=dist/game.js --log-level=warning; cp web/game.html dist/index.html
 python3 - <<'P'
 import json,os,shutil,glob
-A='web/assets/'; L=set('cookie.webp hair.webp lit_c.webp lit_n.webp noise.webp r_bark.webp r_leaf.webp r_moss.webp r_rock.webp r_rockn.webp r_stone.webp r_stonen.webp r_veg.webp spray.webp t0.webp t1.webp t2.webp t3.webp t4.webp t5.webp t6.webp t7.webp m_boss.mp3 m_fight.mp3 m_main.mp3 m_mount.mp3 m_old.mp3 m_vil.mp3'.split())
+A='web/assets/'; L=set('cookie.webp hair.webp lit_c.webp lit_n.webp noise.webp r_bark.webp r_leaf.webp r_moss.webp r_rock.webp r_rockn.webp r_stone.webp r_stonen.webp r_veg.webp spray.webp t0.webp t1.webp t2.webp t3.webp t4.webp t5.webp t6.webp t7.webp m_boss.mp3 m_fight.mp3 m_main.mp3 m_mount.mp3 m_old.mp3 m_vil.mp3 voice.json'.split()); L|={os.path.basename(f) for f in glob.glob(A+'voice[0-9]*.mp3')}
 for c in 'boy lai he chief man woman kid master t1 t2 t3 f2 f3 g1 g2 g3 g4'.split(): L|={os.path.basename(f) for f in glob.glob(A+c+'_*')+[A+c+'.json']}
 L|={'boku.woff2','kai.woff2','ttl.png','skull.json','music.json','mo.json'}
 L={f for f in L if os.path.exists(A+f) and not f.endswith('.bin')}

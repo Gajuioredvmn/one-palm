@@ -6,7 +6,7 @@ WHO=os.environ.get('WHO','boy'); PM='macrodetails/'; UM=PM+'universal-male-young
 AV=[(PM+'asian-male-young',1)]
 CFG=dict(
  boy=dict(hd='j1',src='boy',s=.968,body=AV+[(UM+'averagemuscle-averageweight',.75),(UM+'averagemuscle-minweight',.25),(PM+'proportions/male-young-averagemuscle-averageweight-idealproportions',.8),(PM+'height/male-young-averagemuscle-averageweight-maxheight',.35)],
-   belt=.985,hem=.735,cuff=(.16,.16),neck=1.50,hair='tail',wrapR=1,rope=1,wt=[.50,.465,.395],skin=[.70,.585,.495],pal=dict(wrap=[[.115,.095,.070],[.20,.17,.13]],cord=[[.30,.225,.115],[.42,.33,.18]],sash=[[.035,.028,.024],[.07,.055,.045]])),
+   belt=.985,hem=.735,cuff=(.16,.16),neck=1.50,hair='tail',hero=1,wrapR=1,rope=1,wt=[.50,.465,.395],skin=[.70,.585,.495],pal=dict(wrap=[[.115,.095,.070],[.20,.17,.13]],cord=[[.30,.225,.115],[.42,.33,.18]],sash=[[.035,.028,.024],[.07,.055,.045]])),
  lai=dict(hd='y7',src='lai',s=.945,body=AV+[(UM+'averagemuscle-averageweight',.35),(UM+'averagemuscle-maxweight',.65)],belt=.80,hem=None,cuff=(-1,-1),neck=1.50,hair='cloth',wrapR=0,rope=0,skin=[.80,.71,.63],wt=[.52,.505,.47],pal=dict(coat=[[.055,.075,.10],[.10,.13,.17]],sash=[[.05,.06,.08],[.09,.11,.13]])),
  t1=dict(wrapL=1,hd='y3',src='t1',s=.955,body=AV+[(UM+'averagemuscle-minweight',.75),(UM+'averagemuscle-averageweight',.25),(PM+'height/male-young-averagemuscle-averageweight-maxheight',.3)],belt=.975,hem=.725,cuff=(.18,.18),neck=1.52,hair='mess',wrapR=1,rope=1,wt=[.75,.72,.68],pal=dict(coat=[[.12,.018,.012],[.20,.035,.02]],sash=[[.03,.024,.02],[.06,.05,.04]],cord=[[.22,.16,.09],[.32,.24,.14]],wrap=[[.20,.18,.145],[.32,.29,.24]])),
  t2=dict(hd='n5',val=.47,src='t2',s=1.0,body=AV+[(UM+'averagemuscle-maxweight',.55),(UM+'maxmuscle-maxweight',.45)],belt=.86,hem=None,cuff=(-1,-1),neck=1.49,hair='bun',wrapR=0,rope=0,wt=[.8,.77,.72]),
@@ -195,7 +195,9 @@ for sd in ['R']*CFG['wrapR']+['L']*CFG.get('wrapL',0):
     tt=A2['t'][T_f].mean(1); T_f=T_f[(tt>.56)&(tt<.985)]; A2,T_f=pick(A2,T_f); sp=(A2['t']*11+np.arctan2(A2['N'][:,1],A2['N'][:,2])/(2*np.pi))%1; A2['P']=A2['P']+A2['N']*(.0015+.0028*(1-sp))[:,None]; C,U2=wall(A2,T_f,A2['N'],0,-.006); O.add('wrist'+sd,C['P'],U2,C['W'],C['uv'],'wrap')
 # ================= 頭髮：先有蓬度，再有會飄的馬尾、瀏海、鬢髮 =================
 KC=np.array([0,1.752,.050]); K=Kit(bvh,KC,rng); WH=np.zeros(NB); WH[IX('head')]=1
+HERO=CFG.get('hero')
 hl=lambda az:np.interp(np.degrees(abs((az+np.pi)%(2*np.pi)-np.pi)),[0,20,38,52,66,80,95,110,135,180],[38,39,37,28,15,3,-6,-16,-32,-38])
+if HERO: hl=lambda az:np.interp(np.degrees(abs((az+np.pi)%(2*np.pi)-np.pi)),[0,20,38,52,66,80,95,110,135,180],[31,31.5,30,26,19,7,-4,-15,-32,-38])
 def lockS(name,az0,el0,ln,wd,sg,n=3,fwd=.0,curl=.0,side=0.):   # 一束會動的頭髮
     NW=11; D_=K.dirv(az0,np.radians(el0)); r0=K.C+D_*(K.rad(D_)+.010); P=np.zeros((NW,2,3)); Xr=np.zeros((NW,2,2)); pin=np.zeros((NW,2)); tg=np.array([np.cos(az0),0,-np.sin(az0)]); out=D_*np.array([1,0,1]); out/=np.linalg.norm(out)+1e-9; p=r0.copy(); L_=0
     for j in range(NW):
@@ -210,7 +212,7 @@ HM=CFG['hair']
 if HM in('tail','mess','bun','cloth'):
     kn=K.dirv(np.pi,np.radians(44 if HM=='tail' else 58)); vol=1.75 if HM=='tail' else 1.35
     K.cap(kn,hl,[(0,.007*vol,230),(4,.0115*vol,120),(12,.0130*vol,62),(22,.0115*vol,48),(36,.009*vol,30)],full=True,mess=2.4 if HM!='cloth' else 1.2,fine=True); Kp=K.C+kn*(K.rad(kn)+.010)
-    tuft(90 if HM=='mess' else 46,-np.pi,np.pi,(6,34),(.05,.11),1.0)
+    tuft(90 if HM=='mess' else 46,-np.pi,np.pi,(6,34),(.05,.11),1.0) if not HERO else tuft(26,.9,2*np.pi-.9,(8,30),(.04,.08),.8)
 if HM=='none':
     kn=K.dirv(np.pi,np.radians(30)); K.cap(kn,hl,[(0,.0030,200),(5,.0048,110),(14,.0050,60)],full=True,mess=1.1,fine=True)
 if HM=='tail':
@@ -218,12 +220,12 @@ if HM=='tail':
     ex=np.array([1.,0,0]); ez=np.cross(ex,kn)
     for i in range(34):
         t=i/34*2*np.pi; p=[];n=[]
-        for k_ in range(7): u=k_/6; r_=.021+.008*np.sin(u*np.pi*.5)+.012*u*u; q=Kp+(ex*np.sin(t)+ez*np.cos(t))*r_+kn*(.002+.055*u); p.append(q); n.append(ex*np.sin(t)+ez*np.cos(t))
+        for k_ in range(7): u=k_/6; r_=.021+.008*np.sin(u*np.pi*.5)+.012*u*u; q=Kp+(ex*np.sin(t)+ez*np.cos(t))*r_+kn*(.002+(.040 if HERO else .055)*u); p.append(q); n.append(ex*np.sin(t)+ez*np.cos(t))
         K.H.add(p,n,np.linspace(.013,.016,7),0,1,rng.integers(0,4),rng.uniform(.85,1.1))
     # 馬尾：從頭頂後方噴出來再垂下去，寬、厚、分層
-    NU,NW=11,18; np_=4; P=np.zeros((NW,NU,3)); Xr=np.zeros((NW,NU,2)); pin=np.zeros((NW,NU)); base=Kp+kn*.050; ln=CFG.get('tail',.50)
+    NU,NW=11,18; np_=4; P=np.zeros((NW,NU,3)); Xr=np.zeros((NW,NU,2)); pin=np.zeros((NW,NU)); base=Kp+kn*(.016 if HERO else .050); ln=CFG.get('tail',.50)
     for i in range(NU):
-        u=1-i/(NU-1)*2; p=base+ex*u*.011;
+        u=1-i/(NU-1)*2; p=base+ex*u*(.013 if HERO else .011);
         for j in range(NW):
             v=j/(NW-1);
             if j: st=ln/(NW-1); dr=kn*(1.-v)**3*1.25+np.array([u*.62*(1-v)**1.2,-.30-1.15*min(1,v*2.2),-.55*(1-v)]); dr/=np.linalg.norm(dr); p=p+dr*st
@@ -234,7 +236,25 @@ if HM=='tail':
     for layer,(n,off,v0,v1) in enumerate(((26,-.030,(.0,.10),(.50,.90)),(32,-.014,(.0,.10),(.62,1.)),(36,.002,(.0,.08),(.66,1.)),(36,.017,(.0,.06),(.60,1.)),(30,.032,(.0,.05),(.42,.90)))):
         for i in range(n): u=(i+rng.uniform(.1,.9))/n; G_.append([u,np.clip(u+(.5-u)*rng.uniform(-.35,.75)+rng.uniform(-.14,.14),.0,1.),rng.uniform(*v0),rng.uniform(*v1),rng.uniform(.018,.034),off+rng.uniform(-.004,.005),int(rng.integers(0,4)),rng.uniform(.80,1.14)])
     sheet('hairB',P,Xr,pin,np.tile(WH,(NW,NU,1)),'hair','hair',cards=np.array(G_),k=dict(bend=.16,air=2.3,drag=.85,th=.016))
-if HM in('tail','mess'):
+if HERO:   # 主角：偏分的厚瀏海，兩層往兩邊帶，鬢角蓋住太陽穴；外面幾束會飄
+    PT=.13; sm=lambda t:t*t*(3-2*t)
+    def bang(a0,e0,a1,e1,lift,w,sh=1.,m=12,wv=0.):
+        p=[];n=[]
+        for q in range(m):
+            t=q/(m-1); az=a0+(a1-a0)*(t**.85)+wv*np.sin(t*5.)*t; el=e0+(e1-e0)*(t**1.25); D_=K.dirv(az,np.radians(el)); base=max(K.rad(D_),K.rad(K.dirv(az*.96,np.radians(el+5)))-.004); p.append(K.C+D_*(base+.0065+lift*np.sin(np.pi*min(1,t*1.12+.06))**.8+.0035*t)); n.append(D_)
+        t=np.linspace(0,1,m); K.H.add(p,n,np.interp(t,[0,.25,.7,1],[w*.75,w,w*.86,w*.30]),.0,1.,int(rng.integers(0,3)),sh,1.,.5,.48)
+    for sg in (1,-1):
+        for lay,(n_,lift,w,e_in) in enumerate(((15,.0035,.030,9),(14,.0085,.028,13),(11,.0130,.024,17))):
+            for i in range(n_):
+                u=(i+rng.uniform(.15,.85))/n_; a0=PT+sg*(.02+1.12*u**1.05)*(1. if sg<0 else .92); sw=(.16+.40*np.sin(np.pi*min(1,u*1.25+.10))) if sg<0 else (.14+.34*np.sin(np.pi*min(1,u*1.3+.10))); a1=a0+sg*sw+rng.uniform(-.05,.05)
+                e1=np.interp(u,[0,.18,.42,.70,1],[15,11,7,0,-20])+rng.uniform(-4.,5.)+(3.5*lay if u<.5 else 0); bang(a0,hl(a0)+e_in+rng.uniform(-2,2),a1,e1,lift*rng.uniform(.8,1.25),w*rng.uniform(.8,1.12),rng.uniform(.84,1.14),wv=rng.uniform(-.05,.05))
+    for i in range(16):   # 分線兩邊往上翻一點再落下，頭頂才不會扁
+        a0=PT+rng.uniform(-.9,.8); sg=1 if a0>PT else -1; bang(a0,58+rng.uniform(-6,8),a0+sg*rng.uniform(.10,.30),hl(a0)-rng.uniform(4,16),.0165*rng.uniform(.8,1.2),.026,rng.uniform(.9,1.15))
+    def lockW(name,az,el,ln,wd,n_,side,fwd,curl,w=(.017,.027)):
+        lockS(name,az,el,ln,wd,np.sign(az),n=n_,fwd=fwd,curl=curl,side=side); c=S[-1]['ex']['cards'] if isinstance(S[-1],dict) else None
+        c[:,4]=rng.uniform(*w,len(c)); c[:,6]=rng.integers(0,3,len(c)); c[:,5]=np.linspace(-.004,.010,len(c)); S[-1]['ex']['k']=dict(rg=.012); c[:,4]*=.62 if abs(az)>1.2 else .85
+    for q,(az,el,ln,wd,sd,n_,cu) in enumerate(((.40,42,.130,.024,1.25,5,.10),(.80,33,.150,.026,.95,6,.06),(-.22,43,.130,.024,-1.5,5,-.10),(-.52,40,.150,.026,-1.25,6,-.08),(-.90,30,.165,.026,-.85,6,-.05),(1.34,12,.165,.018,-.10,5,.04),(-1.34,12,.155,.018,.10,5,-.04))): lockW(f'lk{q}',az,el,ln,wd,n_,sd,.10,cu)
+elif HM in('tail','mess'):
     k0=1.0 if HM=='tail' else 1.15
     for q,(az,el,ln,wd,sd,n_) in enumerate(((.10,46,.17,.020,1.5,7),(.26,43,.18,.022,1.25,8),(.46,39,.20,.022,.95,8),(.70,32,.23,.022,.45,7),(-.05,47,.15,.018,-1.5,6),(-.22,44,.17,.022,-1.35,8),(-.42,40,.19,.022,-1.0,8),(-.66,33,.22,.022,-.5,7),(1.12,14,.30,.020,.05,7),(-1.12,14,.28,.020,-.05,7),(1.34,2,.24,.016,.0,5),(-1.34,2,.25,.016,.0,5))): lockS(f'lk{q}',az,el,ln*k0,wd,np.sign(az),n=n_,fwd=.10,curl=.12*np.sign(sd or 1),side=sd)
 if HM in('mess','bun','cloth'): K.bun(Kp,kn,.024 if HM!='bun' else .027,.046)

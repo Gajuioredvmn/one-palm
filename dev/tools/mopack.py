@@ -10,4 +10,4 @@ if __name__=='__main__':
     exec(open('moset_list.py').read()); K=dict(moset.OUT)
     with ProcessPoolExecutor(2) as ex:
         for r in ex.map(one,ALL,chunksize=4): K.update(r)
-    moset.OUT.clear(); act('b_idle','l_cheer',2.70,3.35,loop=1,fade=.5); act('b_idle2','l_scratch',3.05,3.45,loop=1,fade=.45) if 0 else None; K.update(moset.OUT); moset.OUT.clear(); moset.OUT.update(K); save()
+    moset.OUT.clear(); import authored; authored.all_(); K.update(moset.OUT); moset.OUT.clear(); moset.OUT.update(K); save()

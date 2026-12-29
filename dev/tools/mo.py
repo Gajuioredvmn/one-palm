@@ -60,10 +60,10 @@ def load(name,a=0,b=None,head=None,cal=(0,0,0),fps_=30,mir=False,sm=5):
         e=smooth(e*np.clip(en/(.06*la),0,1)+np.array([sg*.25,-.1,-1])*(1-np.clip(en/(.06*la),0,1)),9)
         hR=np.swapaxes(ch,1,2)@gr(S+'Hand'); fa=tc(J(S+'Hand')-J(S+'ForeArm')); fa/=np.linalg.norm(fa,axis=1,keepdims=True); f=hR[:,:,0]*sg; f=f*.6+fa*.4; f/=np.linalg.norm(f,axis=1,keepdims=True); nn=-hR[:,:,1]; nn-=(nn*f).sum(1,keepdims=True)*f; nn/=np.linalg.norm(nn,axis=1,keepdims=True); H[s_]=np.c_[Sm+w,f,nn,e]
         # 腳
-        A,Tt=W(J(S+'Foot')),W(J(S+'ToeBase')); v=Tt-A; v0=(T0[ix[S+'ToeBase']]-T0[ix[S+'Foot']]); hz=np.hypot(v[:,0],v[:,2]); yw=np.unwrap(np.arctan2(v[:,0],v[:,2]))/D; pit=(np.arctan2(-v[:,1],np.maximum(hz,.02))-np.arctan2(-v0[1],np.hypot(v0[0],v0[2])))/D
+        A,Tt=W(J(S+'Foot')),W(J(S+'ToeBase')); v=Tt-A; v0=(T0[ix[S+'ToeBase']]-T0[ix[S+'Foot']]); sd=gr(S+'Foot')[:,:,0]; y0_=np.arctan2(v0[0],v0[2]); yw=np.unwrap(np.arctan2(-sd[:,2],sd[:,0]))/D+y0_/D; yw=yw-360*np.round(np.median(yw)/360); _y=yw*D; vf=v[:,0]*np.sin(_y)+v[:,2]*np.cos(_y); pit=np.unwrap(np.arctan2(-v[:,1],vf))/D-np.arctan2(-v0[1],np.hypot(v0[0],v0[2]))/D; pit=pit-360*np.round(np.median(pit)/360)
         A=A.copy(); A[:,1]+=ah-ank; ft=HJ['toe'+s_]-HJ['foot'+s_]; L=np.hypot(ft[0],ft[2]); y=yw*D; fwd=np.stack([np.sin(y),0*y,np.cos(y)],1); up_=np.array([0,1.,0]); pv=np.where((pit>0)[:,None],fwd*L-up_*(ah-.02),-fwd*.05-up_*(ah-.02)); p=pit*D; # 繞側軸轉
         side=np.stack([np.cos(y),0*y,-np.sin(y)],1); rot=pv*np.cos(p)[:,None]+np.cross(side,pv)*np.sin(p)[:,None]; B=A-pv+rot; 
-        kn=J(S+'Leg')@Q.T*k; hpj=J(S+'UpLeg')@Q.T*k; an=J(S+'Foot')@Q.T*k; ln=an-hpj; ln/=np.linalg.norm(ln,axis=1,keepdims=True); kv=kn-hpj; kv-=(kv*ln).sum(1,keepdims=True)*ln; km=np.linalg.norm(kv,axis=1); ky=np.unwrap(np.arctan2(kv[:,0],kv[:,2]))/D; ky=((ky-yw+180)%360)-180; ky=np.clip(ky,-35,35)*np.clip(km/.06,0,1)
+        kn=J(S+'Leg')@Q.T*k; hpj=J(S+'UpLeg')@Q.T*k; an=J(S+'Foot')@Q.T*k; ln=an-hpj; ln/=np.linalg.norm(ln,axis=1,keepdims=True); kv=kn-hpj; kv-=(kv*ln).sum(1,keepdims=True)*ln; km=np.linalg.norm(kv,axis=1); ky=np.unwrap(np.arctan2(kv[:,0],kv[:,2]))/D; ky=((ky-yw+180)%360)-180; ky=np.clip(ky,-48,48)*np.clip(km/.05,0,1)
         H['ft'+s_]=np.c_[B[:,0],B[:,1]-ah,B[:,2],yw,pit,0*pit,ky]; H['toe'+s_]=Tt
     C.clav=np.stack(cl,1); C.hL,C.hR,C.ftL,C.ftR=H['L'],H['R'],H['ftL'],H['ftR']; C.name=name; C.fps=fps; C.k=k
     for q in('root','spine','head','clav','hL','hR','ftL','ftR'): setattr(C,q,smooth(getattr(C,q),sm))

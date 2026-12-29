@@ -1,20 +1,20 @@
 // 招式表：每一種打法是一整套不同的身法。tc＝打到的時刻；d＝出手的手；z＝適合打哪裡
 import { D, clamp, lerp, ss, add, sub, mul, norm, len } from './m.js'; import * as CL from './clip.js'; import { surfH } from './world.js'; import { rotY, yawTo, fwd, rgt } from './pawn.js';
 export const PALM = {
-  clumsy: { n: 'h_clumsy', t0: .30, tc: .93, te: 1.95, z: ['face', 'chest'], w: 1.1, nm: '亂拍' },
-  step: { n: 'h_twostep', t0: .55, tc: 1.62, te: 2.4, z: ['chest', 'face'], nm: '進步推掌', w: 1.35 },
-  push: { n: 'h_push', t0: 0, tc: .60, te: 1.9, z: ['belly', 'chest'], nm: '撲步送掌', w: .85 },
-  sink: { n: 'h_belly', t0: 0, tc: .38, te: 1.1, z: ['belly'], nm: '沉馬撞腹', w: .8 },
-  inch: { n: 'h_inch', mir: 1, t0: .62, tc: 1.02, te: 2.0, z: ['chest', 'belly'], nm: '寸勁', w: .8 },
-  stomp: { n: 'h_stomp', mir: 1, t0: .10, tc: 1.62, te: 2.3, z: ['chest'], nm: '震腳', w: 1.5 },
-  rise: { n: 'h_chin', t0: .95, tc: 1.40, te: 2.35, z: ['chin'], nm: '撩下巴', w: .9 },
-  duck: { n: 'h_duck', t0: .10, tc: .50, te: 1.5, z: ['ribL', 'belly'], nm: '鑽腋', w: .9 },
-  side: { n: 'h_side', mir: 1, t0: .12, tc: .92, te: 1.6, z: ['ribR', 'chest'], nm: '閃身橫打', w: 1.05 },
-  chop: { n: 'h_chop', t0: .40, tc: 1.03, te: 1.75, z: ['sholL'], nm: '劈肩', w: .95 },
-  spin: { n: 'h_spin', t0: .95, tc: 1.87, te: 2.75, z: ['chest', 'face'], nm: '轉身掌', w: 1.1 },
-  turn: { n: 'h_turn', t0: .10, tc: 1.42, te: 2.0, z: ['chest', 'back'], nm: '回身掌', w: 1.45 },
-  low: { n: 'h_low', mir: 1, t0: .50, tc: 1.32, te: 2.2, z: ['belly'], nm: '仆步撩陰', w: 1.0 },
-  drunk: { n: 'h_drunk', t0: .55, tc: 1.80, te: 2.6, z: ['ribL', 'chest'], nm: '醉步掌', w: 1.1 }
+  clumsy: { n: 'h_clumsy', t0: 0, tc: 0.64, te: 1.7, z: ['face', 'chest'], w: 1.1, nm: '亂拍' },
+  step: { n: 'h_twostep', t0: 0, tc: 0.8, te: 1.5, z: ['chest', 'face'], nm: '進步推掌', w: 1.0 },
+  push: { n: 'h_push', t0: 0, tc: 0.47, te: 1.35, z: ['belly', 'chest'], nm: '搶步送掌', w: 0.85 },
+  sink: { n: 'h_belly', t0: 0, tc: 0.46, te: 1.2, z: ['belly'], nm: '沉馬撞腹', w: 0.8 },
+  inch: { n: 'h_inch', t0: 0, tc: 0.76, te: 1.45, z: ['chest', 'belly'], nm: '寸勁', w: 0.9 },
+  stomp: { n: 'h_stomp', t0: 0, tc: 0.99, te: 1.85, z: ['chest'], nm: '震腳', w: 1.35 },
+  rise: { n: 'h_chin', t0: 0, tc: 0.68, te: 1.45, z: ['chin'], nm: '撩下巴', w: 0.95 },
+  duck: { n: 'h_duck', t0: 0, tc: 0.53, te: 1.35, z: ['ribL', 'belly'], nm: '鑽腋', w: 0.9 },
+  side: { n: 'h_side', t0: 0, tc: 0.6, te: 1.35, z: ['ribR', 'chest'], nm: '閃身橫打', w: 0.95 },
+  chop: { n: 'h_chop', t0: 0, tc: 0.7, te: 1.5, z: ['sholL'], nm: '劈肩', w: 1.0 },
+  spin: { n: 'h_spin', t0: 0, tc: 0.88, te: 1.75, z: ['chest', 'face'], nm: '轉身掌', w: 1.1 },
+  turn: { n: 'h_turn', t0: 0, tc: 0.96, te: 1.85, z: ['chest', 'back'], nm: '回身掌', w: 1.2 },
+  low: { n: 'h_low', t0: 0, tc: 0.9, te: 1.65, z: ['belly'], nm: '仆步穿掌', w: 1.05 },
+  drunk: { n: 'h_drunk', t0: 0, tc: 1.28, te: 2.05, z: ['ribL', 'chest'], nm: '醉步掌', w: 1.2 }
 };
 // 被打的反應：t0＝動作裡「中」的那一刻；fall 0 站著 1 仰躺 2 趴 3 跪
 export const REACT = {

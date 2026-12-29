@@ -8,6 +8,7 @@
 | 村民、老人、小時候的主角 | Meshy 生成，再換到遊戲骨架、另外加上臉部表情 | Meshy 付費方案，可商用 |
 | 動作 | CMU Graphics Lab Motion Capture Database（mocap.cs.cmu.edu，NSF EIA-0196217）、Meshy 動作庫、自己做的 | 可自由使用／Meshy 付費方案 |
 | 配樂 | Suno 生成，六首 | Suno 付費方案 |
+| 配音（全部角色、旁白） | VoxCPM2（OpenBMB）本機生成，聲音是用文字描述做出來的，沒有模仿真人 | Apache-2.0（`dev/licenses/VoxCPM-Apache-2.0.txt`） |
 | 手 | whorl-hand | MIT（`dev/licenses/whorl-hand-MIT.txt`） |
 | 岩石、石板、苔蘚、落葉貼圖 | Poly Haven、ambientCG（賽車專案 tiger-pass 用的） | CC0 |
 | 標題字、按鈕字 | Yuji Boku（佑字 樸），只留用到的字 | SIL Open Font License 1.1 |
