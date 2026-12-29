@@ -1,0 +1,141 @@
+// 角色：讀檔、材質、布料、頭髮的顯示
+import * as THREE from 'three';
+import { U, COMMON, LIT, SKINV, SHEETV } from './glsl.js';
+import { FACE_VERT, FACE_UV, FACE_PAINT, Face } from './face.js'; import { Rig } from './rig.js'; import { qr } from './m.js'; import { Cloth } from './cloth.js';
+const V3 = (r, g, b) => new THREE.Vector3(r, g, b), V4 = (a, b, c, d) => new THREE.Vector4(a, b, c, d);
+//            底色               花紋色            粗糙 花紋粗糙 金屬 花紋金屬  貼圖層 每公尺幾格 絨光 透光
+const MT = {
+  robe: [[.118, .172, .200], [.185, .262, .295], .66, .36, 0, 0, 1, 6.2, .55, .42], trim: [[.012, .020, .042], [.62, .62, .63], .60, .34, 0, .75, 2, 9.5, .3, .05], white: [[.52, .505, .465], [.52, .505, .465], .8, .8, 0, 0, 0, 24, .4, .5], brocade: [[.014, .022, .046], [.17, .19, .24], .55, .32, 0, .6, 3, 9, .3, 0],
+  silver: [[.74, .74, .76], [.40, .40, .43], .27, .5, 1, 1, 5, 12, 0, 0], leather: [[.040, .020, .011], [.075, .038, .020], .52, .42, 0, 0, 4, 7, 0, 0], jade: [[.12, .40, .25], [.2, .5, .33], .12, .12, 0, 0, 0, 1, 0, .8], trouser: [[.017, .021, .029], [.02, .025, .034], .85, .8, 0, 0, 0, 20, .4, 0],
+  boot: [[.013, .012, .013], [.022, .020, .020], .5, .42, 0, 0, 4, 5, .1, 0], sole: [[.42, .39, .33], [.42, .39, .33], .9, .9, 0, 0, 0, 20, 0, 0], lacquer: [[.012, .007, .008], [.02, .01, .01], .16, .16, 0, 0, 0, 1, 0, 0], wrap: [[.030, .048, .070], [.07, .10, .135], .8, .55, 0, 0, 6, 16, .2, 0],
+  coat: [[.024, .018, .015], [.048, .035, .026], .88, .8, 0, 0, 7, 6, .35, .12], vest: [[.052, .016, .012], [.088, .026, .018], .82, .7, 0, 0, 7, 8, .4, .1], sash: [[.105, .020, .011], [.155, .036, .017], .75, .6, 0, 0, 7, 10, .5, .2], iron: [[.42, .41, .40], [.20, .19, .18], .36, .62, 1, 1, 5, 7, 0, 0], fur: [[.017, .012, .009], [.030, .021, .015], .95, .9, 0, 0, 4, 9, 1, .2], steel: [[.60, .61, .63], [.52, .53, .55], .24, .34, 1, 1, 5, 1.2, 0, 0], cord: [[.13, .02, .012], [.2, .04, .02], .7, .6, 0, 0, 6, 30, .3, .1]
+}, MN = Object.keys(MT);
+let TA = null;
+export const matU = () => ({ mA: { value: MN.map(k => V4(...MT[k][0], MT[k][2])) }, mB: { value: MN.map(k => V4(...MT[k][1], MT[k][3])) }, mC: { value: MN.map(k => V4(MT[k][4], MT[k][5], MT[k][6], MT[k][7])) }, mD: { value: MN.map(k => V4(MT[k][8], MT[k][9], 0, 0)) } });
+async function bin(u) { const r = await fetch(u); if (!r.ok) throw Error(u + ' ' + r.status); const s = atob((await r.json()).b64), n = s.length, o = new Uint8Array(n); for (let i = 0; i < n; i++) o[i] = s.charCodeAt(i); return o.buffer; }
+export async function img(u) { const r = await fetch(u); if (!r.ok) throw Error(u + ' ' + r.status); return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); }
+export async function tex(u, o = {}) { const t = new THREE.Texture(await img(u)); t.flipY = false; t.colorSpace = o.srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = o.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.anisotropy = o.an || 4; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; }
+export async function fabrics(base) {
+  const n = 8, S = 512, d = new Uint8Array(S * S * 4 * n), I = await Promise.all([...Array(n)].map((_, i) => img(`${base}t${i}.webp`))), c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true }); I.forEach((im, i) => { g.drawImage(im, 0, 0, S, S); d.set(g.getImageData(0, 0, S, S).data, i * S * S * 4); });
+  TA = new THREE.DataArrayTexture(d, S, S, n); TA.wrapS = TA.wrapT = THREE.RepeatWrapping; TA.minFilter = THREE.LinearMipmapLinearFilter; TA.magFilter = THREE.LinearFilter; TA.generateMipmaps = true; TA.anisotropy = 8; TA.needsUpdate = true; return TA;
+}
+const GASH = /*glsl*/`uniform vec4 uGa[6],uGb[6]; float gashD(out float st){ float g=0.; st=0.; for(int i=0;i<6;i++){ if(uGb[i].w<=0.) continue; if(vB0.z<.0) continue; vec3 a=vec3(uGa[i].xy,0.),b=vec3(uGb[i].xy,0.),q=b-a,r=vec3(vB0.xy,0.)-a; float t=clamp(dot(r,q)/max(dot(q,q),1e-6),0.,1.); float d=length(r-q*t),w=uGa[i].w*(.25+.9*sin(3.14159*clamp(t*.96+.02,0.,1.)))*(.75+.5*vn(vB0.xy*90.+float(i)*7.)); g=max(g,uGb[i].w*smoothstep(w*1.12,w*.72,d)); float e=w*3.4+.012+.03*vn(vB0.xy*38.+3.)*step(.2,t); vec3 dr=r-q*t; float dd=length(dr*vec3(1.,dr.y<0.?.42:1.,1.)); st=max(st,uGb[i].w*smoothstep(e,e*.25,dd)); } return g; }
+`;
+// 掌壓在身上：以掌為中心往外拉出去的褶線、掌邊的暗影
+const CREASE = /*glsl*/`uniform vec4 uDn[2]; uniform vec4 uDd; float crease(vec3 vP){ float s=0.; for(int i=0;i<2;i++){ float k=min(1.,uDn[i].w/.040); if(k<=0.) continue; vec3 q=vP-uDn[i].xyz; float al=dot(q,uDd.xyz); if(al>.14) continue; q-=uDd.xyz*al; float r=length(q); if(r>.34) continue; vec3 e=normalize(cross(uDd.xyz,vec3(0.,1.,0.))); float a=atan(q.y,dot(q,e)),w=a*5.5+1.7*sin(a*2.+1.)+r*5.; float l=pow(1.-abs(sin(w)),5.)*smoothstep(.060,.095,r)*smoothstep(.31,.12,r); float c=smoothstep(.125,.070,r)*.55; s=max(s,k*max(l*.85,c)); } return s; }
+`;
+const CLOTHF = /*glsl*/`
+#ifndef SHEET
+in vec3 vB0;
+${GASH}
+${CREASE}
+#endif
+uniform vec4 uKey; uniform vec3 uKeyC; vec3 keyL(vec3 n){ float d=max(dot(n,uKey.xyz)*.66+.34,0.); return uKeyC*uKey.w*d*d*1.42; }
+uniform sampler2DArray uTA; uniform vec4 mA[${MN.length}],mB[${MN.length}],mC[${MN.length}],mD[${MN.length}]; uniform float uTear;
+in vec3 vP,vN; in vec2 vUv; flat in int vM; in float vAO; in vec4 vE;
+#ifdef SHEET
+in float vPl;
+#endif
+layout(location=0) out vec4 o;
+mat3 cotan(vec3 N,vec3 p,vec2 uv){ vec3 dp1=dFdx(p),dp2=dFdy(p); vec2 du1=dFdx(uv),du2=dFdy(uv); vec3 a=cross(dp2,N),b=cross(N,dp1); vec3 T=a*du1.x+b*du2.x,B=a*du1.y+b*du2.y; float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20)); return mat3(T*m,B*m,N); }
+void main(){
+  int m=vM; vec2 uv=vUv; vec3 n=normalize(vN); bool back=!gl_FrontFacing; float side=back?-1.:1.;
+#ifdef SHEET
+  float pl=0.,plA=0.; if(vPl>.5){ float w=vUv.x+.012*sin(vUv.y*5.+vUv.x*9.)+.02*vn(vUv*vec2(3.,1.5)); float f=mix(1.,.22,smoothstep(0.,.62,vUv.y)); float ph=w*112.+1.8*sin(w*23.); pl=cos(ph)*.42*f; plA=(.5-.5*sin(ph))*.30*f; }
+  // 布邊鑲滾邊：vE＝到左邊、右邊、下襬的距離（公尺）
+  float eb=min(min(vE.x,vE.y),vE.z); float bw=vE.w; 
+  if(uTear>0.){ float q=vn(vUv*13.)+.45*vn(vUv*41.); if(q<uTear*1.5*smoothstep(.75,.15,length(vUv-vec2(.62,.42)*vec2(1.,1.))/.55)) discard; }
+  if(back){ n=-n; if(m==0&&vUv.y>(vPl>.5?.05:.30)) m=${MN.indexOf('white')}; }
+  if(eb<bw||(vE.y<.014&&vE.x>8.)){ m=${MN.indexOf('trim')}; bool hem=vE.z<min(vE.x,vE.y); uv=vec2(hem?vUv.x:vUv.y,1.-eb/bw); if(vE.y<.014&&vE.x>8.) uv=vec2(vUv.x,.93); if(back) m=${MN.indexOf('trim')}; }
+#else
+  if(back) n=-n;
+#endif
+  vec4 A=mA[m],B=mB[m],C=mC[m],Dd=mD[m]; vec2 tu=uv*C.w; if(int(C.z)==2) tu=vec2(uv.x*C.w,clamp(uv.y,.004,.996)); vec3 t=texture(uTA,vec3(tu,C.z)).xyz; float k=t.z; vec3 tn=vec3(t.xy*2.-1.,0.); tn.z=sqrt(max(.05,1.-dot(tn.xy,tn.xy)));
+  vec3 V=normalize(cameraPosition-vP); float far=smoothstep(2.,9.,length(cameraPosition-vP)); tn.xy*=mix(.55,.10,far)*(int(C.z)==1||int(C.z)==0?.55:1.)*(C.x>.5&&C.w<2.?.22:1.); vec3 N=normalize(cotan(n,-V*1.,tu)*normalize(tn)); if(any(isnan(N))) N=n; if(dot(N,V)<.0) N=normalize(N+V*(.02-dot(N,V)));
+  vec3 al=mix(A.rgb,B.rgb,k); float ro=mix(A.a,B.a,k),me=mix(C.x,C.y,k),sh=Dd.x,tr=Dd.y; float ao=vAO;
+#ifdef SHEET
+  if(vPl>.5){ mat3 Mc=cotan(n,-V,vUv); N=normalize(N+Mc[0]*pl*(back?-1.:1.)); if(any(isnan(N))) N=n; ao*=1.-plA; }
+#endif
+  al*=mix(1.,.93+.14*vn(uv*7.),.8*(1.-me));
+#ifndef SHEET
+  { float st,g=gashD(st); al=mix(al,al*vec3(.40,.09,.07)+vec3(.030,.001,.001),st*.80); ro=mix(ro,.42,st*.6); al=mix(al,vec3(.060,.004,.003),g); ao*=1.-.55*g; me*=1.-g; float cr=crease(vP); ao*=1.-.75*cr; al*=1.-.45*cr; }
+#endif
+  vec3 L=uSun; vec3 S=sunAt(vP,n); float nl=max(dot(N,L),0.); vec3 F0=mix(vec3(.04),al,me); float fr=pow(1.-max(dot(N,V),0.),5.); vec3 df=al*(1.-me);
+  vec3 c=df*((amb(N)*(uMap>.5?1.:.86)+keyL(N))*ao+S*nl/PI*1.15); c+=keyL(N)*F0*.25*ao; c+=min(S*nl*ggx(N,V,L,ro)*F0,vec3(1.05)); vec3 R=reflect(-V,N); c+=envc(R,ro)*(F0+(max(vec3(1.-ro),F0)-F0)*fr)*ao*mix(.7,1.25,me);
+  float rim=pow(1.-max(dot(N,V),0.),3.); c+=al*sh*rim*(amb(N)*1.1+S*.10)*ao;                          // 布面的絨光
+  c+=(al*.8+.03)*S*pow(1.-max(dot(n,V),0.),2.6)*smoothstep(-.55,.35,dot(n,L))*max(dot(-V,L),0.)*.42*mix(.5,1.,ao); // 逆光勾邊
+  float bl=max(dot(-N,L),0.); c+=df*tr*S*bl*.36*(.6+.6*pow(max(dot(-V,L),0.),3.));                     // 逆光透過薄布
+  c=fog(c,vP,cameraPosition); o=vec4(c,1.); }`;
+const SKINF = /*glsl*/`uniform vec4 uKey; uniform vec3 uKeyC; vec3 keyL(vec3 n){ float d=max(dot(n,uKey.xyz)*.66+.34,0.); return uKeyC*uKey.w*d*d*1.42; }
+uniform sampler2D uB,uNm; uniform vec3 uTint; uniform vec4 uF[11]; uniform vec4 uE[6]; uniform vec3 uLid; in vec3 vP,vN,vR,vBP; in vec2 vUv; in vec4 vC; layout(location=0) out vec4 o;
+vec3 lin(vec3 c){ return pow(c,vec3(2.2)); }
+mat3 cotan(vec3 N,vec3 p,vec2 uv){ vec3 dp1=dFdx(p),dp2=dFdy(p); vec2 du1=dFdx(uv),du2=dFdy(uv); vec3 a=cross(dp2,N),b=cross(N,dp1); vec3 T=a*du1.x+b*du2.x,B=a*du1.y+b*du2.y; float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20)); return mat3(T*m,B*m,N); }
+
+#define vB0 vR
+${GASH}
+${CREASE}
+void main(){ vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; vec3 V=normalize(cameraPosition-vP); vec2 vMapUv=vUv; ${FACE_UV} vec4 diffuseColor=vec4(lin(texture(uB,fUv).rgb),1.); if(vC.r<.9){ ${FACE_PAINT} } vec3 tc=diffuseColor.rgb,tn=texture(uNm,vUv).xyz*2.-1.; float tb=clamp(vC.r,0.,1.); vec3 al=mix(tc,lin(uTint),tb); 
+  float fr_=vn(vR.xy*260.)*.5+vn(vR.zy*520.)*.5; al*=.95+.10*fr_; al*=mix(vec3(1.),vec3(1.06,.93,.88),tb*vC.g);
+  tn.xy*=(1.-tb)*.8; vec3 N=n; if(tb<.98){ mat3 M=cotan(n,-V,vUv); N=normalize(M*vec3(tn.xy,max(tn.z,.2))); if(any(isnan(N))) N=n; } if(dot(N,V)<0.) N=normalize(N+V*(.02-dot(N,V)));
+  vec3 L=uSun,S=sunAt(vP,n); float d=dot(N,L); vec3 w=vec3(.16,.09,.065),df=max((vec3(d)+w)/(1.+w)/(1.+w),0.); float ao=vC.b*vC.a; { float cr=crease(vP); ao*=1.-.6*cr; al*=1.-.35*cr; } vec3 a=amb(N)*ao; a=mix(a,amb(normalize(N+V*.6))*ao,.35);
+  vec3 c=al*((a+keyL(N)*ao)*vec3(1.08,1.,.96)+S*df/PI*1.1); float ro=mix(.46,.56,tb); c+=S*max(d,0.)*(ggx(N,V,L,ro)*.80+ggx(N,V,L,.30)*.20*(1.-tb))*mix(.030,.016,tb); float f=pow(1.-max(dot(N,V),0.),5.); c+=envc(reflect(-V,N),.45)*(.028+.35*f)*ao;
+  c+=(al*vec3(1.,.72,.55)+.02)*S*pow(1.-max(dot(n,V),0.),2.6)*smoothstep(-.55,.35,dot(n,L))*max(dot(-V,L),0.)*.40*ao;
+  c+=al*vec3(1.,.32,.16)*S*pow(max(dot(-V,L),0.),2.)*max(dot(-n,L),0.)*.03; c=fog(c,vP,cameraPosition); o=vec4(c,1.); }`;
+// 手：掌紋、指節皺褶、青筋、指甲都在貼圖裡；指甲亮、掌心微微透紅
+const HANDF = /*glsl*/`uniform vec4 uKey; uniform vec3 uKeyC; vec3 keyL(vec3 n){ float d=max(dot(n,uKey.xyz)*.66+.34,0.); return uKeyC*uKey.w*d*d*1.42; }
+uniform sampler2D uHb,uHn; in vec3 vP,vN; in vec2 vUv; layout(location=0) out vec4 o;
+mat3 cotan(vec3 N,vec3 p,vec2 uv){ vec3 dp1=dFdx(p),dp2=dFdy(p); vec2 du1=dFdx(uv),du2=dFdy(uv); vec3 a=cross(dp2,N),b=cross(N,dp1); vec3 T=a*du1.x+b*du2.x,B=a*du1.y+b*du2.y; float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20)); return mat3(T*m,B*m,N); }
+void main(){ vec3 n=normalize(vN),V=normalize(cameraPosition-vP); vec3 al=pow(texture(uHb,vUv).rgb,vec3(2.2)),t=texture(uHn,vUv).xyz; vec2 q=t.xy*2.-1.; float ro=clamp(t.z,.22,.75);
+  float nail=smoothstep(.42,.30,t.z); q*=mix(1.12,.5,nail); vec3 N=n; mat3 M=cotan(n,-V,vUv); N=normalize(M*vec3(q,sqrt(max(.06,1.-dot(q,q))))); if(any(isnan(N))) N=n; if(dot(N,V)<0.) N=normalize(N+V*(.02-dot(N,V)));
+  vec3 L=uSun,S=sunAt(vP,n); float d=dot(N,L); vec3 w=vec3(.15,.075,.05),df=max((vec3(d)+w)/(1.+w)/(1.+w),0.); vec3 a=amb(N); a=mix(a,amb(normalize(N+V*.6)),.30);
+  vec3 c=al*((a+keyL(N))*vec3(1.06,1.,.965)+S*df/PI*1.1); float r2=mix(max(ro,.40),.24,nail); c+=S*max(d,0.)*ggx(N,V,L,r2)*mix(.026,.045,nail); c+=keyL(N)*ggx(N,V,normalize(uKey.xyz),r2)*mix(.02,.05,nail); float f=pow(1.-max(dot(N,V),0.),5.); c+=envc(reflect(-V,N),r2)*(mix(.022,.05,nail)+.30*f);
+  c+=(al*vec3(1.,.72,.55)+.02)*S*pow(1.-max(dot(n,V),0.),2.8)*smoothstep(-.55,.35,dot(n,L))*max(dot(-V,L),0.)*.24;
+  c+=al*vec3(1.,.30,.15)*S*pow(max(dot(-V,L),0.),2.)*max(dot(-n,L),0.)*.05; c=fog(c,vP,cameraPosition); o=vec4(c,1.); }`;
+const HAIRF = /*glsl*/`uniform vec4 uKey; uniform vec3 uKeyC; vec3 keyL(vec3 n){ float d=max(dot(n,uKey.xyz)*.66+.34,0.); return uKeyC*uKey.w*d*d*1.42; }
+uniform sampler2D uH; uniform vec3 uHair; in vec3 vP,vN,vTg; in vec2 vUv; in vec4 vC; in float vSp; layout(location=0) out vec4 o;
+void main(){ vec3 h=texture(uH,vUv).rgb; float a=h.b; float rootf=mix(1.,smoothstep(-.02,.16,vC.g),vC.b); a*=rootf; 
+#ifdef DEPTH
+  if(a<.45) discard; o=vec4(1.);
+#else
+  float w=fwidth(a); a=clamp((a-.42)/max(w,.02)+.5,0.,1.); if(a<.02) discard; vec3 N=normalize(vN),T=normalize(vTg),V=normalize(cameraPosition-vP); if(dot(N,V)<0.) N=normalize(N-V*dot(N,V)*1.2);
+  float sh=(h.r-.5)*.16; vec3 S=sunAt(vP,N); vec3 H=normalize(uSun+V); float t1=dot(normalize(T+N*(.06+sh)),H),t2=dot(normalize(T+N*(-.10+sh)),H); float s1=pow(sqrt(max(0.,1.-t1*t1)),190.),s2=pow(sqrt(max(0.,1.-t2*t2)),38.); float nl=clamp(dot(N,uSun)*.55+.45,0.,1.); float dv=mix(.62,1.25,h.r)*vC.r; vec3 al=uHair*dv;
+  vec3 c=al*((amb(N)+keyL(N))*1.5*vC.a+S*nl*.30); c+=S*nl*(s1*.028+s2*al*2.2)*vSp; vec3 e=normalize(uSun*.0+vec3(0.,1.,0.)+V*.7); float t3=dot(normalize(T+N*(.05+sh)),e); c+=amb(vec3(0.,1.,0.))*pow(sqrt(max(0.,1.-t3*t3)),60.)*.045*vC.a*(.4+h.r)*vSp;
+  float bk=pow(max(dot(-V,uSun),0.),6.); float tk=1.-smoothstep(.1,.9,abs(dot(N,V))); c+=S*vec3(1.,.55,.26)*bk*(.022+.16*tk)*dv; c=fog(c,vP,cameraPosition); o=vec4(c,a);
+#endif
+}`;
+export class Char {
+  // 身體正面 (x, y) 那一點的表面：記住它落在哪個三角形，之後跟著骨架走
+  front(x, y) {
+    let best = null, bz = -9; const fur = MN.indexOf('fur'); for (const nm of ['solid', 'skin']) { const G = this.geos[nm], P = G.attributes.position.array, I = G.index.array, mi = G.attributes.mi.array; for (let i = 0; i < I.length; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2]; if (nm === 'solid' && mi[a] === fur) continue; const ax = P[a * 3] - x, ay = P[a * 3 + 1] - y, bx = P[b * 3] - x, by = P[b * 3 + 1] - y, cx = P[c * 3] - x, cy = P[c * 3 + 1] - y; if (Math.max(ax, bx, cx) < 0 || Math.min(ax, bx, cx) > 0 || Math.max(ay, by, cy) < 0 || Math.min(ay, by, cy) > 0) continue; const D_ = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (Math.abs(D_) < 1e-12) continue; const u = (bx * cy - cx * by) / D_, v = (cx * ay - ax * cy) / D_, w = 1 - u - v; if (u < 0 || v < 0 || w < 0) continue; const z = P[a * 3 + 2] * u + P[b * 3 + 2] * v + P[c * 3 + 2] * w; if (z > bz) { bz = z; best = { G, id: [a, b, c], w: [u, v, w] }; } } }
+    return best;
+  }
+  at(t) { const r = this.rig, P = t.G.attributes.position.array, bi = t.G.attributes.bi.array, bw = t.G.attributes.bw.array, o = [0, 0, 0]; t.id.forEach((i, j) => { for (let k = 0; k < 4; k++) { const w = bw[i * 4 + k] / 255 * t.w[j]; if (!w) continue; const b = bi[i * 4 + k], q = qr(r.Q[b], [P[i * 3] - r.jp[b][0], P[i * 3 + 1] - r.jp[b][1], P[i * 3 + 2] - r.jp[b][2]]); for (let m = 0; m < 3; m++) o[m] += w * (q[m] + r.P[b][m]); } }); return o; }
+  static async load(base, name, caps, opt = {}) { const M = await (await fetch(`${base}${name}.json`)).json(), buf = await bin(`${base}${name}_mesh.json`), [b, n, h] = await Promise.all([tex(`${base}${name}_b.webp`, { an: 8 }), tex(`${base}${name}_n.webp`), tex(`${base}hair.webp`, { an: 8 })]), [hb, hn] = await Promise.all([tex(`${base}${name}_hb.webp`, { an: 8 }), tex(`${base}${name}_hn.webp`, { an: 8 })]); return new Char(M, buf, b, n, h, caps, { ...opt, hb, hn }); }
+  constructor(M, buf, tb, tn, th, caps, opt) {
+    this.M = M; this.dn = { value: [V4(0, 0, 0, 0), V4(0, 0, 0, 0)] }; this.dd = { value: V4(0, 0, 1, 0) }; this.ga = { value: [...Array(6)].map(() => V4(0, 0, 0, 0)) }; this.gb = { value: [...Array(6)].map(() => V4(0, 0, 0, 0)) }; this.gn = 0; this.bg = { value: V4(0, 0, 0, 0) }; this.fill = { value: opt.fill ?? .085 }; this.rig = new Rig(M); this.group = new THREE.Group(); this.meshes = []; const S = M.sheets, nm = Object.fromEntries(S.map((s, i) => [s.name, i])); for (const s of S) { if (s.name === 'skirtL') s.ex.sew = [[0, s.nu - 1, nm.skirtB, 0, 8]]; if (s.name === 'skirtB') s.ex.sew = [[0, s.nu - 1, nm.skirtR, 0, 8]]; if (s.name === 'skirtL') s.ex.th = .010; if (s.name === 'skirtB') s.ex.th = .003; } { const L = S[nm.skirtL], R = S[nm.skirtR]; if (L && R) { const n = 7, o = []; for (let i = 0; i < n; i++) { const th = L.ex.ta + (L.ex.tb - L.ex.ta) * i / (L.nu - 1) + 2 * Math.PI, h = (th - R.ex.ta) / (R.ex.tb - R.ex.ta) * (R.nu - 1); if (h >= 0 && h <= R.nu - 1) o.push([i, nm.skirtR, Math.round(h)]); } for (let h = 0; h < R.nu; h++) { const th = R.ex.ta + (R.ex.tb - R.ex.ta) * h / (R.nu - 1) - 2 * Math.PI, i = (th - L.ex.ta) / (L.ex.tb - L.ex.ta) * (L.nu - 1); if (i >= 0) o.push([Math.min(L.nu - 1, Math.round(i)), nm.skirtR, h]); } L.ex.over = o; } } if (opt.prep) opt.prep(M);
+    this.cloth = new Cloth(M, buf, this.rig, caps); const A = (s, T) => new T(buf, s[0], s[1]), DQ = o => { const q = new Uint16Array(buf, o.q[0], o.q[1]), f = new Float32Array(q.length), k = o.k; for (let i = 0; i < q.length; i++) f[i] = o.lo[i % k] + q[i] * o.st[i % k]; return f; };
+    this.tBone = new THREE.DataTexture(this.rig.tex, 3, 64, THREE.RGBAFormat, THREE.FloatType); this.tBone.needsUpdate = true; this.tPos = new THREE.DataTexture(this.cloth.tex, this.cloth.tw, this.cloth.rows, THREE.RGBAFormat, THREE.FloatType); this.tPos.needsUpdate = true;
+    const V = (body, decl = '') => COMMON + SKINV + `in vec4 col; ${decl} void main(){ mat4x3 M=bone(); vec3 p=M*vec4(position,1.); vec3 n=mat3(M)*normal; fill(p,n,mat3(M)); dent(p,n); ${body} gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
+    const mk = (geo, vs, fs, u, o = {}) => { const mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: vs, fragmentShader: fs, uniforms: { ...U, uBone: { value: this.tBone }, uDn: this.dn, uDd: this.dd, uBg: this.bg, uFill: this.fill, uGa: this.ga, uGb: this.gb, uPos: { value: this.tPos }, ...u }, side: THREE.DoubleSide, defines: o.def || {}, alphaToCoverage: !!o.a2c }), dep = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: vs, fragmentShader: o.dfs || `precision highp float; layout(location=0) out vec4 o; void main(){o=vec4(1.);}`, uniforms: mat.uniforms, side: THREE.DoubleSide, defines: { ...(o.def || {}), DEPTH: 1 } }), m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.userData = { mat, dep, cast: o.cast !== false }; this.group.add(m); this.meshes.push(m); return m; };
+    const geo = g => { const q = M.geo[g], G = new THREE.BufferGeometry(); (this.geos ??= {})[g] = G; G.setAttribute('position', new THREE.BufferAttribute(DQ(q.pos), 3)); const nr = A(q.nor, Int8Array), nn = new Int8Array(q.n * 4), mi = new Uint8Array(q.n); for (let i = 0; i < q.n; i++) { nn[i * 4] = nr[i * 4]; nn[i * 4 + 1] = nr[i * 4 + 1]; nn[i * 4 + 2] = nr[i * 4 + 2]; mi[i] = nr[i * 4 + 3]; } G.setAttribute('normal', new THREE.BufferAttribute(nn, 4, true)); G.setAttribute('mi', new THREE.BufferAttribute(mi, 1)); G.setAttribute('uv', new THREE.BufferAttribute(DQ(q.uv), 2)); G.setAttribute('bi', new THREE.BufferAttribute(A(q.bi, Uint8Array), 4)); G.setAttribute('bw', new THREE.BufferAttribute(A(q.bw, Uint8Array), 4, true)); G.setAttribute('col', new THREE.BufferAttribute(A(q.col, Uint8Array), 4, true)); G.setAttribute('tan', new THREE.BufferAttribute(A(q.tan, Int8Array), 4, true)); G.setIndex(new THREE.BufferAttribute(A(q.idx, q.idx[2] === 'u2' ? Uint16Array : Uint32Array), 1)); return G; };
+    const mu = this.mu = matU(); if (opt.pal) for (const k in opt.pal) { const i = MN.indexOf(k), [a, b] = opt.pal[k]; Object.assign(mu.mA.value[i], { x: a[0], y: a[1], z: a[2] }); Object.assign(mu.mB.value[i], { x: b[0], y: b[1], z: b[2] }); } this.u = { uTear: { value: 0 }, uF: { value: [...Array(11)].map((_, i) => V4(...M.extra.face.f.slice(i * 4, i * 4 + 4))) }, uE: { value: [...Array(6)].map(() => V4(0, 0, 0, 0)) }, uFT: { value: V3(M.extra.face.k, M.extra.face.y, M.extra.face.z) }, uLid: { value: new THREE.Color('#' + M.extra.face.lid) } }; this.face = new Face(this.u);
+    mk(geo('solid'), V(`vP=p; vN=n; vUv=uv; vM=int(mi+.5); vAO=col.a; vE=vec4(9.); vB0=position;`, `in float mi; out vec3 vB0,vP,vN; out vec2 vUv; flat out int vM; out float vAO; out vec4 vE;`), COMMON + LIT + CLOTHF, { uTA: { value: TA }, ...mu, uTear: { value: 0 } });
+    const tint = M.tint.map(x => x / 255); this.skin = mk(geo('skin'), V(`vP=p; vN=n; vUv=uv; vC=col; vR=position;`, `uniform vec3 uFT; out vec3 vP,vN,vR,vBP; out vec2 vUv; out vec4 vC;` + FACE_VERT).replace('vec3 p=M*vec4(position,1.);', 'vec3 q0=position; vBP=(position-vec3(0.,uFT.yz))/uFT.x; if(col.r<.9) q0=faceMove(vBP)*uFT.x+vec3(0.,uFT.yz); vec3 p=M*vec4(q0,1.);'), COMMON + LIT + SKINF, { uB: { value: tb }, uNm: { value: tn }, uTint: { value: V3(...tint) }, uF: this.u.uF, uE: this.u.uE, uFT: this.u.uFT, uLid: this.u.uLid });
+    if (M.geo.hand) mk(geo('hand'), V(`vP=p; vN=n; vUv=uv;`, `out vec3 vP,vN; out vec2 vUv;`), COMMON + LIT + HANDF, { uHb: { value: opt.hb }, uHn: { value: opt.hn } });
+    const hu = { uH: { value: th }, uHair: { value: V3(...(opt.hair || [.020, .0165, .0150])) } };
+    if (M.geo.hair) mk(geo('hair'), V(`vP=p; vN=n; vUv=uv; vC=vec4(col.r,col.g,1.,1.); vSp=col.b; vTg=mat3(M)*tan.xyz;`, `in vec4 tan; out vec3 vP,vN,vTg; out vec2 vUv; out vec4 vC; out float vSp;`), COMMON + LIT + HAIRF, hu, { a2c: true, dfs: COMMON + 'layout(location=0) out vec4 o;' + `uniform sampler2D uH; in vec2 vUv; void main(){ if(texture(uH,vUv).b<.45) discard; o=vec4(1.);}` });
+    // 布片
+    const P = [], I = [], add = (s, f) => { }; let gv = [], gi = [], ga = [], ge = [], uv = [], mi = [], idx = [], tr = [], bn = [], O = 0; const hv = { g: [], s: [], off: [], uv: [], c: [], idx: [], n: 0 };
+    for (const s of this.cloth.S) {
+      const W = s.ex.wrap ? 1 : 0; if (s.mat === 'hair') { for (const [u0, u1, v0, v1, w, off, slot, shd] of s.ex.cards) { const seg = 18, b = hv.n, wu = w; for (let k = 0; k <= seg; k++) { const t = k / seg, g = [(u0 + (u1 - u0) * t) * (s.nu - 1), (v0 + (v1 - v0) * t) * (s.nv - 1)]; for (const q of [-1, 1]) { hv.g.push(...g, q * .5 * wu * (s.kind === 'lock' ? (.16 + .42 * Math.min(1, t * 2.2)) * (1 - .55 * t * t) : (.75 + .5 * Math.sin(Math.PI * Math.min(1, t * 1.3)))), off + .004 * Math.sin(t * 7 + u0 * 40)); hv.s.push(s.nu, s.nv, s.row, W); hv.uv.push((slot + .5 + .5 * q * .96) / 4, t); hv.c.push(shd * (.8 + .2 * Math.min(1, off / .012)), t, v0 < .02 || s.kind === 'lock' ? 1 : 0, .55 + .45 * Math.min(1, off / .012)); hv.n++; } } for (let k = 0; k < seg; k++) { const a = b + k * 2; hv.idx.push(a, a + 2, a + 3, a, a + 3, a + 1); } } continue; }
+      const f = s.kind === 'ribbon' || s.kind === 'sash' ? 1 : 2, cu = (W ? s.nu : s.nu - 1) * f, cv = (s.nv - 1) * f, X = s.X, rx = (i, j) => { const a = Math.min(s.nu - 1, Math.floor(i)), b = Math.min(s.nv - 1, Math.floor(j)), a1 = Math.min(s.nu - 1, a + 1), b1 = Math.min(s.nv - 1, b + 1), u = i - a, v = j - b, q = (a, b, k) => X[(b * s.nu + a) * 2 + k]; return [0, 1].map(k => (q(a, b, k) * (1 - u) + q(a1, b, k) * u) * (1 - v) + (q(a, b1, k) * (1 - u) + q(a1, b1, k) * u) * v); };
+      for (let j = 0; j <= cv; j++) for (let i = 0; i <= cu; i++) { const gx = i / f, gy = j / f; let u, v, e; if (W) { const k = gx / s.nu * 2, kk = k <= 1 ? k : 2 - k, r = rx(Math.min(gx, s.nu / 2) * 0, gy), hh = X[(Math.min(s.nv - 1, Math.floor(gy)) * s.nu + s.nu / 2) * 2 + 1]; u = k * hh; v = r[0]; e = [9, gy < .5 && s.kind === 'sleeve' ? v : 9, X[((s.nv - 1) * s.nu) * 2] - v, s.ex.bw ?? .045]; } else { const r = rx(gx, gy), l = rx(0, gy)[0], R = rx(s.nu - 1, gy)[0], b = rx(gx, s.nv - 1)[1]; u = r[0]; v = r[1]; const sewL = s.name === 'skirtB' || s.name === 'skirtR', sewR = s.name === 'skirtL' || s.name === 'skirtB', op = gy > 7.5; e = [sewL && !op ? 9 : u - l, sewR && !op ? 9 : R - u, b - v, s.ex.bw ?? (s.kind === 'ribbon' ? -1 : .045)]; }
+        ga.push(gx, gy); gv.push(s.nu, s.nv, s.row, W || (s.kind === 'skirt' || s.kind === 'coat' ? 2 : 0)); uv.push(u, v); ge.push(...e); mi.push(Math.max(0, MN.indexOf(s.mat))); }
+      const w1 = cu + 1; for (let j = 0; j < cv; j++) for (let i = 0; i < cu; i++) { const a = O + j * w1 + i; idx.push(a, a + w1, a + 1, a + 1, a + w1, a + w1 + 1); } O += w1 * (cv + 1);
+    }
+    const sg = (o) => { const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(new Float32Array(o.length / 2 * 3), 3)); return G; };
+    if (O) { const G = sg(ga); G.setAttribute('g', new THREE.Float32BufferAttribute(ga, 2)); G.setAttribute('s', new THREE.Float32BufferAttribute(gv, 4)); G.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); G.setAttribute('e', new THREE.Float32BufferAttribute(ge, 4)); G.setAttribute('mi', new THREE.Float32BufferAttribute(mi, 1)); G.setIndex(idx); this.sheet = mk(G, COMMON + SHEETV + `in vec2 g; in vec4 s,e; in float mi; out vec3 vP,vN; out vec2 vUv; flat out int vM; out float vAO; out vec4 vE; out float vPl; void main(){ vec3 P,Du,Dv; float cv; sheet(g,int(s.x),int(s.y),int(s.z),s.w>.5&&s.w<1.5,P,Du,Dv,cv); vPl=s.w>1.5?1.:0.; vP=P; vN=normalize(cross(Dv,Du)); vUv=uv; vM=int(mi+.5); vAO=clamp(.92+cv*.70,.52,1.10)*(s.w>.5&&s.w<1.5?1.:mix(.72,1.,smoothstep(0.,3.,g.y))); vE=e; gl_Position=projectionMatrix*viewMatrix*vec4(P,1.); }`, COMMON + LIT + CLOTHF, { uTA: { value: TA }, ...mu, uTear: this.u.uTear }, { def: { SHEET: 1 } }); }
+    if (hv.n) { const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(new Float32Array(hv.n * 3), 3)); G.setAttribute('g', new THREE.Float32BufferAttribute(hv.g, 4)); G.setAttribute('s', new THREE.Float32BufferAttribute(hv.s, 4)); G.setAttribute('uv', new THREE.Float32BufferAttribute(hv.uv, 2)); G.setAttribute('col', new THREE.Float32BufferAttribute(hv.c, 4)); G.setIndex(hv.idx); mk(G, COMMON + SHEETV + `in vec4 g,s,col; out vec3 vP,vN,vTg; out vec2 vUv; out vec4 vC; out float vSp; void main(){ vec3 P,Du,Dv; float cv; sheet(g.xy,int(s.x),int(s.y),int(s.z),s.w>.5&&s.w<1.5,P,Du,Dv,cv); vec3 T=normalize(Dv),N=normalize(cross(Dv,Du)); N=normalize(N-T*dot(N,T)); vec3 B=normalize(cross(N,T)); if(dot(B,Du)<0.) B=-B; float q=uv.y; vP=P+B*g.z+N*g.w; vN=normalize(N+B*sign(g.z)*.5); vTg=T; vUv=uv; vC=vec4(col.r,col.g,col.b,col.a); vSp=1.; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`, COMMON + LIT + HAIRF, hu, { a2c: true, dfs: COMMON + 'layout(location=0) out vec4 o;' + `uniform sampler2D uH; in vec2 vUv; void main(){ if(texture(uH,vUv).b<.45) discard; o=vec4(1.);}` }); }
+  }
+  sync() { this.tBone.needsUpdate = true; this.tPos.needsUpdate = true; }
+}

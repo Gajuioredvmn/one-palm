@@ -1,0 +1,1 @@
+set -e; cd /home/claude/wx; (python3 hero3.py && python3 hero4.py && python3 newhand.py hero b/hero4.pkl b/hero5.pkl && python3 sleeve.py b/hero5.pkl b/hero6.pkl && python3 pack.py b/hero6.pkl hero) 2>&1 | grep -E 'Error|error|line|總|KB' || true

@@ -1,0 +1,2 @@
+set -e; cd /home/claude/wx; rm -rf dist; mkdir -p dist/assets
+npx esbuild js/main.js --bundle --minify --format=iife --target=es2020 --outfile=dist/main.js --log-level=warning; cp web/index.html dist/; python3 -c "import base64,json;[json.dump({'b64':base64.b64encode(open(f'web/assets/{n}.bin','rb').read()).decode()},open(f'web/assets/{n}_mesh.json','w')) for n in ('hero','foe','f1','f2','f3')]"; cd web/assets; cp *.webp *.json boku.woff2 ../../dist/assets/; cd ../../dist; du -sh .; find . -type f | wc -l; ls -la . 

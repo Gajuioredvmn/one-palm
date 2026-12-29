@@ -1,0 +1,6 @@
+node_modules/
+__pycache__/
+*.pkl
+*.bin
+r/
+.DS_Store
