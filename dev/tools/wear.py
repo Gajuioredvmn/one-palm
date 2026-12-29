@@ -1,0 +1,287 @@
+"""會打鬥的角色：籃球專案的頭＋蓬鬆會飄的頭髮＋Blender 身體＋另外穿上去的衣服（布料從 Meshy 模型剝下來）
+WHO=boy python3 wear.py   → b/{who}.pkl、web/assets/{who}_w*.webp、{who}_h.webp"""
+import os,sys,pickle; from garment import *; from cc import *; import cc,glb
+from hairkit import *; from mathutils.bvhtree import BVHTree; from PIL import Image; from scipy import ndimage as nd
+WHO=os.environ.get('WHO','boy'); PM='macrodetails/'; UM=PM+'universal-male-young-'
+AV=[(PM+'asian-male-young',1)]
+CFG=dict(
+ boy=dict(hd='j1',src='boy',s=.968,body=AV+[(UM+'averagemuscle-averageweight',.75),(UM+'averagemuscle-minweight',.25),(PM+'proportions/male-young-averagemuscle-averageweight-idealproportions',.8),(PM+'height/male-young-averagemuscle-averageweight-maxheight',.35)],
+   belt=.985,hem=.735,cuff=(.16,.16),neck=1.50,hair='tail',wrapR=1,rope=1,wt=[.50,.465,.395],skin=[.70,.585,.495],pal=dict(wrap=[[.115,.095,.070],[.20,.17,.13]],cord=[[.30,.225,.115],[.42,.33,.18]],sash=[[.035,.028,.024],[.07,.055,.045]])),
+ lai=dict(hd='y7',src='lai',s=.945,body=AV+[(UM+'averagemuscle-averageweight',.35),(UM+'averagemuscle-maxweight',.65)],belt=.80,hem=None,cuff=(-1,-1),neck=1.50,hair='cloth',wrapR=0,rope=0,skin=[.80,.71,.63],wt=[.52,.505,.47],pal=dict(coat=[[.055,.075,.10],[.10,.13,.17]],sash=[[.05,.06,.08],[.09,.11,.13]])),
+ t1=dict(wrapL=1,hd='y3',src='t1',s=.955,body=AV+[(UM+'averagemuscle-minweight',.75),(UM+'averagemuscle-averageweight',.25),(PM+'height/male-young-averagemuscle-averageweight-maxheight',.3)],belt=.975,hem=.725,cuff=(.18,.18),neck=1.52,hair='mess',wrapR=1,rope=1,wt=[.75,.72,.68],pal=dict(coat=[[.12,.018,.012],[.20,.035,.02]],sash=[[.03,.024,.02],[.06,.05,.04]],cord=[[.22,.16,.09],[.32,.24,.14]],wrap=[[.20,.18,.145],[.32,.29,.24]])),
+ t2=dict(hd='n5',val=.47,src='t2',s=1.0,body=AV+[(UM+'averagemuscle-maxweight',.55),(UM+'maxmuscle-maxweight',.45)],belt=.86,hem=None,cuff=(-1,-1),neck=1.49,hair='bun',wrapR=0,rope=0,wt=[.8,.77,.72]),
+ t3=dict(hd='n8',clean=(.34,.75,.20),src='t3',s=.985,body=AV+[(UM+'averagemuscle-averageweight',.8),(UM+'averagemuscle-minweight',.2),(PM+'height/male-young-averagemuscle-averageweight-maxheight',.4)],belt=.965,hem=.74,cuff=(.12,-.2),neck=1.55,hair='tail',tail=.34,wrapR=0,rope=0,wt=[.72,.70,.66],skin=[.72,.63,.55],pal=dict(sash=[[.03,.03,.035],[.06,.06,.07]])),
+ # 路上的山賊：棍手（高瘦、短鬍、舊赭色長衫）、拳師（光頭鬍子、黑背心、兩手纏布）、飛石手（蒙面、灰綠）、摔跤的（又大又胖、靛藍背心）
+ g1=dict(As='t3',hd='h8',clean=(.34,.75,.20),src='t3',s=1.035,body=AV+[(UM+'averagemuscle-averageweight',.6),(UM+'averagemuscle-minweight',.4),(PM+'height/male-young-averagemuscle-averageweight-maxheight',.6)],belt=.965,hem=.74,cuff=(.12,-.2),neck=1.55,hair='none',wrapR=1,rope=0,wt=[.82,.80,.76],dye=[('gray',[.060,.046,.036],.50),('teal',[.43,.255,.125],.40),('lo',[.105,.082,.060],.10)],pantc=1,pal=dict(sash=[[.12,.03,.018],[.20,.055,.03]],wrap=[[.10,.085,.065],[.18,.155,.12]])),
+ g2=dict(As='lai',hd='h4',src='lai',s=.975,body=AV+[(UM+'averagemuscle-averageweight',.5),(UM+'maxmuscle-averageweight',.5)],belt=.80,hem=None,cuff=(-1,-1),neck=1.50,hair='mess',wrapR=1,wrapL=1,rope=0,wt=[.85,.82,.78],dye=[('blue',[.26,.048,.034],.22),('white',[.20,.185,.165],.80),('brown',[.055,.052,.056],.22)],pal=dict(coat=[[.10,.02,.015],[.16,.035,.025]],sash=[[.16,.12,.05],[.26,.20,.09]],wrap=[[.30,.27,.21],[.46,.42,.34]])),
+ g3=dict(As='t1',wrapL=1,hd='j7',src='t1',s=.93,body=AV+[(UM+'averagemuscle-minweight',.85),(UM+'averagemuscle-averageweight',.15)],belt=.975,hem=.725,cuff=(.18,.18),neck=1.52,hair='cloth',mask=1,wrapR=1,rope=1,wt=[.85,.83,.78],dye=[('hi',[.205,.215,.135],.42),('lo',[.13,.10,.07],.10)],pal=dict(coat=[[.055,.060,.040],[.095,.10,.065]],sash=[[.03,.024,.02],[.06,.05,.04]],cord=[[.22,.16,.09],[.32,.24,.14]],wrap=[[.09,.08,.06],[.16,.145,.11]])),
+ g4=dict(As='t2',hd='j8',val=.47,src='t2',s=1.02,body=AV+[(UM+'averagemuscle-maxweight',1.05)],belt=.86,hem=None,cuff=(-1,-1),neck=1.49,hair='bun',wrapR=1,wrapL=1,rope=0,wt=[.85,.83,.80],dye=[('brown',[.070,.105,.175],.33),('lo',[.13,.095,.060],.08)],pal=dict(sash=[[.20,.055,.02],[.32,.10,.04]],wrap=[[.16,.13,.10],[.26,.22,.17]]))
+)[WHO]
+AS=CFG.get('As',WHO)
+ss=lambda a,b_,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b_-a),0,1))
+b=mh.build(CFG['body'],1.86); jp=b['jp']; IX=mh.NAMES.index; J=lambda n:jp[IX(n)]; O=Out(); NB=len(mh.NAMES)+1; rng=np.random.default_rng(11)
+def pad(W): return np.c_[W,np.zeros((len(W),NB-W.shape[1]))] if W.shape[1]<NB else W
+_add=O.add; O.add=lambda n,P,T,W,uv,m,**k:_add(n,P,T,pad(np.asarray(W)),uv,m,**k)
+def ramt(P,s): a,e=J('uarm'+s),J('larm'+s); d=e-a; return np.where(np.sign(P[:,0])==np.sign(a[0]),((P-a)@d)/(d@d),-9)
+def foret(P,s): a,e=J('larm'+s),J('hand'+s); d=e-a; return np.where(np.sign(P[:,0])==np.sign(a[0]),((P-a)@d)/(d@d),-9)
+# ================= 頭（籃球專案） =================
+def rdhead2(n):
+    D_='heads' if os.path.exists(f'heads/{n}') else 'heads2'; nn=n if D_=='heads' or os.path.exists(f'heads2/{n}') else 'pro_'+n; rd=lambda q,t,c:np.fromfile(f'/home/claude/wx/{D_}/{nn}/{q}.bin',t).reshape(-1,c); m=json.load(open(f'/home/claude/wx/{D_}/{nn}/meta.json')); P=rd('pos',np.int16,4)[:,:3]/14000; uv=rd('uv',np.uint16,2)/65535; Jn=rd('jnt',np.uint8,4); W=rd('wgt',np.uint8,4)/255; I=rd('i0',np.uint32,3).astype(int); s,c=[v for k,v in m['parts'].items() if k.startswith('Upper body')][0]; T=I[s:s+c]
+    w=np.zeros((len(P),3))
+    for i in range(4): w[:,0]+=W[:,i]*(Jn[:,i]==5); w[:,1]+=W[:,i]*(Jn[:,i]==4)
+    w[:,2]=1-w[:,0]-w[:,1]; f=json.load(open('/home/claude/bb/source/src/faces.json'))[n]; return dict(P=P,uv=uv,w=w,T=T,m=m,face=f,dir=f'{D_}/{nn}')
+cc.rdhead=rdhead2; HS=CFG.get('hs',1.0); A,T,h,_=headto(CFG['hd'],b,HS,1.862,1.62,1.50); A['P'][:,2]+=.060-_; HP=A['P'].copy(); HT=T.copy(); tint=h['m']['tint']; print(WHO,'膚色',tint)
+reset(); bvh=BVHTree.FromPolygons([tuple(p) for p in HP],[tuple(map(int,t)) for t in HT]); cl=lambda P,y0:y0+.25*np.clip(.02-P[:,2],0,.08)
+A,T,f=cut(A,T,A['P'][:,1]-cl(A['P'],1.572)); T=T[side(T,f)]; A,T=pick(A,T); P=A['P']; tb=ss(1.660,1.618,P[:,1])*ss(.125,.095,P[:,2]); W=np.zeros((len(P),NB)); W[:,IX('head')]=A['w'][:,0]; W[:,IX('neck')]=A['w'][:,1]; W[:,IX('spine3')]=A['w'][:,2]; W/=W.sum(1,keepdims=True); O.add('head',P,T,W,A['uv'],'face',col=np.c_[tb,tb*0,tb*0+1,tb*0+1])
+# ================= 身體（Blender）：脖子、胸口、手臂的皮膚 =================
+P,F,W,_=sub(b,'body',lambda V:((V[:,1]>1.15)|(np.abs(V[:,0])>.31)|((V[:,1]>.98)&(np.abs(V[:,0])<.2)&(AS in('t1','t2'))))&((V[:,1]>.80)&(V[:,1]<1.67)&(np.maximum(foret(V,'L'),foret(V,'R'))<.97))&((np.maximum(ramt(V,'L'),ramt(V,'R'))>-.6)|((V[:,2]>-.02)&(V[:,1]>1.18))|(V[:,1]>1.5)) if AS not in('t1','t2') else ((V[:,1]>1.15)|(np.abs(V[:,0])>.31)|((V[:,1]>.98)&(np.abs(V[:,0])<.2)))&((V[:,1]>.98)|(np.maximum(ramt(V,'L'),ramt(V,'R'))>.3))&(V[:,1]<1.67)&(np.maximum(foret(V,'L'),foret(V,'R'))<.97))
+def hug(P,k0,k1):
+    w=ss(k0,k1,P[:,1])*(np.abs(P[:,0])<.16)
+    for i in np.where(w>0)[0]: q=bvh.find_nearest(V(P[i])); P[i]+=(np.array(q[0])-P[i])*w[i]
+    return P
+P=hug(P,1.520,1.565); o=obj('nk',P,F,W); mod(o,'SUBSURF',levels=1,render_levels=1); P,F,W=read(o); T=tri(F); P=hug(P,1.535,1.572); f=np.where(np.abs(P[:,0])<.16,P[:,1]-cl(P,1.584),-1); A,T,f=cut(dict(P=P,W=W),T,f); T=T[~side(T,f)]; A,T=pick(A,T)
+def cav(P,F,k=14): S_=smooth(P,F,k,.6); n=vn(P,np.array(F)); return ((S_-P)*n).sum(1)
+c=cav(A['P'],T.tolist()); ao=np.clip(1-c*90,.55,1.12)/1.12; SK=(A,T,ao)
+P,F,W,_=sub(b,'body',lambda V:np.maximum(foret(V,'L'),foret(V,'R'))>.85); O.add('hands',P,tri(F),W,P[:,:2],'skin',col=np.tile([1.,.5,1,1],(len(P),1)))
+# ================= 衣服：從 Meshy 模型剝下來，順著骨頭搬到這副身體上 =================
+Jm,acc,img=glb.load(f'mc/{CFG["src"]}_rig.glb'); pr=Jm['meshes'][0]['primitives'][0]; at=pr['attributes']; sk=Jm['skins'][0]; nm=[Jm['nodes'][j]['name'] for j in sk['joints']]; IB=acc(sk['inverseBindMatrices']).reshape(-1,4,4); mj={m:np.linalg.inv(IB[k].T)[:3,3] for k,m in enumerate(nm)}
+P0=acc(at['POSITION']).astype(float); U0=acc(at['TEXCOORD_0']).astype(float); T0=acc(pr['indices']).reshape(-1,3).astype(int); ji=acc(at['JOINTS_0']).astype(int); jw=acc(at['WEIGHTS_0']).astype(float); MW=np.zeros((len(P0),len(nm))); [np.add.at(MW,(np.arange(len(P0)),ji[:,k]),jw[:,k]) for k in range(4)]; MW/=MW.sum(1,keepdims=True); M_=nm.index
+mats=Jm['materials'][0]; txi=lambda k:Jm['textures'][k]['source']; TB=img(txi(mats['pbrMetallicRoughness']['baseColorTexture']['index'])).convert('RGB'); TN=img(txi(mats['normalTexture']['index'])).convert('RGB'); TR=img(txi(mats['pbrMetallicRoughness']['metallicRoughnessTexture']['index'])).convert('RGB'); tb_=np.asarray(TB,float)/255
+samp=lambda uv,im=tb_: im[np.clip((uv[:,1]%1)*im.shape[0],0,im.shape[0]-1).astype(int),np.clip((uv[:,0]%1)*im.shape[1],0,im.shape[1]-1).astype(int)]
+nz=lambda v:v/np.linalg.norm(v)
+def dye(a):
+    if not CFG.get('dye'): return a
+    a=np.asarray(a,float)[...,:3]; mx,mn=a.max(2),a.min(2); sat=(mx-mn)/np.maximum(mx,.01); hu=np.degrees(np.arctan2(np.sqrt(3)*(a[...,1]-a[...,2]),2*a[...,0]-a[...,1]-a[...,2]))%360; sk=((hu<30)|(hu>345))&(sat>.20)&(mx>.52); out=a.copy()
+    for k,col,ref in CFG['dye']:
+        m={'hi':(mx>.17)&(sat<.38),'teal':(mx>.14)&(hu>120)&(hu<250)&(sat>.055),'gray':(mx>.17)&(sat<=.10),'lo':(mx<=.19)&(sat<.6),'blue':(hu>185)&(hu<260)&(sat>.22)&(mx<.6),'white':(mx>.42)&(sat<.26),'brown':(hu>8)&(hu<60)&(sat>.18)&(mx<.50)}[k]&~sk
+        m=nd.gaussian_filter(m.astype(float),1.0)[...,None]; t=np.clip(mx/ref,0,1.9)[...,None]; g=np.array(col)**(1/2.2); out=out*(1-m)+np.clip(g*t**.85,0,1)*m
+    return out
+def seg(a0,a1,b0,b1,rs):   # 一段骨頭 → 我的那一段：轉向、拉長、粗細
+    d0,d1=a1-a0,b1-b0; L0,L1=np.linalg.norm(d0),np.linalg.norm(d1); u,v=d0/L0,d1/L1; x=np.cross(u,v); c=u@v; K_=np.array([[0,-x[2],x[1]],[x[2],0,-x[0]],[-x[1],x[0],0]]); R=np.eye(3)+K_+K_@K_/(1+c); S=rs*np.eye(3)+(L1/L0-rs)*np.outer(u,u); return lambda P:(P-a0)@(R@S).T+b0
+ky=(J('uarmL')[1]-J('thighL')[1])/(mj['LeftArm'][1]-mj['LeftUpLeg'][1]); G=1.86/1.75
+bodyV=b['V'][np.unique(np.concatenate([f for f,g in zip(b['F'],b['G']) if g=='body']))]; ring=lambda X,y,xm:X[(np.abs(X[:,1]-y)<.015)&(np.abs(X[:,0])<xm)]
+def tors(P):
+    y=J('thighL')[1]+(P[:,1]-mj['LeftUpLeg'][1])*ky; y=np.where(P[:,1]>mj['LeftArm'][1],J('uarmL')[1]+(P[:,1]-mj['LeftArm'][1])*ky*.90,y); return np.c_[P[:,0]*G*1.02,y,P[:,2]*G*1.02+ZO]
+zc_=lambda X:(X[:,2].max()+X[:,2].min())/2; m0=(MW[:,[M_(k) for k in('Hips','Spine','Spine01','Spine02')]].sum(1)>.8); ZO=0.; ZO=np.mean([zc_(ring(bodyV,y1,.13))-zc_(ring(np.c_[P0[m0][:,0],P0[m0][:,1],P0[m0][:,2]*G*1.02],y0,.12)) for y0,y1 in((1.10,1.10*G*.985),(1.20,1.20*G*.985))]); print('前後對位',round(float(ZO),3),'軀幹',round(float(ky),3))
+X=np.zeros_like(P0); done=np.zeros(len(P0)); tk=[M_(k) for k in('Hips','Spine','Spine01','Spine02','neck','Head','LeftShoulder','RightShoulder','head_end','headfront')]; X+=tors(P0)*MW[:,tk].sum(1)[:,None]
+for s,S in(('L','Left'),('R','Right')):
+    a,e,w=mj[S+'Arm'],mj[S+'ForeArm'],mj[S+'Hand']; A1=tors(a[None])[0]*.35+J('uarm'+s)*.65; X+=seg(a,e,A1,J('larm'+s),G*1.02)(P0)*MW[:,M_(S+'Arm')][:,None]; X+=seg(e,w,J('larm'+s),J('hand'+s),G*1.02)(P0)*(MW[:,M_(S+'ForeArm')]+MW[:,M_(S+'Hand')])[:,None]
+    a,k,f_=mj[S+'UpLeg'],mj[S+'Leg'],mj[S+'Foot']; yf=f_[1]*G; t_=(J('shin'+s)[1]-yf)/(J('shin'+s)[1]-J('foot'+s)[1]); F1=J('shin'+s)+(J('foot'+s)-J('shin'+s))*t_
+    A2=J('thigh'+s).copy(); X+=seg(a,k,A2,J('shin'+s),G*1.02)(P0)*MW[:,M_(S+'UpLeg')][:,None]; X+=seg(k,f_,J('shin'+s),F1,G)(P0)*MW[:,M_(S+'Leg')][:,None]
+    fo=P0[(MW[:,M_(S+'Foot')]+MW[:,M_(S+'ToeBase')])>.6]; cz=(fo[:,2].max()+fo[:,2].min())/2; cx=np.median(fo[:,0]); fb=bodyV[(bodyV[:,1]<.06)&(np.sign(bodyV[:,0])==np.sign(J('foot'+s)[0]))]; fz=(fb[:,2].max()+fb[:,2].min())/2; fx=np.median(fb[:,0]); an=np.arctan2(*(J('toe'+s)-J('foot'+s))[[0,2]]); an0=np.arctan2(*(mj[S+'ToeBase']-mj[S+'Foot'])[[0,2]]); d=an-an0; q=P0-[cx,0,cz]; X+=(np.c_[q[:,0]*np.cos(d)+q[:,2]*np.sin(d),q[:,1],-q[:,0]*np.sin(d)+q[:,2]*np.cos(d)]*G+[fx,0,fz])*(MW[:,M_(S+'Foot')]+MW[:,M_(S+'ToeBase')])[:,None]
+# 往外推：衣服不能陷進身體
+Bf=[f for f,g in zip(b['F'],b['G']) if g=='body']; bb=BVHTree.FromPolygons([tuple(p) for p in b['V']],[tuple(f) for f in Bf]); wa={s:MW[:,[M_(S+k) for k in('Arm','ForeArm','Hand')]].sum(1) for s,S in(('L','Left'),('R','Right'))}; wl={s:MW[:,[M_(S+k) for k in('UpLeg','Leg','Foot','ToeBase')]].sum(1) for s,S in(('L','Left'),('R','Right'))}
+foot=MW[:,[M_(S+k) for S in('Left','Right') for k in('Foot','ToeBase')]].sum(1)
+def push(X,gap):
+    Y=X.copy(); mv=np.zeros(len(X))
+    for i in range(len(X)):
+        if foot[i]>.5: continue
+        q=bb.find_nearest(V(X[i]),.12)
+        if q[0] is None: continue
+        d=(X[i]-np.array(q[0]))@np.array(q[1]);
+        if d<gap[i]: mv[i]=gap[i]-d; Y[i]=X[i]+np.array(q[1])*mv[i]
+    return Y,mv
+_,wd=np.unique(np.round(P0,5),axis=0,return_inverse=True); wd=wd.ravel(); nW=wd.max()+1; Tw=wd[T0]; Tw=Tw[(Tw[:,0]!=Tw[:,1])&(Tw[:,1]!=Tw[:,2])&(Tw[:,0]!=Tw[:,2])]
+from scipy.sparse import coo_matrix
+E=np.r_[Tw[:,[0,1]],Tw[:,[1,2]],Tw[:,[2,0]]]; AD=coo_matrix((np.ones(len(E)*2),(np.r_[E[:,0],E[:,1]],np.r_[E[:,1],E[:,0]])),shape=(nW,nW)).tocsr(); AD.data[:]=1; dg=np.maximum(np.asarray(AD.sum(1)).ravel(),1)
+def wmean(v): r=np.zeros((nW,)+v.shape[1:]); np.add.at(r,wd,v); c=np.bincount(wd,minlength=nW); return r/c.reshape((-1,)+(1,)*(v.ndim-1))
+def lap(v,n,w=.5):
+    for _ in range(n): v=v+(AD@v/dg.reshape((-1,)+(1,)*(v.ndim-1))-v)*w
+    return v
+gap=np.full(len(P0),.0055);
+for it in range(3):
+    Y,mv=push(X,gap); D_=lap(wmean(Y-X),6)[wd]; X=X+D_; print('  推出去',(mv>0).sum(),(mv.max()*1000).round(1),'mm')
+X,_=push(X,gap*.6)
+# 權重：從身體搬過來，手臂歸手臂、左腿歸左腿
+BW_=b['W']; ub=np.unique(np.concatenate(Bf)); BP,BWv=b['V'][ub],BW_[ub]; grp=lambda pre,s:BWv[:,[i for i,n in enumerate(mh.NAMES) if n[-1]==s and n[:-1] in pre]].sum(1); ARM=('uarm','uarmT','larm','larmT'); LEG=('thigh','thighT','shin','foot','toe'); aL,aR,lL,lR=grp(ARM,'L'),grp(ARM,'R'),grp(LEG,'L'),grp(LEG,'R'); hnd=BWv[:,[i for i,n in enumerate(mh.NAMES) if n[:4]=='hand' or n[0]=='f' and n[1].isdigit()]].sum(1)
+def trans(sel,Q,k=6): t=cKDTree(BP[sel]); d,i=t.query(Q,k); w=1/(d+.004)**2; w/=w.sum(1,keepdims=True); return (BWv[sel][i]*w[...,None]).sum(1)
+W=np.zeros((len(P0),BWv.shape[1])); wt=1-wa['L']-wa['R']-wl['L']-wl['R']; W+=trans((aL+aR+hnd<.45)&(BP[:,1]>.86)&(BP[:,1]<1.66),X)*np.clip(wt,0,1)[:,None]
+for s,ag,lg in(('L',aL,lL),('R',aR,lR)): W+=trans((ag>.5)&(hnd<.5),X)*wa[s][:,None]; W+=trans((lg>.45),X)*wl[s][:,None]
+W=lap(wmean(W),10,.55)[wd]; W/=W.sum(1,keepdims=True)
+# ---- 裁 ----
+fo_t=np.where(P0[:,0]>0,((P0-mj['LeftForeArm'])@(mj['LeftHand']-mj['LeftForeArm']))/((mj['LeftHand']-mj['LeftForeArm'])@(mj['LeftHand']-mj['LeftForeArm'])),((P0-mj['RightForeArm'])@(mj['RightHand']-mj['RightForeArm']))/((mj['RightHand']-mj['RightForeArm'])@(mj['RightHand']-mj['RightForeArm']))); armw=wa['L']+wa['R']; fo_t=np.where(armw>.35,fo_t,-3); cu=np.where(P0[:,0]>0,CFG['cuff'][0],CFG['cuff'][1])
+up_t=np.where(P0[:,0]>0,((P0-mj['LeftArm'])@(mj['LeftForeArm']-mj['LeftArm']))/((mj['LeftForeArm']-mj['LeftArm'])@(mj['LeftForeArm']-mj['LeftArm'])),((P0-mj['RightArm'])@(mj['RightForeArm']-mj['RightArm']))/((mj['RightForeArm']-mj['RightArm'])@(mj['RightForeArm']-mj['RightArm']))); bare=np.where(P0[:,0]>0,CFG['cuff'][0]<0,CFG['cuff'][1]<0)
+C0=dict(P=X,W=W,uv=U0,q=P0,aw=armw,ut=up_t,fc=np.where(bare,-9.,fo_t-cu)); T1=T0
+if any(c>=0 for c in CFG['cuff']): C0,T1,f=cut(C0,T1,C0['fc']); T1=T1[~side(T1,f)]
+def colr(uv,T): c=samp(uv[T].mean(1)); mx,mn=c.max(1),c.min(1); return c,(mx-mn)/np.maximum(mx,1e-3),mx
+armw_,up_=C0['aw'],C0['ut']; cR,sat,val=colr(C0['uv'],T1); hue=np.degrees(np.arctan2(np.sqrt(3)*(cR[:,1]-cR[:,2]),2*cR[:,0]-cR[:,1]-cR[:,2]))%360; q=C0['q'][T1].mean(1)
+skin=(hue>8)&(hue<32)&(sat>CFG.get('sat',.27))&(val>CFG.get('val',.34))
+hz=(q[:,1]>1.18)&(np.abs(q[:,0])<.11) if AS not in('t1','t2') else (q[:,1]>.93)&(np.abs(q[:,0])<.19)&(q[:,2]>-.02)
+head=(q[:,1]>CFG['neck'])|((q[:,1]>1.40)&(np.abs(q[:,0])<.105)&skin); drop=head|(hz&skin)
+if CFG['rope']: drop|=(q[:,1]>.36)&(q[:,1]<(CFG['hem'] or 0)+.02)&(hue>24)&(hue<66)&(sat>.30)&(val>.30)
+if AS=='t1': drop|=hz&(val>.62)
+if any(c<0 for c in CFG['cuff']): ab=np.where(q[:,0]>0,CFG['cuff'][0]<0,CFG['cuff'][1]<0); aw_=(np.abs(q[:,0])>.17)&(q[:,1]>.70); aT=armw_[T1].mean(1); uT=up_[T1].mean(1); drop|=ab&(aT>.5)&(skin|(uT>.42)); hdn=(np.abs(q[:,0])>.22)&(q[:,1]>.62)&ab&(aT>.2); drop|=hdn
+# 小碎片補回去／清掉：看鄰居多數
+ek={};
+key=wd_=None
+_,g1=np.unique(np.round(C0['P'],5),axis=0,return_inverse=True); g1=g1.ravel(); TT=g1[T1]; from collections import defaultdict
+ed=defaultdict(list)
+for t,tr in enumerate(TT):
+    for a,b_ in((0,1),(1,2),(2,0)): ed[(min(tr[a],tr[b_]),max(tr[a],tr[b_]))].append(t)
+nb=[[] for _ in T1]
+for v in ed.values():
+    if len(v)==2: nb[v[0]].append(v[1]); nb[v[1]].append(v[0])
+NBR=np.array([(n+[i]*3)[:3] for i,n in enumerate(nb)]); d_=drop.astype(float)
+for _ in range(14): d_=np.where(head,1.,d_*.4+d_[NBR].mean(1)*.6)
+drop=d_>.5
+def comps(sel):   # 連通塊
+    lab=np.full(len(T1),-1); k=0
+    for i in np.where(sel)[0]:
+        if lab[i]>=0: continue
+        st=[i]; lab[i]=k
+        while st:
+            x=st.pop()
+            for y in nb[x]:
+                if sel[y] and lab[y]<0: lab[y]=k; st.append(y)
+        k+=1
+    return lab,k
+lab,k=comps(~drop); sz=np.bincount(lab[lab>=0],minlength=k); drop|=(lab>=0)&(sz[np.maximum(lab,0)]<60); print('裁掉',drop.sum(),'留',(~drop).sum(),'塊',(sz>=60).sum())
+T1=T1[~drop]; C0,T1=pick(C0,T1); FULL=(C0,T1)
+if CFG.get('clean'):   # 垂在褲子上的帶子：改貼旁邊乾淨的褲子
+    q=C0['q'][T1].mean(1); _,_,v_=colr(C0['uv'],T1); y_=(q[:,1]>CFG['clean'][0])&(q[:,1]<CFG['clean'][1]); bad=y_&(v_<CFG['clean'][2]); e_=np.zeros(len(C0['P']),bool); e_[T1[bad]]=1; bad=y_&e_[T1].any(1); good=np.where(y_&~bad)[0]; kt=cKDTree(q[good]*[1,2,1]); _,ii=kt.query(q[bad]*[1,2,1]); src=T1[good[ii]]; n0=len(C0['P']); old=T1[bad]; C0={k:np.r_[v,v[old.ravel()]] for k,v in C0.items()}; C0['uv'][n0:]=np.repeat(C0['uv'][src].mean(1),3,0); T1=T1.copy(); T1[bad]=np.arange(len(old)*3).reshape(-1,3)+n0; print('補褲子',bad.sum())
+HEM=CFG['hem']
+if HEM:
+    yb,yh=CFG['belt'],HEM; A1,TT1,f=cut(C0,T1,C0['q'][:,1],yb); m=A1['q'][TT1].mean(1); aw_=np.abs(m[:,0])>.24; upT=TT1[(m[:,1]>yb)]; A2,TT2,f=cut(C0,T1,C0['q'][:,1],yh-.012); m2=A2['q'][TT2].mean(1); loT=TT2[m2[:,1]<yh-.012]; parts=[('top',A1,upT),('legs',A2,loT)]; mh_=A1['q'][TT1].mean(1); HT_=(A1,TT1[(mh_[:,1]<yb+.004)&(mh_[:,1]>yh-.03)&(np.abs(mh_[:,0])<.235)])
+else: parts=[('all',C0,T1)]
+for n,A_,T_ in parts:
+    B,U=pick({k:v for k,v in A_.items() if k!='fc'},T_); N=vn(B['P'],U); O.add('w_'+n,B['P'],U,B['W'],B['uv'],'wear',N=N,col=np.ones((len(B['P']),4)))
+print('衣服三角形',sum(len(p['T']) for p in O.parts if p['mat']=='wear'))
+# 皮膚：被衣服整個蓋住的地方不畫（省、也不會穿出來）
+wb=BVHTree.FromPolygons([tuple(p) for p in C0['P']],[tuple(map(int,t)) for t in T1]); A,T,ao=SK; N=vn(A['P'],T); ft_=np.maximum(foret(A['P'],'L')*(CFG['cuff'][0]<.9),foret(A['P'],'R')*(CFG['cuff'][1]<.9)); cu_=np.where(A['P'][:,0]>0,CFG['cuff'][0],CFG['cuff'][1]); cov=np.array([wb.ray_cast(V(p+n*.0005),V(n),.10 if ft_[i]<-5 or abs(p[0])<.17 else .035)[0] is not None and not (ft_[i]>-1 and ft_[i]>max(cu_[i],0)+.05 and cu_[i]<.9) for i,(p,n) in enumerate(zip(A['P'],N))]); keep=(~cov)[T].any(1)
+for _ in range(2): vv=np.zeros(len(A['P']),bool); vv[T[keep]]=True; keep=vv[T].any(1)
+at_=np.maximum(ramt(A['P'],'L'),ramt(A['P'],'R')); A=dict(A,ao=ao);
+P_=A['P']-N*(np.where(cov,.0025,0))[:,None]; A['P']=P_; A,T=pick(A,T[keep]); O.add('skin',A['P'],T,A['W'],A['P'][:,:2],'skin',col=np.c_[A['ao']*0+1,A['ao']*0+.35,A['ao'],A['ao']*0+1])
+# 褲子上段（下襬掀起來才看得到）
+if HEM:
+    y1=(HEM-mj['LeftUpLeg'][1])*ky+J('thighL')[1]; P,F,W1,_=sub(b,'helper-tights',lambda V_:(V_[:,1]<1.12)&(V_[:,1]>y1-.10)&(np.abs(V_[:,0])<.32)); N_=vnormal(P,F); o=obj('tr',P+N_*.007,F,W1); mod(o,'SUBSURF',levels=1,render_levels=1); P,F,W1=read(o); T_=tri(F); N_=vn(P,T_); an=np.arctan2(N_[:,0],N_[:,2]); fo=legfold(P,an,.8,.50); lgp=[p for p in O.parts if p['name']=='w_legs'][0]['P']; lgp=lgp[(lgp[:,1]>y1-.05)&(lgp[:,1]<y1+.03)]; bd=np.array([(p-np.array(q[0]))@np.array(q[1]) for p in lgp for q in [bb.find_nearest(V(p))]]); kt=cKDTree(lgp*[1,.15,1]); dq,iq=kt.query(P*[1,.15,1],8); wq=1/(dq+.01)**2; ext=(bd[iq]*wq).sum(1)/wq.sum(1); wl_=ss(y1+.17,y1+.005,P[:,1]); P2=P+N_*(np.clip(ext-.0095,0,.045)*wl_*ss(.0,.05,np.abs(P[:,0]))+fo*(1-.6*wl_))[:,None]; O.add('under',P2,T_,W1,np.c_[an*.09,P[:,1]],'trouser',N=vn(P2,T_),col=np.c_[np.zeros((len(P),3)),np.clip(1+fo*42*(1-.6*wl_),.35,1)])
+    lg=[p for p in O.parts if p['name']=='w_legs'][0]; cl_=samp(lg['uv'][lg['P'][:,1]>y1-.20]); CT=np.median(cl_,0); CT=dye(np.tile(CT,(9,9,1)))[4,4] if CFG.get('dye') and CT.max()<=1 else CT; print('褲色',CT); print('褲子顏色',CT.round(3))
+# ================= 會動的下襬：從外面往裡照，把布的樣子烤成兩片 =================
+S=[]
+def sheet(name,P,rest,pin,W,mat,kind,**ex): S.append(dict(name=name,P=np.asarray(P,'f4'),rest=np.asarray(rest,'f4'),pin=np.asarray(pin,'f4'),W=np.asarray(pad(np.asarray(W).reshape(-1,np.asarray(W).shape[-1])).reshape(np.asarray(W).shape[:-1]+(NB,)),'f4'),mat=mat,kind=kind,ex=ex)); print('  布',name,np.asarray(P).shape[:2])
+ub_=C0['P'][(np.abs(C0['q'][:,1]-CFG['belt'])<.03)&(np.abs(C0['q'][:,0])<.21)]; zc=(ub_[:,2].max()+ub_[:,2].min())/2; ang=np.arctan2(ub_[:,0],ub_[:,2]-zc); rad=np.hypot(ub_[:,0],ub_[:,2]-zc); NA=80; th=np.arange(NA)/NA*2*np.pi; gapf=lambda t:next(q for w_ in(.09,.14,.2,.3,.5,.9,3.2) for q in[rad[np.abs((ang-t+np.pi)%(2*np.pi)-np.pi)<w_]] if len(q)>2); r=np.array([np.percentile(gapf(t),80) for t in th])
+for _ in range(4): r=(np.roll(r,1)+2*r+np.roll(r,-1))/4
+R=lambda t:np.interp(np.mod(t,2*np.pi),np.r_[th,2*np.pi],np.r_[r,r[0]]); yB=float(np.median(ub_[:,1])); sW=W0_=trans((aL+aR+hnd<.2)&(np.abs(BP[:,1]-yB)<.03),np.array([[0,yB,zc+.1],[0,yB,zc-.1],[.1,yB,zc],[-.1,yB,zc]])).mean(0); print('腰高',round(yB,3),'腰圍半徑',r.min().round(3),r.max().round(3))
+if HEM:
+    A1,T_h=HT_; hv=BVHTree.FromPolygons([tuple(p) for p in A1['q']],[tuple(map(int,t)) for t in T_h]); RX,RY=512,256; atlas=np.zeros((RY,RX*2,3)); okm=np.zeros((RY,RX*2),bool); nrm=np.zeros((RY,RX*2,3)); q0=A1['q'][T_h].mean(1); zq=(q0[:,2].max()+q0[:,2].min())/2; NN=np.asarray(TN,float)/255
+    from mathutils.geometry import barycentric_transform
+    ylo=(HEM-mj['LeftUpLeg'][1])*ky+J('thighL')[1]; sl=.06
+    for pi_,(nm_,ta,tb1) in enumerate((('hemF',-np.pi/2+sl,np.pi/2-sl),('hemB',np.pi/2+sl,3*np.pi/2-sl))):
+        for y in range(RY):
+            yq=yb+.002+(yh+.004-yb-.002)*y/(RY-1)
+            for x in range(RX):
+                t=ta+(tb1-ta)*(x+.5)/RX; d_=np.array([np.sin(t),0,np.cos(t)]); hit=hv.ray_cast(V(np.array([0,yq,zq])+d_*.6),V(-d_),.6)
+                if hit[0] is None: continue
+                tr=T_h[hit[2]]; a,b1,c=[V(A1['q'][i]) for i in tr]; u=[V((A1['uv'][i][0],A1['uv'][i][1],0)) for i in tr]; uv=barycentric_transform(hit[0],a,b1,c,*u); px=(min(TB.width-1,int((uv[0]%1)*TB.width)),min(TB.height-1,int((uv[1]%1)*TB.height))); atlas[y,pi_*RX+x]=tb_[px[1],px[0]]; okm[y,pi_*RX+x]=1
+        nu,nv=20,10; P=np.zeros((nv,nu,3)); Xr=np.zeros((nv,nu,2)); t=np.linspace(ta-.05,tb1+.05,nu); q=np.array([[np.sin(a)*(R(a)+.001),zc+np.cos(a)*(R(a)+.001)] for a in t]); arc=np.r_[0,np.cumsum(np.linalg.norm(np.diff(q,axis=0),axis=1))]; y0=yB-.012
+        for j in range(nv):
+            v=j/(nv-1)
+            for i in range(nu): r_=R(t[i])+.001+.012*min(1,v*3)+.045*v; P[j,i]=[np.sin(t[i])*r_,y0-(y0-ylo)*v,zc+np.cos(t[i])*r_] if j else [q[i,0],y0,q[i,1]]
+            Xr[j,:,0]=arc*(1.06+.30*v); Xr[j,:,1]=(y0-ylo)*v*1.01
+        pin=np.zeros((nv,nu)); pin[0]=1; sheet(nm_,P,Xr,pin,np.tile(sW,(nv,nu,1)),'vest','skirt',ta=float(t[0]),tb=float(t[-1]),bw=-1,bake=pi_)
+    import cv2
+    im8=(atlas*255).astype('u1'); mx,mn=atlas.max(2),atlas.min(2); rope=(CFG['rope']==1)&((mx-mn)/np.maximum(mx,.01)>.30)&(np.degrees(np.arctan2(np.sqrt(3)*(atlas[...,1]-atlas[...,2]),2*atlas[...,0]-atlas[...,1]-atlas[...,2]))%360>25)&(np.degrees(np.arctan2(np.sqrt(3)*(atlas[...,1]-atlas[...,2]),2*atlas[...,0]-atlas[...,1]-atlas[...,2]))%360<65); rope=nd.binary_dilation(rope,iterations=4); hole=(~okm|rope).astype('u1')*255; print('下襬烤圖 空洞',(~okm).mean().round(3),'繩子',rope.mean().round(3)); im8=cv2.inpaint(im8,hole,5,cv2.INPAINT_TELEA); im8=(np.clip(dye(im8/255.),0,1)*255).astype('u1'); Image.fromarray(im8).save(f'web/assets/{WHO}_h.webp',quality=90,method=6)
+# 腰繩垂下來的兩條
+if CFG['rope']:
+    for q,(a,ln) in enumerate(((.42,.40),(.56,.27))):
+        nv=13; P=np.zeros((nv,2,3)); Xr=np.zeros((nv,2,2))
+        for j in range(nv):
+            v=j/(nv-1)
+            for i in range(2): t=a+(i-.5)*.05; r_=R(t)+.016+.05*v; P[j,i]=[np.sin(t)*r_,yB+.004-ln*v,zc+np.cos(t)*r_]; Xr[j,i]=[i*.011,ln*v]
+        pin=np.zeros((nv,2)); pin[0]=1; sheet(f'sash{q}',P,Xr,pin,np.tile(sW,(nv,2,1)),'cord','sash',bw=-1,th=.012*q)
+# ================= 右腕纏布 =================
+for sd in ['R']*CFG['wrapR']+['L']*CFG.get('wrapL',0):
+    P,F,W1,_=sub(b,'helper-tights',lambda V_:(foret(V_,sd)>.40)&(np.abs(V_[:,0])>.30)); N_=vnormal(P,F); o=obj('fa',P+N_*.0035,F,W1); mod(o,'SUBSURF',levels=1,render_levels=1); P,F,W1=read(o); T_f=tri(F); N_=vn(P,T_f); t=foret(P,sd); a_=np.arctan2(N_[:,1],N_[:,2]); A2=dict(P=P,W=W1,N=N_,t=t,uv=np.c_[a_*.055,t*.27])
+    for lv in(.56,.985): A2,T_f,f=cut(A2,T_f,A2['t'],lv)
+    tt=A2['t'][T_f].mean(1); T_f=T_f[(tt>.56)&(tt<.985)]; A2,T_f=pick(A2,T_f); sp=(A2['t']*11+np.arctan2(A2['N'][:,1],A2['N'][:,2])/(2*np.pi))%1; A2['P']=A2['P']+A2['N']*(.0015+.0028*(1-sp))[:,None]; C,U2=wall(A2,T_f,A2['N'],0,-.006); O.add('wrist'+sd,C['P'],U2,C['W'],C['uv'],'wrap')
+# ================= 頭髮：先有蓬度，再有會飄的馬尾、瀏海、鬢髮 =================
+KC=np.array([0,1.752,.050]); K=Kit(bvh,KC,rng); WH=np.zeros(NB); WH[IX('head')]=1
+hl=lambda az:np.interp(np.degrees(abs((az+np.pi)%(2*np.pi)-np.pi)),[0,20,38,52,66,80,95,110,135,180],[38,39,37,28,15,3,-6,-16,-32,-38])
+def lockS(name,az0,el0,ln,wd,sg,n=3,fwd=.0,curl=.0,side=0.):   # 一束會動的頭髮
+    NW=11; D_=K.dirv(az0,np.radians(el0)); r0=K.C+D_*(K.rad(D_)+.010); P=np.zeros((NW,2,3)); Xr=np.zeros((NW,2,2)); pin=np.zeros((NW,2)); tg=np.array([np.cos(az0),0,-np.sin(az0)]); out=D_*np.array([1,0,1]); out/=np.linalg.norm(out)+1e-9; p=r0.copy(); L_=0
+    for j in range(NW):
+        v=j/(NW-1)
+        if j: st=ln/(NW-1); dr=out*(.95*(1-v)**2+fwd)+np.array([0,-.35-1.0*v,0])+tg*(curl*np.sin(v*3.1)+side*(1-v)**.8); dr/=np.linalg.norm(dr); p=p+dr*st; L_+=st; dh=p-K.C; rr=np.linalg.norm(dh); mn=K.rad(dh)+.006; p=K.C+dh/rr*max(rr,mn) if dh[1]>-.12 else p
+        for i in range(2): P[j,i]=p+tg*(i-.5)*wd; Xr[j,i]=[i*wd,L_]
+    pin[:2]=1; sheet(name,P,Xr,pin,np.tile(WH,(NW,2,1)),'hair','lock',cards=np.array([[u,np.clip(u+rng.uniform(-.35,.35),0,1),0.,rng.uniform(.55,1.),rng.uniform(.0045,.0105),rng.uniform(-.006,.010),int(rng.integers(0,4)),rng.uniform(.82,1.15)] for u in np.linspace(.0,1.,n)]))
+def tuft(n,az0,az1,el,ln,up):   # 頭頂、腦後翹起來的碎髮
+    for i in range(n):
+        az=rng.uniform(az0,az1); D_=K.dirv(az,np.radians(hl(az)+rng.uniform(*el))); p0=K.C+D_*(K.rad(D_)+.006); L_=rng.uniform(*ln); dr=D_*rng.uniform(.5,1.)*up+np.array([rng.normal(0,.35),rng.uniform(-.2,.5),rng.normal(-.25,.3)]); dr/=np.linalg.norm(dr); p=[p0+dr*L_*q+np.array([0,-1.,0])*L_*.65*q*q for q in np.linspace(0,1,6)]; K.H.add(p,[D_+dr*.2]*6,np.linspace(.011,.004,6),.1,1,rng.integers(0,4),rng.uniform(.85,1.2),1.,.5,.4)
+HM=CFG['hair']
+if HM in('tail','mess','bun','cloth'):
+    kn=K.dirv(np.pi,np.radians(44 if HM=='tail' else 58)); vol=1.75 if HM=='tail' else 1.35
+    K.cap(kn,hl,[(0,.007*vol,230),(4,.0115*vol,120),(12,.0130*vol,62),(22,.0115*vol,48),(36,.009*vol,30)],full=True,mess=2.4 if HM!='cloth' else 1.2,fine=True); Kp=K.C+kn*(K.rad(kn)+.010)
+    tuft(90 if HM=='mess' else 46,-np.pi,np.pi,(6,34),(.05,.11),1.0)
+if HM=='none':
+    kn=K.dirv(np.pi,np.radians(30)); K.cap(kn,hl,[(0,.0030,200),(5,.0048,110),(14,.0050,60)],full=True,mess=1.1,fine=True)
+if HM=='tail':
+    # 束起來的那一圈
+    ex=np.array([1.,0,0]); ez=np.cross(ex,kn)
+    for i in range(34):
+        t=i/34*2*np.pi; p=[];n=[]
+        for k_ in range(7): u=k_/6; r_=.021+.008*np.sin(u*np.pi*.5)+.012*u*u; q=Kp+(ex*np.sin(t)+ez*np.cos(t))*r_+kn*(.002+.055*u); p.append(q); n.append(ex*np.sin(t)+ez*np.cos(t))
+        K.H.add(p,n,np.linspace(.013,.016,7),0,1,rng.integers(0,4),rng.uniform(.85,1.1))
+    # 馬尾：從頭頂後方噴出來再垂下去，寬、厚、分層
+    NU,NW=11,18; np_=4; P=np.zeros((NW,NU,3)); Xr=np.zeros((NW,NU,2)); pin=np.zeros((NW,NU)); base=Kp+kn*.050; ln=CFG.get('tail',.50)
+    for i in range(NU):
+        u=1-i/(NU-1)*2; p=base+ex*u*.011;
+        for j in range(NW):
+            v=j/(NW-1);
+            if j: st=ln/(NW-1); dr=kn*(1.-v)**3*1.25+np.array([u*.62*(1-v)**1.2,-.30-1.15*min(1,v*2.2),-.55*(1-v)]); dr/=np.linalg.norm(dr); p=p+dr*st
+            P[j,i]=p; pin[j,i]=j<np_
+    for j in range(1,NW): Xr[j,:,1]=Xr[j-1,:,1]+np.linalg.norm(P[j]-P[j-1],axis=1).mean()
+    for j in range(NW): Xr[j,:,0]=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P[j],axis=0),axis=1))]
+    G_=[]
+    for layer,(n,off,v0,v1) in enumerate(((26,-.030,(.0,.10),(.50,.90)),(32,-.014,(.0,.10),(.62,1.)),(36,.002,(.0,.08),(.66,1.)),(36,.017,(.0,.06),(.60,1.)),(30,.032,(.0,.05),(.42,.90)))):
+        for i in range(n): u=(i+rng.uniform(.1,.9))/n; G_.append([u,np.clip(u+(.5-u)*rng.uniform(-.35,.75)+rng.uniform(-.14,.14),.0,1.),rng.uniform(*v0),rng.uniform(*v1),rng.uniform(.018,.034),off+rng.uniform(-.004,.005),int(rng.integers(0,4)),rng.uniform(.80,1.14)])
+    sheet('hairB',P,Xr,pin,np.tile(WH,(NW,NU,1)),'hair','hair',cards=np.array(G_),k=dict(bend=.16,air=2.3,drag=.85,th=.016))
+if HM in('tail','mess'):
+    k0=1.0 if HM=='tail' else 1.15
+    for q,(az,el,ln,wd,sd,n_) in enumerate(((.10,46,.17,.020,1.5,7),(.26,43,.18,.022,1.25,8),(.46,39,.20,.022,.95,8),(.70,32,.23,.022,.45,7),(-.05,47,.15,.018,-1.5,6),(-.22,44,.17,.022,-1.35,8),(-.42,40,.19,.022,-1.0,8),(-.66,33,.22,.022,-.5,7),(1.12,14,.30,.020,.05,7),(-1.12,14,.28,.020,-.05,7),(1.34,2,.24,.016,.0,5),(-1.34,2,.25,.016,.0,5))): lockS(f'lk{q}',az,el,ln*k0,wd,np.sign(az),n=n_,fwd=.10,curl=.12*np.sign(sd or 1),side=sd)
+if HM in('mess','bun','cloth'): K.bun(Kp,kn,.024 if HM!='bun' else .027,.046)
+O.parts.append(K.part(WH,'hair'))
+# 綁頭髮的布條
+if HM in('tail','mess'):
+    Q=[];UV=[]; n=26; c0=Kp+kn*.016; ex=np.array([1.,0,0]); ez=np.cross(ex,kn)
+    for i in range(n+1):
+        a=i/n*2*np.pi; d_=ex*np.sin(a)+ez*np.cos(a)
+        for k_,(o_,h_) in enumerate(((.022,-.012),(.0275,-.009),(.0285,0),(.0275,.009),(.022,.012))): Q.append(c0+d_*(o_+.0012*np.sin(a*7+h_*200))+kn*h_); UV.append([i*.008,h_+.02])
+    F=[[i*5+k_,(i+1)*5+k_,(i+1)*5+k_+1,i*5+k_+1] for i in range(n) for k_ in range(4)]; Q=np.array(Q); T6=tri(F); N6=vn(Q,T6); T6=T6 if ((Q-c0)*N6).sum(1).mean()>0 else T6[:,::-1]; O.add('tie',Q,T6,np.tile(WH,(len(Q),1)),UV,'sash')
+    for q,sg in enumerate((-1,1)):
+        nv=11; P=np.zeros((nv,2,3)); Xr=np.zeros((nv,2,2)); ln=.20+.05*q; b0=c0+ez*.0+np.array([sg*.024,0,-.012])
+        for j in range(nv):
+            for i in range(2): P[j,i]=b0+np.array([(.5-i)*.014+sg*.012*min(1,j/4),-ln*j/(nv-1)+.006,-.006*j]); Xr[j,i]=[i*.014,ln*j/(nv-1)]
+        pin=np.zeros((nv,2)); pin[0]=1; sheet(f'tail{q}',P,Xr,pin,np.tile(WH,(nv,2,1)),'sash','ribbon',k=dict(th=.016+.010*q),bw=-1)
+if HM in('cloth','mess'):   # 頭巾
+    Q=[];UV=[]; n=72; full=HM=='cloth'
+    for i in range(n+1):
+        az=i/n*2*np.pi; e0=np.radians(np.interp(abs((az+np.pi)%(2*np.pi)-np.pi),[0,.6,1.4,2.2,np.pi],[28,27,18,8,4])); RW=((-6.0,.010),(-5.4,.0135),(-2,.0150+.0012*np.sin(az*9)),(2,.0150+.0014*np.sin(az*7+2)),(6,.0150),(7,.011)) if not full else ((-6.0,.010),(-5.4,.0140),(-1,.0165+.0014*np.sin(az*9)),(5,.0175+.0016*np.sin(az*7+2)),(12,.0185+.0016*np.sin(az*5)),(20,.0180+.0018*np.sin(az*6+1)),(27,.013))
+        for k_,(de,o_) in enumerate(RW): D_=K.dirv(az,e0+np.radians(de)); Q.append(K.C+D_*(K.rad(D_)+o_+.0075+.0095*float(ss(1.05,1.75,abs((az+np.pi)%(2*np.pi)-np.pi))))); UV.append([i*.009,k_*.008])
+    m_=len(RW); F=[[i*m_+k_,(i+1)*m_+k_,(i+1)*m_+k_+1,i*m_+k_+1] for i in range(n) for k_ in range(m_-1)]; Q=np.array(Q); T6=tri(F); N6=vn(Q,T6); T6=T6 if ((Q-K.C)*N6).sum(1).mean()>0 else T6[:,::-1]; O.add('headband',Q,T6,np.tile(WH,(len(Q),1)),UV,'coat')
+    for q,sg in enumerate((-1,1)):
+        nv=11; P=np.zeros((nv,2,3)); Xr=np.zeros((nv,2,2)); ln=.19+.05*q; D_=K.dirv(np.pi+sg*.10,np.radians(5)); b0=K.C+D_*(K.rad(D_)+.030)
+        for j in range(nv):
+            for i in range(2): P[j,i]=b0+np.array([(.5-i)*.026+sg*.010,-ln*j/(nv-1),-.004*j]); Xr[j,i]=[i*.026,ln*j/(nv-1)]
+        pin=np.zeros((nv,2)); pin[0]=1; sheet(f'bt{q}',P,Xr,pin,np.tile(WH,(nv,2,1)),'coat','ribbon',k=dict(th=.016+.012*q),bw=-1)
+if CFG.get('mask'):   # 蒙面布：從鼻樑蓋到下巴，後面打結
+    q=O.parts[[p['name'] for p in O.parts].index('head')]; A_=dict(P=np.asarray(q['P'],float).copy(),W=np.asarray(q['W'],float)); T_m=np.asarray(q['T']).astype(int); yn=float(HP[(HP[:,2]>HP[:,2].max()-.004)][:,1].mean()); print('鼻尖高',yn); az=np.arctan2(A_['P'][:,0],A_['P'][:,2]-KC[2]); topy=yn+.020-.012*np.abs(np.sin(az))+.006*np.cos(az*2)
+    A_,T_m,f=cut(A_,T_m,topy-A_['P'][:,1]); T_m=T_m[side(T_m,f)] if A_['P'][T_m[side(T_m,f)]].mean(1)[:,1].mean()<yn else T_m[~side(T_m,f)]; A_,T_m,f=cut(A_,T_m,A_['P'][:,1]-(yn-.118)); k_=side(T_m,f); T_m=T_m[k_] if A_['P'][T_m[k_]].mean(1)[:,1].mean()>yn-.118 else T_m[~k_]; m=A_['P'][T_m].mean(1); T_m=T_m[(m[:,2]>KC[2]-.030)&(np.abs(m[:,0])<.12)]; A_,T_m=pick(A_,T_m)
+    for _ in range(3): A_['P']=np.asarray(smooth(A_['P'],T_m.tolist(),6,.5))
+    o=obj('mk',A_['P'],T_m.tolist(),A_['W']); mod(o,'DECIMATE',ratio=.28); P_,F_m,W_m=read(o); T_m=tri(F_m); A_=dict(P=np.asarray(P_,float),W=np.asarray(W_m,float))
+    N_=vn(A_['P'],T_m); lo=np.clip((yn-A_['P'][:,1])/.10,0,1); A_['P']=A_['P']+N_*(.0062+.0055*lo)[:,None]; n_=len(A_['P'])
+    # 在鼻子兩側拉平
+    uv=np.c_[np.arctan2(A_['P'][:,0],A_['P'][:,2]-KC[2])*.095,A_['P'][:,1]]; T2=np.r_[T_m,T_m[:,::-1]+n_]; P2=np.r_[A_['P'],A_['P']-N_*.0012]; O.add('mask',P2,T2,np.r_[A_['W'],A_['W']],np.r_[uv,uv],'coat')
+# ================= 貼圖、存檔 =================
+TB=Image.fromarray((np.clip(dye(np.asarray(TB,float)/255),0,1)*255).astype('u1')) if CFG.get('dye') else TB
+SZ=int(os.environ.get('TX','1024')); TB.resize((SZ,SZ),Image.LANCZOS).save(f'web/assets/{WHO}_wb.webp',quality=88,method=6); n_=np.asarray(TN.resize((SZ,SZ),Image.LANCZOS),float); r_=np.asarray(TR.resize((SZ,SZ),Image.LANCZOS),float); Image.fromarray(np.stack([n_[...,0],n_[...,1],r_[...,1]],-1).astype('u1')).save(f'web/assets/{WHO}_wn.webp',quality=88,method=6)
+LP=np.concatenate([p['P'] for p in O.parts if p['name'] in('w_legs','w_all','under')]); LW=np.concatenate([p['W'][:,[i for i,n in enumerate(mh.NAMES) if n[:5] in('thigh','shinL','shinR','footL','footR')]].sum(1) for p in O.parts if p['name'] in('w_legs','w_all','under')]); LP=LP[(LW>.45)&(LP[:,0]>.012)]
+def crad(a,b_,t0,t1,q): d=b_-a; t=((LP-a)@d)/(d@d); r_=np.linalg.norm(LP-a-np.outer(t,d),axis=1); m=(t>t0)&(t<t1)&(r_<.17); return float(np.percentile(r_[m],q)) if m.sum()>8 else .1
+T_,S_,F_=J('thighL'),J('shinL')+[0,0,-.012],J('footL')+[0,.02,-.012]; CAPR=[round(crad(*x),4) for x in((T_,S_,.12,.35,78),(T_,S_,.80,1.02,84),(S_,F_,.0,.2,84),(S_,F_,.75,1.,84))]; print('腿膠囊',CAPR)
+def bulge():
+    a,b_=T_,S_; d=b_-a; t=((LP-a)@d)/(d@d); q=LP-a-np.outer(t,d); r_=np.linalg.norm(q,axis=1); m=(t>.2)&(t<.95)&(r_<.19)&(q[:,2]>0); return float(np.percentile((r_-(CAPR[0]+(CAPR[1]-CAPR[0])*t))[m],96)) if m.sum()>8 else 0
+PP=np.concatenate([p['P'] for p in O.parts if p['name'] in('w_legs','w_all','under')]); pc=J('pelvis')+[0,.02,.012]; m=(PP[:,1]>pc[1]-.10)&(PP[:,1]<pc[1]+.05); dx=np.maximum(np.abs(PP[:,0]-pc[0])-.062,0); rp=float(np.percentile(np.hypot(dx,PP[:,2]-pc[2])[m],90)); print('骨盆半徑',round(rp,3))
+ex_=max(0,min(.03,bulge())); CAPR=[CAPR[0]+ex_*.6,CAPR[1]+ex_,CAPR[2],CAPR[3],min(.17,max(.108,min(rp,float(r.min())-.004)))]; print('腿膠囊加',round(ex_,3))
+k_=CFG['s']
+for p in O.parts: p['P']=(np.asarray(p['P'])*k_).astype('f4')
+for q in S: q['P']=q['P']*k_; q['rest']=q['rest']*k_
+jp=jp*k_; HP=HP*k_
+pickle.dump(dict(parts=O.parts,jp=np.r_[jp,[[0,0,0]]],par=np.r_[b['par'],IX('handR')],names=mh.NAMES+['wpn'],tint=tint,sheets=S,extra=dict(face=dict(k=h['k']*k_,y=h['sy']*k_,z=.060*k_,f=h['face']['f'],lid=h['face']['lid']),pant=[float(x) for x in (CT if HEM else [0,0,0])],pal=CFG.get('pal',{}),wt=CFG.get('wt',[1,1,1]),skin=CFG.get('skin',[1,1,1]),cap=[k_,CAPR]),hd=h['dir'],HP=HP),open(f'b/{WHO}_1.pkl','wb')); print('總三角形',sum(len(p['T']) for p in O.parts))

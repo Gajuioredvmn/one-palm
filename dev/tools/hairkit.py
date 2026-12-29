@@ -28,15 +28,15 @@ class Kit:
             if (a,b_) not in s.c: s.c[a,b_]=s.srf(s.dirv(a/96*2*np.pi,(b_/48-.5)*np.pi))
             return s.c[a,b_]
         return (g(a,b_)*(1-u)+g(a+1,b_)*u)*(1-v)+(g(a,b_+1)*(1-u)+g(a+1,b_+1)*u)*v
-    def cap(s,K,hl,rows,full=False,mess=1.):
+    def cap(s,K,hl,rows,full=False,mess=1.,fine=False):
         rng=s.rng
         for row,(de,lift,N) in enumerate(rows):
             for i in range(N):
-                az=(i+.5*(row%2)+rng.uniform(-.25,.25))/N*2*np.pi; el=hl(az)+de+(rng.uniform(-3.4,2.2) if row==0 else rng.uniform(-2,2))
+                az=(i+.5*(row%2)+rng.uniform(-.25,.25))/N*2*np.pi; el=hl(az)+de+(rng.uniform(*((-5.5,4.) if fine else (-3.4,2.2))) if row==0 else rng.uniform(-2,2))
                 if el>60: continue
                 a=s.dirv(az,np.radians(el)); p=[];n=[]; nz=rng.uniform(-.05,.05)*mess; L=lift*rng.uniform(.85,1.15*mess**.4)
                 for q in range(11): t=q/10; D=slerp(a,K,t); D=D+np.cross(D,K)*np.sin(np.pi*t)*nz; D/=np.linalg.norm(D); p.append(s.C+D*(s.rad(D)+L*np.sin(np.pi*t)**.7*(1-.25*t)+.0015+.004*t)); n.append(D)
-                w=.019*rng.uniform(.85,1.2); s.H.add(p,n,np.interp(np.linspace(0,1,11),[0,.5,1],[w,w*.95,w*.42]),0.,1.,rng.integers(0,4),rng.uniform(.82,1.12))
+                w=.019*rng.uniform(.85,1.2)*(.42 if fine and row==0 else .7 if fine and row==1 else 1); s.H.add(p,n,np.interp(np.linspace(0,1,11),[0,.18,.5,1],[w*.25,w*.8,w*.95,w*.42]) if fine else np.interp(np.linspace(0,1,11),[0,.5,1],[w,w*.95,w*.42]),0.,1.,rng.integers(0,4),rng.uniform(.82,1.12))
     def bun(s,Kp,ax,r0,h0):
         rng=s.rng; ex=np.array([1.,0,0]); ez=np.cross(ex,ax); loc=lambda r,t,h:Kp+ex*np.sin(t)*r+ez*np.cos(t)*r+ax*h
         for i in range(46):

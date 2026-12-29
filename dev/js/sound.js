@@ -25,6 +25,7 @@ export class Snd {
     B.steel = this.norm(N(1.6, (t, r) => { let v = 0; [[1, 1, 5], [2.32, .7, 6.5], [4.25, .5, 9], [6.63, .35, 13], [9.4, .2, 18]].forEach(([k, a, d]) => v += a * Math.sin(T * 712 * k * t + .4 * Math.sin(t * 41)) * Math.exp(-t * d)); return v + (r() * 2 - 1) * Math.exp(-t * 130); }, 95));
     // 刀劍相擊：先是一聲短促的爆音，後面是兩把鋼各自的尾音
     B.clang = this.sum(1.5, [[this.filt(wn(.05, t => Math.exp(-t * 150), 71), 'hp', 2600, .7), 1.5, 0], [N(1.5, (t, r) => { let v = 0; [[1, 1, 7], [1.51, .8, 8], [2.74, .75, 9], [4.07, .6, 12], [5.43, .5, 15], [7.9, .35, 22], [10.3, .25, 30]].forEach(([k, a, d], i) => v += a * Math.sin(T * 1130 * k * t + i) * Math.exp(-t * d)); return v * .5; }, 72), 1, 0], [N(.9, t => Math.sin(T * 1420 * t) * Math.exp(-t * 6) * (.6 + .4 * Math.sin(T * 23 * t)), 73), .35, .012], [N(.16, t => Math.sin(T * 210 * t) * Math.exp(-t * 34), 74), .8, 0]]);
+    B.heart = this.norm(N(1.1, t => { let v = 0; for (const [a, g] of [[0, 1], [.26, .7]]) if (t > a) { const q = t - a; v += g * Math.sin(T * (46 * q + 34 * (1 - Math.exp(-q * 30)) / 30)) * Math.min(1, q * 200) * Math.exp(-q * 15); } return v; }, 141));
     // 時機到了的提示：清脆短短一聲
     B.cue = this.norm(N(.22, t => (Math.sin(T * 2093 * t) + .5 * Math.sin(T * 3136 * t) + .3 * Math.sin(T * 5274 * t)) * Math.min(1, t * 900) * Math.exp(-t * 26), 111), .7);
     // 刀入肉：短而悶的一下、濕的撕扯、骨頭那一聲

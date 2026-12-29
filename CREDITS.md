@@ -4,8 +4,13 @@
 | --- | --- | --- |
 | three.js | https://threejs.org | MIT（`dev/licenses/three-MIT.txt`） |
 | 身體底模與骨架 | MakeHuman | CC0 |
-| 臉 | 籃球專案 basketball-5v5 的頭模 | 自己的專案 |
+| 主角、老賴、山賊的頭 | 籃球專案 basketball-5v5 的頭模 | 自己的專案 |
+| 村民、老人、小時候的主角 | Meshy 生成，再換到遊戲骨架、另外加上臉部表情 | Meshy 付費方案，可商用 |
+| 動作 | CMU Graphics Lab Motion Capture Database（mocap.cs.cmu.edu，NSF EIA-0196217）、Meshy 動作庫、自己做的 | 可自由使用／Meshy 付費方案 |
+| 配樂 | Suno 生成，六首 | Suno 付費方案 |
 | 手 | whorl-hand | MIT（`dev/licenses/whorl-hand-MIT.txt`） |
-| 岩石、石板、苔蘚、落葉貼圖 | 賽車專案 tiger-pass 用的 Poly Haven、ambientCG | CC0 |
-| 毛筆字 | Yuji Boku（佑字 樸），只留用到的字 | SIL Open Font License 1.1 |
-| 服裝、刀劍、竹林、山嶺、廟、動作、聲音 | 這個專案自己做的（聲音全部即時合成） | — |
+| 岩石、石板、苔蘚、落葉貼圖 | Poly Haven、ambientCG（賽車專案 tiger-pass 用的） | CC0 |
+| 標題字、按鈕字 | Yuji Boku（佑字 樸），只留用到的字 | SIL Open Font License 1.1 |
+| 對話字 | 霞鶩文楷 TC（LXGW WenKai TC），只留用到的字 | SIL Open Font License 1.1 |
+| 結尾的草書「一掌」 | Liu Jian Mao Cao（劉建毛草） | SIL Open Font License 1.1 |
+| 服裝、刀、扁擔、村子、山嶺、音效 | 這個專案自己做的（音效全部即時合成） | — |

@@ -5,7 +5,7 @@ who,src,dst=sys.argv[1:4]; d=pickle.load(open(src,'rb')); names=d['names']; IX=n
 nz=lambda v:v/np.linalg.norm(v)
 def frame(f31,f21,f51,W):
     f=nz(f31-W); n=np.cross(f21-W,f51-W); return f,n
-J,acc,img=glb.load(f'b/hand_{who}.glb'); Jh,acch,imgh=glb.load(f'b/hand_{who}_hi.glb')
+WR=dict(boy='hero',lai='f1',t1='f3',t2='foe',t3='f1',g1='f1',g2='foe',g3='f3',g4='foe'); hw_=WR.get(who,who); J,acc,img=glb.load(f'b/hand_{hw_}.glb'); Jh,acch,imgh=glb.load(f'b/hand_{hw_}_hi.glb')
 def geo(J,acc):
     p=J['meshes'][0]['primitives'][0]; a=p['attributes']; sk=J['skins'][0]; nm=[J['nodes'][j]['name'] for j in sk['joints']]; IB=acc(sk['inverseBindMatrices']).reshape(-1,4,4); jo={n:np.linalg.inv(IB[k].T)[:3,3] for k,n in enumerate(nm)}
     ji=acc(a['JOINTS_0']).astype(int); w=acc(a['WEIGHTS_0']).astype(float); return dict(P=acc(a['POSITION']).astype(float),N=acc(a['NORMAL']).astype(float),T=acc(a['TANGENT']).astype(float),uv=acc(a['TEXCOORD_0']).astype(float),idx=acc(p['indices']).astype(int).reshape(-1,3),ji=ji,w=w,nm=nm,jo=jo)
@@ -46,12 +46,14 @@ Image.fromarray((half(C)*255+.5).astype('u1')).save(f'web/assets/{who}_hb.webp',
 CF_=None
 if who[0]=='f' and who!='foe':
     src_=open('foe.py').read(); i_=src_.index("CFG=dict("); j_=src_.index("[WHO]",i_); PM='macrodetails/'; CF_=eval(src_[i_+4:j_])[who]
+if who in WR:
+    src_=open('wear.py').read(); i_=src_.index("CFG=dict("); j_=src_.index("[WHO]",i_); PM='macrodetails/'; UM=PM+'universal-male-young-'; AV=[(PM+'asian-male-young',1)]; CF_=eval(src_[i_+4:j_])[who]
 body=mh.hero() if who=='hero' else mh.build(CF_['body'],1.86) if CF_ else mh.foe()
 if CF_:
     for k_ in ('V','jp','tail'): body[k_]=np.asarray(body[k_],float)*CF_['s']
 Bv=[f for f,g in zip(body['F'],body['G']) if g=='body']; bvh=BVHTree.FromPolygons([tuple(p) for p in body['V']],[tuple(f) for f in Bv])
 FN=['thumb','index','middle','ring','little']; parts=[]
-L0=np.linalg.norm(jp[IX('f31R')]-jp[IX('handR')]); L1=np.linalg.norm(G['jo']['middle_proximal']); mt=body['tail'][mh.NAMES.index('f33R')]; Lh=np.linalg.norm(mt-jp[IX('handR')]); Lw=G['P'][:,1].max(); print('原手長',Lh.round(4),'新手長',Lw.round(4),'掌長',L0.round(4),L1.round(4)); sc=(.192 if who=='hero' else .203*(CF_['s'] if CF_ else 1))/Lw; dl=L0-.003-L1*sc; print('往前移',dl.round(4))
+L0=np.linalg.norm(jp[IX('f31R')]-jp[IX('handR')]); L1=np.linalg.norm(G['jo']['middle_proximal']); mt=body['tail'][mh.NAMES.index('f33R')]; Lh=np.linalg.norm(mt-jp[IX('handR')]); Lw=G['P'][:,1].max(); print('原手長',Lh.round(4),'新手長',Lw.round(4),'掌長',L0.round(4),L1.round(4)); sc=(.192 if who=='hero' else (.194 if who=='boy' else .201)*CF_['s'] if who in WR else .203*(CF_['s'] if CF_ else 1))/Lw; dl=L0-.003-L1*sc; print('往前移',dl.round(4))
 for s in 'RL':
     W=jp[IX('hand'+s)]; f,n=frame(jp[IX('f31'+s)],jp[IX('f21'+s)],jp[IX('f51'+s)],W)
     if n[1]>0: n=-n

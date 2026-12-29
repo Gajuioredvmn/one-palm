@@ -1,0 +1,36 @@
+// 數值、招式熟練、物品、裝備、存檔
+import { clamp } from './m.js';
+export const KEY = 'one-palm-prologue-2';
+export const fresh = () => ({ v: 2, st: 0, lv: 1, exp: 0, hp: 100, hpM: 100, qi: 3, qiM: 5, atk: 10, def: 4, spd: 100, money: 12, hits: 0, prof: { chest: 0, belly: 0, face: 0, chin: 0, rib: 0, shol: 0 }, known: ['clumsy', 'step', 'push', 'sink'], items: { bun: 2, wine: 0, herb: 0 }, eq: { body: 'rag', foot: 'straw', hand: 'wrap' }, bag: [], lai: { in: 0, lv: 1, hp: 90, hpM: 90, atk: 8, def: 5, spd: 88 }, bond: 0, fl: {}, sky: 0, met: {}, why: 0 });
+export let S = fresh(); export const setS = s => { S = s; };
+export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) { } }, load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 2 ? s : null; } catch (_) { return null; } }, wipe = () => { try { localStorage.removeItem(KEY); } catch (_) { } };
+export const need = lv => 26 + lv * 22;
+export const ITEM = { bun: { n: '饅頭', d: '何嫂蒸的，回一點血', hp: 38 }, wine: { n: '燒酒', d: '老賴的命，喝了回內力', qi: 3 }, herb: { n: '金創藥', d: '回很多血', hp: 80 } };
+export const EQ = {
+  rag: { s: 'body', n: '補丁短褐', d: '穿了六年', def: 0 }, coat: { s: 'body', n: '厚布襖', d: '何嫂死去的丈夫留下的', def: 3 }, straw: { s: 'foot', n: '草鞋', d: '自己編的', spd: 0 }, cloth: { s: 'foot', n: '千層底布鞋', d: '踩得穩，出手快', spd: 10 }, wrap: { s: 'hand', n: '纏手布', d: '練掌磨破了好幾條', atk: 0 }, iron: { s: 'hand', n: '鐵砂護腕', d: '沉，但是打得重', atk: 3 }
+};
+export const eqv = k => ['body', 'foot', 'hand'].reduce((a, s) => a + ((EQ[S.eq[s]] || {})[k] || 0), 0);
+export const PNAME = { clumsy: '亂拍', step: '進步推掌', push: '撲步送掌', sink: '沉馬撞腹', inch: '寸勁', stomp: '震腳掌', rise: '撩下巴', duck: '鑽腋掌', side: '閃身橫打', chop: '劈肩', spin: '轉身掌', turn: '回身掌', low: '仆步掌', drunk: '醉步掌' };
+// 打得越多，身法越多：還是那一掌，走法不一樣
+export const UNLOCK = [[3, 'side'], [8, 'duck'], [14, 'chop'], [22, 'inch']];
+// 打贏誰，就從誰身上學到一種身法
+export const LEARN = { g1: ['low', '棍手掃腳的時候，整個人是貼著地的'], g2: ['turn', '拳師轉身，力氣是從腰出來的'], g3: ['rise', '石頭是從下面往上飛的'], g4: ['stomp', '胖子跺一腳，地都在震'], t3: ['spin', '刀快，是因為他一直在轉'] };
+export function learn(kinds) { const o = []; for (const k of kinds) { S.met[k] = (S.met[k] || 0) + 1; const L = LEARN[k]; if (L && !S.known.includes(L[0])) { S.known.push(L[0]); o.push(L); } } return o; }
+export const ZONES = [['chest', '胸', '震退，撞到人或牆再痛一次'], ['belly', '腹', '岔氣，下一次出手變慢'], ['face', '臉', '打懵，招式變慢好接'], ['chin', '下巴', '掀翻在地'], ['rib', '肋', '打轉身，露出背後'], ['shol', '肩', '手麻，刀握不住']];
+export function gain(z) { const o = []; S.hits++; if (S.prof[z] !== undefined) S.prof[z]++; for (const [n, k] of UNLOCK) if (S.hits >= n && !S.known.includes(k)) { S.known.push(k); o.push(k); } return o; }
+export const PZ = { step: ['chest', 'face'], clumsy: ['face', 'chest'], push: ['belly', 'chest'], sink: ['belly'], inch: ['chest', 'belly'], stomp: ['chest'], rise: ['chin'], duck: ['rib', 'belly'], side: ['rib', 'chest'], chop: ['shol'], spin: ['chest', 'face'], turn: ['chest'], low: ['belly'], drunk: ['chest', 'rib'] };
+export const zonesNow = () => ZONES.filter(z => S.known.some(k => PZ[k].includes(z[0])));
+export function addExp(n) { S.exp += n; const up = []; while (S.exp >= need(S.lv)) { S.exp -= need(S.lv); S.lv++; S.hpM += 14; S.atk += 2; S.def += 1; if (S.lv % 2 === 0) S.qiM = Math.min(8, S.qiM + 1); S.hp = S.hpM; S.qi = S.qiM; up.push(S.lv); if (S.lai.in) { S.lai.lv = S.lv; S.lai.hpM += 12; S.lai.hp = S.lai.hpM; S.lai.atk += 2; S.lai.def += 1; } } return up; }
+export const heal = (o, v) => { o.hp = clamp(o.hp + v, 0, o.hpM); };
+// 對手。lv 決定歷練；taunt 開打前笑他的話；awe 中掌之後的話
+export const FOE = {
+  g1: { key: 'g1', n: '棍手', lv: 2, hp: 104, atk: 10, def: 3, spd: 112, exp: 17, set: { walk: 'w_strong', run: 'r_run' }, idle: 'l_guard', w: 'pole', mode: 'two', book: ['p_smash', 'p_sweep', 'p_low', 'p_jab', 'p_butt'], taunt: ['空手？我這根棍子你摸得到？', '小子，站遠一點，免得說我欺負你。'], awe: ['棍子……彎了？', '他怎麼進來的？'] },
+  g2: { key: 'g2', n: '拳師', lv: 2, hp: 100, atk: 8, def: 3, spd: 134, exp: 18, set: { walk: 'w_cool', run: 'r_jog' }, idle: 'h_guard2', w: null, book: ['x_hook', 'x_cross', 'x_kick', 'x_bash'], combo: [2, 3], taunt: ['就會一掌？我打到你忘記是哪一掌！', '來，讓你先打。'], awe: ['一掌……就一掌？', '我的手……在抖？'] },
+  g3: { key: 'g3', n: '飛石手', lv: 3, hp: 78, atk: 11, def: 2, spd: 122, exp: 20, set: { walk: 'w_ease', run: 'r_jog' }, idle: 'b_idle', w: null, book: ['s_flick', 's_flick', 's_lob'], far: 1, taunt: ['你碰不到我的，傻子。', '打竹子的？竹子會丟石頭嗎？'], awe: ['石頭……回來了？', '他用手接的？'] },
+  g4: { key: 'g4', n: '摔跤的', lv: 3, hp: 158, atk: 14, def: 5, spd: 92, exp: 24, set: { walk: 'w_macho', run: 'r_jog' }, idle: 'f_guard3', w: null, book: ['w_hug', 'w_slam', 'x_bash'], taunt: ['這麼瘦，一抱就斷了。', '我壓過牛，沒壓過竹竿。'], awe: ['我……退了一步？', '沒人推得動我的……'] },
+  t1: { key: 't1', n: '瘦猴', lv: 1, taunt: ['喲，這不是打竹子的？', '你那個掌，拍蚊子還差不多。'], awe: ['痛……怎麼這麼痛？'], hp: 74, atk: 9, def: 2, spd: 118, exp: 14, set: { walk: 'w_cool', run: 'r_jog' }, idle: 'f_guard3', w: 'dao', book: ['diag', 'chop', 'kick', 'stag'], say: '縮頭縮腦' },
+  t2: { key: 't2', n: '壯漢', lv: 2, taunt: ['小不點，回去砍竹子！'], awe: ['這小子……不對勁！'], hp: 116, atk: 12, def: 4, spd: 98, exp: 20, set: { walk: 'w_macho', run: 'r_jog' }, idle: 'f_guard2', w: 'dao', wo: { L: .80, w: .084 }, book: ['chop', 'bash', 'spin', 'drag'], say: '力氣大' },
+  t3: { key: 't3', n: '快刀', lv: 3, taunt: ['我三刀，你一掌都出不來。'], awe: ['比我快？不可能！'], hp: 92, atk: 11, def: 3, spd: 136, exp: 20, set: { walk: 'w_strong', run: 'r_run' }, idle: 'f_guard', w: 'dao', wo: { L: .68, w: .052 }, book: ['backhand', 'feint', 'low', 'diag', 'spin'], say: '刀快' },
+  f2: { key: 'f2', lv: 4, n: '醉刀', hp: 310, atk: 15, def: 5, spd: 118, exp: 70, boss: '二當家', set: { walk: 'w_macho', run: 'r_jog' }, idle: 'd_idle', w: 'dao', wo: { L: .78, w: .070 }, book: ['dslash1', 'dslash2', 'dthrust', 'dfall', 'spin'], drunk: 1 },
+  f3: { key: 'f3', lv: 6, n: '鐵布衫', hp: 400, atk: 19, def: 9, spd: 96, exp: 0, boss: '大當家', set: { walk: 'w_macho', run: 'r_jog' }, idle: 'f_guard2', w: 'dao', wo: { L: .86, w: .092 }, book: ['chop', 'spin', 'drag', 'bash', 'diag'], iron: 1 }
+};
