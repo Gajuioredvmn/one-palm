@@ -15,7 +15,7 @@ export class Cloth {
     for (const s of M.sheets) { this.S.push({ ...s, o: n, row: rows, P0: A(s.P), X: A(s.rest), pin: A(s.pin), bi: A(s.bi), bw: A(s.bw), K: { ...KIND[s.kind], ...(s.ex.k || {}) } }); n += s.nu * s.nv; rows += s.nv; }
     this.n = n; this.rows = rows; this.x = new Float32Array(n * 3); this.p = new Float32Array(n * 3); this.v = new Float32Array(n * 3); this.w = new Float32Array(n); this.a = new Float32Array(n * 3); this.b = new Float32Array(n * 3); this.g = new Float32Array(n * 3); this.nor = new Float32Array(n * 3); this.tw = 32; this.tex = new Float32Array(this.tw * rows * 4); this.sh = new Uint8Array(n); this.ext = new Float32Array(n * 3); this.lat = new Float32Array(n * 3);
     const C = [], T = []; this.pins = []; this.anch = []; this.hanch = []; this.over = [];
-    { const f = this.S.findIndex(s => s.name === 'hemF'), b = this.S.findIndex(s => s.name === 'hemB'); if (f >= 0 && b >= 0) { const nu = this.S[f].nu, m = Math.ceil(this.S[f].nv * .55); this.S[f].ex.th = this.S[b].ex.th = .010; this.S[b].ex.sew = [[b, 0, f, nu - 1, m], [b, nu - 1, f, 0, m]]; } }   // 兩側的開衩上半截縫起來
+    { const f = this.S.findIndex(s => s.name === 'hemF'), b = this.S.findIndex(s => s.name === 'hemB'); if (f >= 0 && b >= 0) { const nu = this.S[f].nu, m = Math.ceil(this.S[f].nv * .55); this.S[f].ex.th = this.S[b].ex.th = this.S[f].ex.slim ? -.002 : .010; this.S[b].ex.sew = [[b, 0, f, nu - 1, m], [b, nu - 1, f, 0, m]]; } }   // 兩側的開衩上半截縫起來
     this.S.forEach((s, si) => {
       const { nu, nv, o, X, K } = s, id = (j, i) => o + j * nu + i, r = (a, b) => { const p = (a - o) * 2, q = (b - o) * 2; return Math.hypot(X[p] - X[q], X[p + 1] - X[q + 1]); }, W = s.ex.wrap;
       for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const k = id(j, i); this.sh[k] = si; const pin = s.pin[j * nu + i] > .5; this.w[k] = pin ? 0 : 1; if (pin) this.pins.push(k);
@@ -26,6 +26,7 @@ export class Cloth {
         if (!pin) { let jj = j; while (jj > 0 && s.pin[jj * nu + i] < .5) jj--; if (s.pin[jj * nu + i] > .5) { let l = 0; for (let q = jj; q < j; q++) l += r(id(q, i), id(q + 1, i)); T.push([k, id(jj, i), l * 1.015]); } } }
       if (s.ex.tether) for (const [j, i] of s.ex.tether) this.anch.push([id(j, i), .012 + .030 * j / nv]);
       if (s.kind === 'sleeve') for (let j = 1; j < nv; j++) for (let i = 0; i < nu; i++) this.anch.push([id(j, i), .016 + .27 * Math.pow(j / (nv - 1), 1.7)]);
+      if (s.kind === 'sash' && nu === 2) for (let j = 1; j < nv; j++) for (let i = 0; i < nu; i++) this.anch.push([id(j, i), .008 + .085 * j / (nv - 1)]);
       if (s.kind === 'lock') for (let j = 1; j < nv; j++) for (let i = 0; i < nu; i++) this.anch.push([id(j, i), .008 + (s.ex.k?.rg ?? .075) * j / (nv - 1)]);
       if (s.kind === 'hair') for (let j = 1; j < nv; j++) for (let i = 0; i < nu; i++) if (s.pin[j * nu + i] < .5) this.hanch.push([id(j, i), .015 + .125 * Math.pow(j / (nv - 1), 1.15)]);   // 馬尾不會被跑步顛到朝天
       if (s.kind === 'ribbon' && s.name !== 'scarf') for (let j = 1; j < nv; j++) for (let i = 0; i < nu; i++) this.anch.push([id(j, i), .025 + .30 * j / (nv - 1)]);

@@ -29,6 +29,10 @@ for s in d['sheets']:
     M['sheets'].append(dict(name=s['name'],nu=nu,nv=nv,mat=s['mat'],kind=s['kind'],P=put(P,'f4'),rest=put(s['rest'],'f4'),pin=put(s['pin'],'f4'),bi=put(bi,'u1'),bw=put(bw,'u1'),ex=e))
 if 'sword' in d: M['sword']={k:np.round(v,5).tolist() for k,v in d['sword'].items()}
 if 'extra' in d: M['extra']=d['extra']
+_h=[q for q in d['parts'] if q['name']=='hands' and q['mat']=='hand']
+if _h:   # 手腕那一圈的手的顏色：手臂往下漸漸變成同一個顏色，接縫才看不出來
+    import os; _h=_h[0]; _i=[i for i,n in enumerate(d['names']) if n[:5]=='larmT']; _k=np.asarray(_h['W'])[:,_i].sum(1); _k=_k>np.percentile(_k,96); _im=np.asarray(Image.open(f'web/assets/{out}_hb.webp').convert('RGB'),float)/255 if os.path.exists(f'web/assets/{out}_hb.webp') else None
+    if _im is not None and _k.sum()>5: _u=np.asarray(_h['uv'])[_k]; _c=_im[np.clip((_u[:,1]%1*_im.shape[0]).astype(int),0,_im.shape[0]-1),np.clip((_u[:,0]%1*_im.shape[1]).astype(int),0,_im.shape[1]-1)]; M['extra']=dict(M['extra'],arm=[round(float(x),4) for x in (_c**2.2).mean(0)]); print('手腕顏色',M['extra']['arm'],'臉色',(np.array(M['tint'])/255)**2.2)
 open(f'web/assets/{out}.bin','wb').write(B); json.dump(M,open(f'web/assets/{out}.json','w'),separators=(',',':')); print(out,len(B)//1024,'KB')
 hd=d['hd']; hd='' if hd is None else hd if '/' in hd else 'heads/'+hd; import base64; json.dump({'b64':base64.b64encode(bytes(B)).decode()},open(f'web/assets/{out}_mesh.json','w'))
 for k,q in (('b',90),('n',86),('m',80)) if hd else (): 

@@ -14,7 +14,9 @@ export const legK = r => r.kl ??= (r.jp[r.ix.thighL][1] - r.jp[r.ix.footL][1]) /
 /** 播一段：t 秒 */
 // 骨盆高度的差：每個人髖部的長相不一樣
 const REF = .9833; export const ryOf = r => r.ry_ ??= r.jp[0][1] - legK(r) * (r.ref ?? REF);
-export const clipT = (r, name, t, x) => tracks(sample(CL[name], t, B1), legK(r), 1, { ry: ryOf(r), ...x });
+// 站著的時候兩腳打開到跟胯一樣寬（原本動作捕捉的人兩腳併著，看起來像兩根竹竿）
+const SW = { b_idle: [.026, .062] };
+export const clipT = (r, name, t, x) => { const T = tracks(sample(CL[name], t, B1), legK(r), 1, { ry: ryOf(r), ...x }), w = SW[name]; if (w) { const m = x && x.mir; T.ftL[0].v[0] += w[m ? 1 : 0]; T.ftR[0].v[0] -= w[m ? 0 : 1]; } return T; };
 export const dur = n => (CL[n].n - (CL[n].loop ? 0 : 1)) / CL[n].fps;
 // 左右對調
 const MB = new Float32Array(NC); export function mirr(b) { const o = MB, N = (d, s, l) => { for (const i of l) o[d + i] = -b[s + i]; }; o.set(b); N(0, 0, [0, 3, 5]); N(6, 6, [0, 2]); N(9, 9, [0, 2]); o[12] = b[14]; o[13] = b[15]; o[14] = b[12]; o[15] = b[13]; for (const [d, s] of [[16, 28], [28, 16]]) for (let i = 0; i < 12; i++) o[d + i] = i % 3 ? b[s + i] : -b[s + i]; for (const [d, s] of [[40, 47], [47, 40]]) for (let i = 0; i < 7; i++) o[d + i] = (i === 0 || i === 3 || i === 6) ? -b[s + i] : b[s + i]; return o; }
@@ -25,6 +27,6 @@ const gear = (set, v) => { const a = set.a ?? 1.9, b = set.b ?? 2.5, m = clamp((
 export function loco(r, set, ph, v, x = {}) {
   const kl = legK(r), [A, Z, m] = gear(set, v), one = (n, o) => { const c = CL[n]; sample(c, ph * c.n / c.fps, o); return strd(n, v / (c.v * kl)); };
   let s = 1; if (m <= 0) s = one(A, B1); else if (m >= 1) s = one(Z, B1); else { const s1 = one(A, B1), s2 = one(Z, B2), e = m * m * (3 - 2 * m); for (let i = 0; i < NC; i++) B1[i] = lerp(B1[i], B2[i], e); s = lerp(s1, s2, e); }
-  return tracks(B1, kl, s, { ry: ryOf(r), ...x }); }
+  { const T = tracks(B1, kl, s, { ry: ryOf(r), ...x }), w = lerp(.034, .020, m); T.ftL[0].v[0] += w; T.ftR[0].v[0] -= w; return T; } }   // 步寬：兩腳不要踩成一條線
 /** 每秒走幾個週期：踩地的腳跟地面同速 */
 export function cadence(r, set, v) { const kl = legK(r), [A, Z, m] = gear(set, v), one = n => { const c = CL[n], q = v / (c.v * kl); return q / strd(n, q) * c.fps / c.n; }, e = m * m * (3 - 2 * m); return m <= 0 ? one(A) : m >= 1 ? one(Z) : lerp(one(A), one(Z), e); }
