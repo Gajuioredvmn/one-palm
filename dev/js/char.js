@@ -103,7 +103,7 @@ mat3 cotan(vec3 N,vec3 p,vec2 uv){ vec3 dp1=dFdx(p),dp2=dFdy(p); vec2 du1=dFdx(u
 #define vB0 vR
 ${GASH}
 ${CREASE}
-void main(){ vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; vec3 V=normalize(cameraPosition-vP); vec2 vMapUv=vUv; ${FACE_UV} vec4 diffuseColor=vec4(lin(texture(uB,fUv).rgb),1.); float hWet=0.; if(vC.r<.9){ ${FACE_PAINT} ${FACE_HURT} } vec3 tc=diffuseColor.rgb,tn=texture(uNm,vUv).xyz*2.-1.; float tb=clamp(vC.r,0.,1.); vec3 al=mix(tc,mix(lin(uTint),uArm.rgb,uArm.w*smoothstep(.20,.40,abs(vR.x))),tb)*uSk; 
+void main(){ if(!gl_FrontFacing&&vC.r>.9&&abs(vR.x)>.30) discard; /* 手肘彎到底，皮膚背面會從摺痕露出來 */ vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; vec3 V=normalize(cameraPosition-vP); vec2 vMapUv=vUv; ${FACE_UV} vec4 diffuseColor=vec4(lin(texture(uB,fUv).rgb),1.); float hWet=0.; if(vC.r<.9){ ${FACE_PAINT} ${FACE_HURT} } vec3 tc=diffuseColor.rgb,tn=texture(uNm,vUv).xyz*2.-1.; float tb=clamp(vC.r,0.,1.); vec3 al=mix(tc,mix(lin(uTint),uArm.rgb,uArm.w*smoothstep(.20,.40,abs(vR.x))),tb)*uSk; 
   float fr_=vn(vR.xy*260.)*.5+vn(vR.zy*520.)*.5; al*=.95+.10*fr_; float am_=uArm.w*tb*smoothstep(.20,.40,abs(vR.x)); al*=mix(vec3(1.),vec3(1.06,.93,.88),tb*vC.g*(1.-am_));
   tn.xy*=(1.-tb)*.8; vec3 N=n; if(tb<.98){ mat3 M=cotan(n,-V,vUv); N=normalize(M*vec3(tn.xy,max(tn.z,.2))); if(any(isnan(N))) N=n; } if(dot(N,V)<0.) N=normalize(N+V*(.02-dot(N,V)));
   vec3 L=uSun,S=sunAt(vP,n); float d=dot(N,L); vec3 w=vec3(.16,.09,.065),df=max((vec3(d)+w)/(1.+w)/(1.+w),0.); float ao=mix(vC.b*vC.a,1.,am_*.9); { float cr=crease(vP); ao*=1.-.6*cr; al*=1.-.35*cr; } vec3 a=amb(N)*ao; a=mix(a,amb(normalize(N+V*.6))*ao,.35);
