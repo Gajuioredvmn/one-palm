@@ -5,22 +5,28 @@ from hairkit import *; from mathutils.bvhtree import BVHTree; from PIL import Im
 WHO=os.environ.get('WHO','boy'); PM='macrodetails/'; UM=PM+'universal-male-young-'
 AV=[(PM+'asian-male-young',1)]
 CFG=dict(
- boy=dict(hd='j1',src='boy',s=.968,hs=1.075,armr=.74,thighr=1.20,shinr=1.20,torx=.97,flare=(.012,1.04,.09,.15),capr=[.100,.118,None,None,.120,.006,.0],tuck=.05,body=AV+[(UM+'averagemuscle-averageweight',1.),(PM+'proportions/male-young-averagemuscle-averageweight-idealproportions',.3),(PM+'height/male-young-averagemuscle-averageweight-maxheight',.35),('measure/measure-shoulder-dist-decr',.8)],
+ boy=dict(hd='j1',src='boy',s=.968,hs=1.075,armr=.80,thighr=1.07,shinr=1.07,torx=.97,keep=1,legx=(.0515,.079),flare=(.012,1.04,.09,.15),capr=[.108,.112,None,None,.122,.004,.0],tuck=.0,body=AV+[(UM+'averagemuscle-averageweight',1.),(PM+'proportions/male-young-averagemuscle-averageweight-idealproportions',.3),(PM+'height/male-young-averagemuscle-averageweight-maxheight',.35),('measure/measure-shoulder-dist-decr',.8)],
    belt=.985,hem=.735,cuff=(.16,.16),neck=1.50,hair='tail',hero=1,wrapR=1,rope=1,wt=[.50,.465,.395],skin=[.70,.585,.495],pal=dict(wrap=[[.115,.095,.070],[.20,.17,.13]],cord=[[.20,.150,.080],[.30,.235,.13]],sash=[[.035,.028,.024],[.07,.055,.045]])),
  lai=dict(hd='y7',src='lai',s=.945,body=AV+[(UM+'averagemuscle-averageweight',.35),(UM+'averagemuscle-maxweight',.65)],belt=.80,hem=None,cuff=(-1,-1),neck=1.50,hair='cloth',wrapR=0,rope=0,skin=[.80,.71,.63],wt=[.52,.505,.47],pal=dict(coat=[[.055,.075,.10],[.10,.13,.17]],sash=[[.05,.06,.08],[.09,.11,.13]])),
- t1=dict(wrapL=1,hd='y3',src='t1',s=.955,body=AV+[(UM+'averagemuscle-minweight',.75),(UM+'averagemuscle-averageweight',.25),(PM+'height/male-young-averagemuscle-averageweight-maxheight',.3)],armr=.82,thighr=1.16,shinr=1.16,flare=(.012,1.04,.09,.15),capr=[.100,.118,None,None,.120,.006,.0],tuck=.05,belt=.975,hem=.725,cuff=(.18,.18),neck=1.52,hair='mess',wrapR=1,rope=1,wt=[.75,.72,.68],pal=dict(coat=[[.12,.018,.012],[.20,.035,.02]],sash=[[.03,.024,.02],[.06,.05,.04]],cord=[[.22,.16,.09],[.32,.24,.14]],wrap=[[.20,.18,.145],[.32,.29,.24]])),
+ t1=dict(wrapL=1,hd='y3',src='t1',s=.955,body=AV+[(UM+'averagemuscle-minweight',.75),(UM+'averagemuscle-averageweight',.25),(PM+'height/male-young-averagemuscle-averageweight-maxheight',.3)],armr=.86,thighr=1.07,shinr=1.07,keep=1,legx=(.0515,.079),flare=(.012,1.04,.09,.15),capr=[.108,.112,None,None,.122,.004,.0],tuck=.0,belt=.975,hem=.725,cuff=(.18,.18),neck=1.52,hair='mess',wrapR=1,rope=1,wt=[.75,.72,.68],pal=dict(coat=[[.12,.018,.012],[.20,.035,.02]],sash=[[.03,.024,.02],[.06,.05,.04]],cord=[[.22,.16,.09],[.32,.24,.14]],wrap=[[.20,.18,.145],[.32,.29,.24]])),
  t2=dict(hd='n5',val=.47,src='t2',s=1.0,body=AV+[(UM+'averagemuscle-maxweight',.55),(UM+'maxmuscle-maxweight',.45)],belt=.86,hem=None,cuff=(-1,-1),neck=1.49,hair='bun',wrapR=0,rope=0,wt=[.8,.77,.72]),
- t3=dict(hd='n8',clean=(.34,.75,.20),src='t3',s=.985,body=AV+[(UM+'averagemuscle-averageweight',.8),(UM+'averagemuscle-minweight',.2),(PM+'height/male-young-averagemuscle-averageweight-maxheight',.4)],armr=.82,thighr=1.16,shinr=1.16,flare=(.012,1.04,.09,.15),capr=[.100,.118,None,None,.120,.006,.0],tuck=.05,belt=.965,hem=.74,cuff=(.12,-.2),neck=1.55,hair='tail',tail=.34,wrapR=0,rope=0,wt=[.72,.70,.66],skin=[.72,.63,.55],pal=dict(sash=[[.03,.03,.035],[.06,.06,.07]])),
+ t3=dict(hd='n8',clean=(.34,.75,.20),src='t3',s=.985,body=AV+[(UM+'averagemuscle-averageweight',.8),(UM+'averagemuscle-minweight',.2),(PM+'height/male-young-averagemuscle-averageweight-maxheight',.4)],armr=.86,thighr=1.07,shinr=1.07,keep=1,legx=(.0515,.079),flare=(.012,1.04,.09,.15),capr=[.108,.112,None,None,.122,.004,.0],tuck=.0,belt=.965,hem=.74,cuff=(.12,-.2),neck=1.55,hair='tail',tail=.34,wrapR=0,rope=0,wt=[.72,.70,.66],skin=[.72,.63,.55],pal=dict(sash=[[.03,.03,.035],[.06,.06,.07]])),
  # 路上的山賊：棍手（高瘦、短鬍、舊赭色長衫）、拳師（光頭鬍子、黑背心、兩手纏布）、飛石手（蒙面、灰綠）、摔跤的（又大又胖、靛藍背心）
- g1=dict(As='t3',hd='h8',clean=(.34,.75,.20),src='t3',s=1.035,body=AV+[(UM+'averagemuscle-averageweight',.6),(UM+'averagemuscle-minweight',.4),(PM+'height/male-young-averagemuscle-averageweight-maxheight',.6)],armr=.82,thighr=1.16,shinr=1.16,flare=(.012,1.04,.09,.15),capr=[.100,.118,None,None,.120,.006,.0],tuck=.05,belt=.965,hem=.74,cuff=(.12,-.2),neck=1.55,hair='none',wrapR=1,rope=0,wt=[.82,.80,.76],dye=[('gray',[.060,.046,.036],.50),('teal',[.43,.255,.125],.40),('lo',[.105,.082,.060],.10)],pantc=1,pal=dict(sash=[[.12,.03,.018],[.20,.055,.03]],wrap=[[.10,.085,.065],[.18,.155,.12]])),
+ g1=dict(As='t3',hd='h8',clean=(.34,.75,.20),src='t3',s=1.035,body=AV+[(UM+'averagemuscle-averageweight',.6),(UM+'averagemuscle-minweight',.4),(PM+'height/male-young-averagemuscle-averageweight-maxheight',.6)],armr=.86,thighr=1.07,shinr=1.07,keep=1,legx=(.0515,.079),flare=(.012,1.04,.09,.15),capr=[.108,.112,None,None,.122,.004,.0],tuck=.0,belt=.965,hem=.74,cuff=(.12,-.2),neck=1.55,hair='none',wrapR=1,rope=0,wt=[.82,.80,.76],dye=[('gray',[.060,.046,.036],.50),('teal',[.43,.255,.125],.40),('lo',[.105,.082,.060],.10)],pantc=1,pal=dict(sash=[[.12,.03,.018],[.20,.055,.03]],wrap=[[.10,.085,.065],[.18,.155,.12]])),
  g2=dict(As='lai',hd='h4',src='lai',s=.975,body=AV+[(UM+'averagemuscle-averageweight',.5),(UM+'maxmuscle-averageweight',.5)],belt=.80,hem=None,cuff=(-1,-1),neck=1.50,hair='mess',wrapR=1,wrapL=1,rope=0,wt=[.85,.82,.78],dye=[('blue',[.26,.048,.034],.22),('white',[.20,.185,.165],.80),('brown',[.055,.052,.056],.22)],pal=dict(coat=[[.10,.02,.015],[.16,.035,.025]],sash=[[.16,.12,.05],[.26,.20,.09]],wrap=[[.30,.27,.21],[.46,.42,.34]])),
- g3=dict(As='t1',wrapL=1,hd='j7',src='t1',s=.93,body=AV+[(UM+'averagemuscle-minweight',.85),(UM+'averagemuscle-averageweight',.15)],armr=.82,thighr=1.16,shinr=1.16,flare=(.012,1.04,.09,.15),capr=[.100,.118,None,None,.120,.006,.0],tuck=.05,belt=.975,hem=.725,cuff=(.18,.18),neck=1.52,hair='cloth',mask=1,wrapR=1,rope=1,wt=[.85,.83,.78],dye=[('hi',[.205,.215,.135],.42),('lo',[.13,.10,.07],.10)],pal=dict(coat=[[.055,.060,.040],[.095,.10,.065]],sash=[[.03,.024,.02],[.06,.05,.04]],cord=[[.22,.16,.09],[.32,.24,.14]],wrap=[[.09,.08,.06],[.16,.145,.11]])),
+ g3=dict(As='t1',wrapL=1,hd='j7',src='t1',s=.93,body=AV+[(UM+'averagemuscle-minweight',.85),(UM+'averagemuscle-averageweight',.15)],armr=.86,thighr=1.07,shinr=1.07,keep=1,legx=(.0515,.079),flare=(.012,1.04,.09,.15),capr=[.108,.112,None,None,.122,.004,.0],tuck=.0,belt=.975,hem=.725,cuff=(.18,.18),neck=1.52,hair='cloth',mask=1,wrapR=1,rope=1,wt=[.85,.83,.78],dye=[('hi',[.205,.215,.135],.42),('lo',[.13,.10,.07],.10)],pal=dict(coat=[[.055,.060,.040],[.095,.10,.065]],sash=[[.03,.024,.02],[.06,.05,.04]],cord=[[.22,.16,.09],[.32,.24,.14]],wrap=[[.09,.08,.06],[.16,.145,.11]])),
  g4=dict(As='t2',hd='j8',val=.47,src='t2',s=1.02,body=AV+[(UM+'averagemuscle-maxweight',1.05)],belt=.86,hem=None,cuff=(-1,-1),neck=1.49,hair='bun',wrapR=1,wrapL=1,rope=0,wt=[.85,.83,.80],dye=[('brown',[.070,.105,.175],.33),('lo',[.13,.095,.060],.08)],pal=dict(sash=[[.20,.055,.02],[.32,.10,.04]],wrap=[[.16,.13,.10],[.26,.22,.17]]))
 )[WHO]
 AS=CFG.get('As',WHO)
 ss=lambda a,b_,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b_-a),0,1))
 LEGFIT=json.load(open('legfit.json')).get(WHO,[]) if not os.environ.get('NOFIT') else []; CFG['body']=CFG['body']+[(k_,w_) for k_,w_ in LEGFIT]   # 腿長、腿粗調回真人比例（legfit.py 算的）
-b=mh.build(CFG['body'],1.86); jp=b['jp']; IX=mh.NAMES.index; J=lambda n:jp[IX(n)]; O=Out(); NB=len(mh.NAMES)+1; rng=np.random.default_rng(11)
+b=mh.build(CFG['body'],1.86); jp=b['jp']; 
+if CFG.get('legx'):   # 兩腿間距照 Meshy 那個人：髖、膝、踝往中間收，腿本身粗細不動
+    _i=mh.NAMES.index; _h,_a=jp[_i('thighL')].copy(),jp[_i('footL')].copy(); _H=1.862; _d0,_d1=max(0,_h[0]-CFG['legx'][0]*_H),max(0,_a[0]-CFG['legx'][1]*_H)
+    def _in(P):
+        t=np.clip((_h[1]-P[:,1])/(_h[1]-_a[1]),0,1); d=(_d0+(_d1-_d0)*t)*np.clip((1.12-P[:,1])/(1.12-_h[1]),0,1); m=np.abs(P[:,0])<.34; P=P.copy(); P[:,0]-=np.sign(P[:,0])*d*np.clip(np.abs(P[:,0])/.07,0,1)*m; return P
+    _k=[i for i,n in enumerate(mh.NAMES) if n[:-1] in('thigh','thighT','shin','foot','toe')]; b['V']=np.where((b['V'][:,1]<1.12)[:,None]&(np.asarray(b['W'])[:,[i for i,n in enumerate(mh.NAMES) if n[0]=='f' and n[1].isdigit() or n[:4] in('hand','larm')]].sum(1)<.3)[:,None],_in(b['V']),b['V']); jp[_k]=_in(jp[_k]); b['jp']=jp; print('腿收進來',round(_d0,3),round(_d1,3))
+IX=mh.NAMES.index; J=lambda n:jp[IX(n)]; O=Out(); NB=len(mh.NAMES)+1; rng=np.random.default_rng(11)
 def pad(W): return np.c_[W,np.zeros((len(W),NB-W.shape[1]))] if W.shape[1]<NB else W
 _add=O.add; O.add=lambda n,P,T,W,uv,m,**k:_add(n,P,T,pad(np.asarray(W)),uv,m,**k)
 def ramt(P,s): a,e=J('uarm'+s),J('larm'+s); d=e-a; return np.where(np.sign(P[:,0])==np.sign(a[0]),((P-a)@d)/(d@d),-9)
@@ -59,6 +65,8 @@ def dye(a):
     return out
 def seg(a0,a1,b0,b1,rs):   # 一段骨頭 → 我的那一段：轉向、拉長、粗細
     d0,d1=a1-a0,b1-b0; L0,L1=np.linalg.norm(d0),np.linalg.norm(d1); u,v=d0/L0,d1/L1; x=np.cross(u,v); c=u@v; K_=np.array([[0,-x[2],x[1]],[x[2],0,-x[0]],[-x[1],x[0],0]]); R=np.eye(3)+K_+K_@K_/(1+c); S=rs*np.eye(3)+(L1/L0-rs)*np.outer(u,u); return lambda P:(P-a0)@(R@S).T+b0
+if CFG.get('keep'):   # 腳掌方向照 Meshy（原本拿大拇趾當方向，腳會被轉成內八、腳跟往外甩）
+    for s_,S_ in(('L','Left'),('R','Right')): _v=mj[S_+'ToeBase']-mj[S_+'Foot']; jp[IX('toe'+s_)][0]=J('foot'+s_)[0]+(J('toe'+s_)-J('foot'+s_))[2]*_v[0]/_v[2]
 ky=(J('uarmL')[1]-J('thighL')[1])/(mj['LeftArm'][1]-mj['LeftUpLeg'][1]); G=1.86/1.75
 bodyV=b['V'][np.unique(np.concatenate([f for f,g in zip(b['F'],b['G']) if g=='body']))]; ring=lambda X,y,xm:X[(np.abs(X[:,1]-y)<.015)&(np.abs(X[:,0])<xm)]
 def tors(P):
@@ -69,14 +77,15 @@ for s,S in(('L','Left'),('R','Right')):
     a,e,w=mj[S+'Arm'],mj[S+'ForeArm'],mj[S+'Hand']; A1=tors(a[None])[0]*.35+J('uarm'+s)*.65; X+=seg(a,e,A1,J('larm'+s),G*CFG.get('armr',1.02))(P0)*MW[:,M_(S+'Arm')][:,None]; X+=seg(e,w,J('larm'+s),J('hand'+s),G*CFG.get('armr',1.02))(P0)*(MW[:,M_(S+'ForeArm')]+MW[:,M_(S+'Hand')])[:,None]
     a,k,f_=mj[S+'UpLeg'],mj[S+'Leg'],mj[S+'Foot']; yf=f_[1]*G; t_=(J('shin'+s)[1]-yf)/(J('shin'+s)[1]-J('foot'+s)[1]); F1=J('shin'+s)+(J('foot'+s)-J('shin'+s))*t_
     A2=J('thigh'+s).copy(); X+=seg(a,k,A2,J('shin'+s),G*CFG.get('thighr',1.02))(P0)*MW[:,M_(S+'UpLeg')][:,None]; X+=seg(k,f_,J('shin'+s),F1,G*CFG.get('shinr',1.))(P0)*MW[:,M_(S+'Leg')][:,None]
-    fo=P0[(MW[:,M_(S+'Foot')]+MW[:,M_(S+'ToeBase')])>.6]; cz=(fo[:,2].max()+fo[:,2].min())/2; cx=np.median(fo[:,0]); fb=bodyV[(bodyV[:,1]<.06)&(np.sign(bodyV[:,0])==np.sign(J('foot'+s)[0]))]; fz=(fb[:,2].max()+fb[:,2].min())/2; fx=np.median(fb[:,0]); an=np.arctan2(*(J('toe'+s)-J('foot'+s))[[0,2]]); an0=np.arctan2(*(mj[S+'ToeBase']-mj[S+'Foot'])[[0,2]]); d=an-an0; q=P0-[cx,0,cz]; X+=(np.c_[q[:,0]*np.cos(d)+q[:,2]*np.sin(d),q[:,1],-q[:,0]*np.sin(d)+q[:,2]*np.cos(d)]*G+[fx,0,fz])*(MW[:,M_(S+'Foot')]+MW[:,M_(S+'ToeBase')])[:,None]
+    fo=P0[(MW[:,M_(S+'Foot')]+MW[:,M_(S+'ToeBase')])>.6]; cz=(fo[:,2].max()+fo[:,2].min())/2; cx=np.median(fo[:,0]); fb=bodyV[(bodyV[:,1]<.06)&(np.sign(bodyV[:,0])==np.sign(J('foot'+s)[0]))]; fz=(fb[:,2].max()+fb[:,2].min())/2; fx=np.median(fb[:,0]); fx=J('foot'+s)[0]+(cx-mj[S+'Foot'][0])*G if CFG.get('keep') else fx; an=np.arctan2(*(J('toe'+s)-J('foot'+s))[[0,2]]); an0=np.arctan2(*(mj[S+'ToeBase']-mj[S+'Foot'])[[0,2]]); d=an-an0; q=P0-[cx,0,cz]; X+=(np.c_[q[:,0]*np.cos(d)+q[:,2]*np.sin(d),q[:,1],-q[:,0]*np.sin(d)+q[:,2]*np.cos(d)]*G+[fx,0,fz])*(MW[:,M_(S+'Foot')]+MW[:,M_(S+'ToeBase')])[:,None]
 # 往外推：衣服不能陷進身體
 Bf=[f for f,g in zip(b['F'],b['G']) if g=='body']; bb=BVHTree.FromPolygons([tuple(p) for p in b['V']],[tuple(f) for f in Bf]); wa={s:MW[:,[M_(S+k) for k in('Arm','ForeArm','Hand')]].sum(1) for s,S in(('L','Left'),('R','Right'))}; wl={s:MW[:,[M_(S+k) for k in('UpLeg','Leg','Foot','ToeBase')]].sum(1) for s,S in(('L','Left'),('R','Right'))}
 foot=MW[:,[M_(S+k) for S in('Left','Right') for k in('Foot','ToeBase')]].sum(1)
+KEEP=CFG.get('keep',0); LEGW=wl['L']+wl['R']
 def push(X,gap):
     Y=X.copy(); mv=np.zeros(len(X))
     for i in range(len(X)):
-        if foot[i]>.5: continue
+        if foot[i]>.5 or (KEEP and LEGW[i]>.5): continue   # 褲子照 Meshy 原本的形狀，不被底下的身體撐開
         q=bb.find_nearest(V(X[i]),.12)
         if q[0] is None: continue
         d=(X[i]-np.array(q[0]))@np.array(q[1]);
