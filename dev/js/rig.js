@@ -17,6 +17,8 @@ export class Rig {
   }
   get(k) { return this.P[this.ix[k]]; }
   setb(i, q, p) { this.Q[i] = q; if (p) this.P[i] = p; else { const a = this.par[i]; this.P[i] = add(this.P[a], qr(this.Q[a], sub(this.jp[i], this.jp[a]))); } }
+  // 某一點插進自己軀幹多深、往哪邊推出來
+  tcPen(q, r) { let m = 0, n = null; if (this.tc) for (const c of this.tc) { const a = add(this.P[c.i], qr(this.Q[c.i], c.ao)), v = sub(add(this.P[c.j], qr(this.Q[c.j], c.bo)), a), l = dot(v, v), u = l < 1e-9 ? 0 : clamp(dot(sub(q, a), v) / l), e = sub(q, add(a, mul(v, u))), d = len(e), p = c.ra + (c.rb - c.ra) * u + r - d; if (p > m) { m = p; n = d > 1e-5 ? mul(e, 1 / d) : [0, 0, 1]; } } return { m, n }; }
   // tracks：每條軌各自的鍵 {t, v:[...]}；回傳時間 t 的四個鍵與插值函式
   static pick(K, t) { let i = 0; const n = K.length; while (i < n - 1 && K[i + 1].t <= t) i++; const b = K[i], c = K[Math.min(i + 1, n - 1)], a = K[Math.max(i - 1, 0)], d = K[Math.min(i + 2, n - 1)]; return [a, b, c, d, clamp(t, b.t, Math.max(b.t, c.t))]; }
   static ev(K, t, map) { if (K.length === 1 || t <= K[0].t) return map ? map(K[0].v) : K[0].v; if (t >= K[K.length - 1].t) return map ? map(K[K.length - 1].v) : K[K.length - 1].v; const [a, b, c, d, u] = Rig.pick(K, t), A = map ? [a, b, c, d].map(k => map(k.v)) : [a.v, b.v, c.v, d.v], o = new Array(A[0].length); for (let i = 0; i < o.length; i++) o[i] = pch(a.t, A[0][i], b.t, A[1][i], c.t, A[2][i], d.t, A[3][i], u); return o; }
@@ -26,7 +28,14 @@ export class Rig {
     const r = g('root'), sp = [...g('spine')], hd = [...g('head')], cl = [...g('clav')]; if (fx.sp) for (let i = 0; i < 3; i++) sp[i] += fx.sp[i]; if (fx.cl) for (let i = 0; i < 4; i++) cl[i] += fx.cl[i]; if (fx.hd) for (let i = 0; i < 3; i++) hd[i] += fx.hd[i]; let rp = fx.rp ? add(r, fx.rp) : r; if (fx.fol && this.gnd2) { const w = W([rp[0], 0, rp[2]]); rp = [rp[0], rp[1] + (this.gnd2(w[0], w[2]) - O.p[1]) * fx.fol, rp[2]]; }
     const pq = qm(oq, ypr(r[3], r[4], r[5])); this.setb(0, pq, W([rp[0], rp[1], rp[2]]));
     let q = pq; const bd = fx.bend; [['spine1', .30], ['spine2', .35], ['spine3', .35]].forEach(([k, w], i) => { q = qm(q, ypr(sp[0] * w, sp[1] * w + (bd ? bd[i] : 0), sp[2] * w)); this.setb(ix[k], q); });
-    const cq = q, cp = this.P[ix.spine3]; q = qm(cq, ypr(hd[0] * .4, hd[1] * .35, hd[2] * .4)); this.setb(ix.neck, q); q = qm(cq, ypr(hd[0], hd[1], hd[2])); this.setb(ix.head, q);
+    const cq = q, cp = this.P[ix.spine3]; let nk = qm(cq, ypr(hd[0] * .4, hd[1] * .35, hd[2] * .4)); q = qm(cq, ypr(hd[0], hd[1], hd[2]));
+    // 彎著腰轉頭看人，頭會自己擺正，不會歪著一顆頭講話
+    if (fx.lv > .01) { const f = qr(q, [0, 0, 1]); if (Math.abs(f[1]) < .86) { const u = qr(q, [0, 1, 0]), w_ = norm(sub([0, 1, 0], mul(f, f[1]))), a = clamp(Math.atan2(dot(cross(u, w_), f), dot(u, w_)), -.75, .75) * fx.lv; q = qm(qa(f, a), q); nk = qm(qa(f, a * .45), nk); } }
+    this.setb(ix.neck, nk); this.setb(ix.head, q);
+    // 軀幹的膠囊：手和手肘不准插進自己身體
+    const TC = this.tc && !fx.tum ? this.tc.map(c => { const i = c.i, j = c.j; return { a: add(this.P[i], qr(this.Q[i], c.ao)), b: add(this.P[j], qr(this.Q[j], c.bo)), ra: c.ra, rb: c.rb }; }) : null;
+    const pen = (q, r) => { let m = 0, n = null; for (const c of TC) { const v = sub(c.b, c.a), l = dot(v, v), u = l < 1e-9 ? 0 : clamp(dot(sub(q, c.a), v) / l), e = sub(q, add(c.a, mul(v, u))), d = len(e), p = c.ra + (c.rb - c.ra) * u + r - d; if (p > m) { m = p; n = d > 1e-5 ? mul(e, 1 / d) : [0, 0, 1]; } } return { m, n }; };
+    const armPen = A => { let m = 0; for (const [a, b, u, r] of [[A.E, A.We, .0, .030], [A.E, A.We, .3, .036], [A.E, A.We, .62, .032], [A.E, A.We, .9, .026]]) { const p = pen(mix3(a, b, u), r).m; if (p > m) m = p; } return m; };
     for (const s of 'RL') {
       const h = this.h[s], sg = s === 'L' ? 1 : -1, k = s === 'L' ? 0 : 2, iC = ix['clav' + s], iU = ix['uarm' + s], iT = ix['uarmT' + s], iL = ix['larm' + s], iLT = ix['larmT' + s], iH = ix['hand' + s];
       // 手的目標：每個鍵可以是胸口座標或世界座標，先換成世界再插值
@@ -37,6 +46,13 @@ export class Rig {
       this.setb(iC, qm(cq, ypr(-sg * cf, 0, sg * cu))); const S = add(this.P[iC], qr(this.Q[iC], sub(jp[iU], jp[iC])));
       const po0 = [H[9], H[10], H[11]], IK = (g, pv = po0) => { let d = sub(g, S), L = len(d); const mx = (h.a + h.b) * .995; this.info['a' + s] = Math.max(0, L - mx) * 100; if (L > mx) { d = mul(d, mx / L); L = mx; } if (L < .12) { d = mul(norm(d), .12); L = .12; } const dn = norm(d), x = (h.a * h.a - h.b * h.b + L * L) / (2 * L), y = Math.sqrt(Math.max(1e-6, h.a * h.a - x * x)), po = norm(sub(pv, mul(dn, dot(pv, dn)))), E = add(S, add(mul(dn, x), mul(po, y))), We = add(S, d); return { po, dn, E, We, ud: norm(sub(E, S)), ld: norm(sub(We, E)) }; };
       let A = IK(tg), f = norm([H[3], H[4], H[5]]), n = [H[6], H[7], H[8]]; const hk = s === 'R' && fx.hilt && this.sw ? Math.min(1, fx.hilt.k) : 0, tw_ = s === 'L' ? this.two || 0 : 0, hw = s === 'R' ? this.hw || 0 : 0;
+      const plq = fx['pl' + s], free = TC && !(plq && plq.w > 0) && !(hk > 0 || tw_ > 0 || hw > 0) && !(s === 'L' && fx.hold > 0);
+      if (free) {
+        for (let i = 0; i < 3; i++) { const a = pen(mad(tg, f, .06), .020), b = pen(tg, .026), q = a.m > b.m ? a : b; if (q.m <= .010) break; tg = mad(tg, q.n, q.m - .008); } A = IK(tg);
+        const V = this.sf ||= {}, pr = V[s] || 0, at = th => th ? IK(tg, qr(qa(A.dn, th * D), A.po)) : A, co = th => { const p = Math.max(0, armPen(at(th)) - .008); return p * 2600 + Math.abs(th) * .18 + Math.abs(th - pr) * .05; };
+        let bt = 0, bc = armPen(A) > .008 ? co(0) : 0; if (bc > 0) { for (const th of [15, -15, 30, -30, 45, -45, 60, -60, 80, -80, 100, -100]) { const c = co(th); if (c < bc) { bc = c; bt = th; } } for (const st of [7, 3.5]) for (const th of [bt - st, bt + st]) { const c = co(th); if (c < bc) { bc = c; bt = th; } } }
+        const dt_ = fx.dt; V[s] = dt_ > 0 ? pr + clamp(bt - pr, -620 * dt_, 620 * dt_) : dt_ < 0 ? bt : pr; if (Math.abs(V[s]) > .05) A = at(V[s]);
+      }
       // 掌貼在對方身上：c 接觸點、n 掌心朝向、f 指尖朝向、e 手肘往哪邊；手腕折不到的就讓指尖往前倒
       const pl = fx['pl' + s]; if (pl && pl.w > 0) { const w = pl.w, pv = norm(mix3(norm(po0), pl.e || po0, w)), n0 = norm(mix3(n, pl.n, w)); let f0 = mix3(f, pl.f, w); f0 = norm(sub(f0, mul(n0, dot(f0, n0)))); let g = tg; for (let i = 0; i < 4; i++) { f = f0; n = n0; const a = Math.acos(clamp(dot(f, A.ld), -1, 1)), L_ = 60 * D; if (a > L_) { const q = qa(norm(cross(f, A.ld)), a - L_); f = qr(q, f); n = qr(q, n); } g = mix3(tg, sub(sub(pl.c, mul(f, pl.r ?? .068)), mul(n, pl.th ?? .022)), w); A = IK(g, pv); } tg = g; this.info['d' + s] = len(sub(g, S)) / (h.a + h.b); this.info['pw' + s] = Math.acos(clamp(dot(f, A.ld), -1, 1)) / D; }
       // 握兵器：刀刃從虎口出來，手掌跟著前臂走，手腕只彎到合理的角度
@@ -44,7 +60,7 @@ export class Rig {
         let b = norm(s === 'R' ? cross(f, n) : cross(n, f)), G; const tg0 = tg; if (s === 'R' && this.sbw > 0 && !(hk > 0)) b = norm(mix3(b, qr(cq, norm(this.sb)), this.sbw)); const wp = s === 'R' && !(hk > 0) ? fx.wp : null; if (wp && wp.w > 0) b = norm(mix3(b, wp.b, wp.w));
         let c = null, m = 0; if (hk > 0) { const sd = this.sw.d; c = sub(this.anc(pq), mul(sd, this.hiltY + (fx.hilt.s || 0))); b = norm(mix3(b, sd, hk)); m = hk; } else if (wp && wp.w > 0) { c = wp.c; m = wp.w; } else if (tw_ > 0) { const q = this.wpnAt(), ax = qr(q.q, [0, 1, 0]); c = add(q.c, mul(ax, -(this.twd ?? .098))); b = ax; m = tw_; }
         const go = pv => { let A = IK(tg0, pv), G = this.fist(s, b, A.ld, A.po), g = tg0; if (c) for (let i = 0; i < 3; i++) { g = mix3(tg0, sub(sub(c, mul(G.f, .094 + .012 * G.g)), mul(G.n, .0335)), m); A = IK(g, pv); G = this.fist(s, b, A.ld, A.po); } return { A, G }; };
-        const cost = th => { const pv = qr(qa(A.dn, th * D), A.po), r = go(pv), l = qr(qc(cq), sub(r.A.E, cp)), x = l[0] * sg, over = Math.max(0, Math.abs(r.G.tw) - (hk > .5 ? 76 : 62)), over2 = Math.max(0, Math.abs(r.G.tw) - 86); return [over * over * .010 + over2 * over2 * .05 + r.G.er * r.G.er * .02 + r.G.dv * r.G.dv * .0015 + th * th * .0011 + (x < .17 && l[2] < .16 ? (.17 - x) * 130 : 0), r]; };
+        const cost = th => { const pv = qr(qa(A.dn, th * D), A.po), r = go(pv), l = qr(qc(cq), sub(r.A.E, cp)), x = l[0] * sg, over = Math.max(0, Math.abs(r.G.tw) - (hk > .5 ? 76 : 62)), over2 = Math.max(0, Math.abs(r.G.tw) - 86); return [over * over * .010 + over2 * over2 * .05 + r.G.er * r.G.er * .02 + r.G.dv * r.G.dv * .0015 + th * th * .0011 + (x < .17 && l[2] < .16 ? (.17 - x) * 130 : 0) + (TC ? Math.max(0, armPen(r.A) - .012) * 900 : 0), r]; };
         let bt = 0, bc = 1e9; const pr = (this.sv ||= {})[s] || 0, S_ = [0, 20, -20, 40, -40, 60, -60, 80, -80, 100, -100, 120, -120, pr]; for (const th of S_) { const v = cost(th)[0] + Math.abs(th - pr) * .006; if (v < bc) { bc = v; bt = th; } } for (const st of [10, 5, 2.5]) for (const th of [bt - st, bt + st]) { const v = cost(th)[0] + Math.abs(th - pr) * .006; if (v < bc) { bc = v; bt = th; } }
         const w = Math.max(hk, tw_, hw), dt_ = fx.dt; this.sv[s] = dt_ > 0 ? pr + clamp(bt - pr, -900 * dt_, 900 * dt_) : dt_ < 0 ? bt : pr; const r = go(qr(qa(A.dn, this.sv[s] * w * D), A.po)); A = r.A; G = r.G;
         if (s === 'L') this.gL = G.g; if (s === 'R') { this.gA = G.g; this.info.er = G.er * w; } this.info['q' + s] = G.tw; this.info['v' + s] = this.sv[s];

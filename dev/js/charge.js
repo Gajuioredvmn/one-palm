@@ -1,0 +1,12 @@
+// 按住掌：腰沉下去、手收到腰邊、塵土往腳下捲，按多久都行；放開才打出去
+import { D, clamp, lerp } from './m.js'; import { G, E, R, snd, surfH, W, run, gust, puff } from './core.js'; import { B } from './battle.js';
+/** p 站著的人；o：{n 蓄勁的動作, O 站位, yaw, w 0~3 這個人現在有多少本事} */
+export function* charge(p, o = {}) {
+  const n = o.n || 'h_chg', w = o.w ?? 2; let gs = null, gt = 0, ht = 0, dt_ = 0, t = 0; p.play(n, { ...(o.O ? { O: o.O } : { yaw: o.yaw }), k: .13, t: o.t || 0, to: o.to ?? 1.1 }); p.C.face.set(w ? 'focus' : 'strain', 1, 9); snd.play('cloth2', .45);
+  while (B.hold) { const u = B.hu || 0, d = E.rd; t += d; if (!p.m || p.m.n !== n) break; if ((gt -= d) <= 0) { gt = 1.55; gs?.stop(.5); gs = snd.play('gather', lerp(.30, .85, u) * (.55 + .2 * w), { rate: lerp(1.0, 1.35, u), wet: .3 }); } if ((ht -= d) <= 0) { ht = lerp(.85, .42, u); snd.play('heart', .35 + .5 * u); }
+    const j = u * u * (u >= 1 ? 1.4 : 1) * (w ? .0022 : .0045); p.fxA = { rp: [Math.sin(t * 67) * j, Math.cos(t * 59) * j * .6, Math.sin(t * 53) * j], bend: [Math.sin(t * 61) * j * 90, 0, 0] }; if (u >= 1 && !o.f) { o.f = 1; p.C.face.set('strain', 1, 9); }
+    if (w && (dt_ -= d) <= 0) { dt_ = lerp(.16, .05, u) / w; const q = p.pelvis(), a = R() * 6.283, r = lerp(.7, 1.15, R()), x = q[0] + Math.cos(a) * r, z = q[2] + Math.sin(a) * r, v = lerp(.5, 1.7, u); E.DU.add(x, surfH(x, z) + .05 + R() * .08, z, -Math.cos(a) * v - Math.sin(a) * v * .8, .12 + u * .25, -Math.sin(a) * v + Math.cos(a) * v * .8, .10 + R() * .12, .7, .10 + .16 * u, { gr: 1.0, dr: 1.2 }); if (w > 1 && u > .5 && R() < .3) gust({ p: [q[0], q[1] - .5, q[2]], d: [Math.cos(a) * .3, 1, Math.sin(a) * .3], v: 2 + 3 * u * w * .5, r: .5, w: .5, life: .4, rad: .7 }); }
+    yield { r: 0 }; }
+  gs?.stop(.12); p.fxA = null; }
+/** 竹子挨了一下。a 力道 0~1.4；wide 牽動後面整叢多少 */
+export const whip = (g, a, wide = 0, d = [0, 1]) => { W.uHk.value.set(g[0], g[1], surfH(g[0], g[1]), 0); W.uHd.value.set(d[0], d[1], a, wide); };

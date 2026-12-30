@@ -1,15 +1,29 @@
 // 數值、招式熟練、物品、裝備、存檔
 import { clamp } from './m.js';
 export const KEY = 'one-palm-prologue-2';
-export const fresh = () => ({ v: 2, st: 0, lv: 1, exp: 0, hp: 100, hpM: 100, qi: 3, qiM: 5, atk: 10, def: 4, spd: 100, money: 12, hits: 0, prof: { chest: 0, belly: 0, face: 0, chin: 0, rib: 0, shol: 0 }, known: ['clumsy', 'step', 'push', 'sink'], items: { bun: 2, wine: 0, herb: 0 }, eq: { body: 'rag', foot: 'straw', hand: 'wrap' }, bag: [], lai: { in: 0, lv: 1, hp: 90, hpM: 90, atk: 8, def: 5, spd: 88 }, bond: 0, fl: {}, sky: 0, met: {}, why: 0 });
+export const fresh = () => ({ v: 2, st: 0, lv: 1, exp: 0, hp: 100, hpM: 100, qi: 3, qiM: 5, atk: 10, def: 4, spd: 100, money: 12, hits: 0, prof: { chest: 0, belly: 0, face: 0, chin: 0, rib: 0, shol: 0 }, known: ['clumsy', 'step', 'push', 'sink'], items: { bun: 2, wine: 0, herb: 0 }, eq: { head: 'rope', body: 'rag', hand: 'wrap', foot: 'straw', chest: 'page' }, bag: [], lai: { in: 0, lv: 1, exp: 0, hp: 90, hpM: 90, atk: 8, def: 5, spd: 88 }, bond: 0, fl: {}, sky: 0, met: {}, why: 0 });
 export let S = fresh(); export const setS = s => { S = s; };
-export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) { } }, load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 2 ? s : null; } catch (_) { return null; } }, wipe = () => { try { localStorage.removeItem(KEY); } catch (_) { } };
+export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) { } }, load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 2 ? fix(s) : null; } catch (_) { return null; } }, wipe = () => { try { localStorage.removeItem(KEY); } catch (_) { } };
+// 舊的存檔少了幾格：補上
+const fix = s => { const f = fresh(); s.eq = { ...f.eq, ...s.eq }; s.items = { ...f.items, ...s.items }; s.lai = { ...f.lai, ...s.lai }; for (const k in f) if (s[k] === undefined) s[k] = f[k]; return s; };
+/** 從這一重到下一重要多少經驗 */
 export const need = lv => 26 + lv * 22;
 export const ITEM = { bun: { n: '饅頭', d: '何嫂蒸的，回一點血', hp: 38 }, wine: { n: '燒酒', d: '老賴的命，喝了回內力', qi: 3 }, herb: { n: '金創藥', d: '回很多血', hp: 80 } };
+export const SLOTS = [['head', '頭'], ['chest', '懷裡'], ['body', '身'], ['hand', '手'], ['foot', '腳']];
 export const EQ = {
-  rag: { s: 'body', n: '補丁短褐', d: '穿了六年', def: 0 }, coat: { s: 'body', n: '厚布襖', d: '何嫂死去的丈夫留下的', def: 3 }, straw: { s: 'foot', n: '草鞋', d: '自己編的', spd: 0 }, cloth: { s: 'foot', n: '千層底布鞋', d: '踩得穩，出手快', spd: 10 }, wrap: { s: 'hand', n: '纏手布', d: '練掌磨破了好幾條', atk: 0 }, iron: { s: 'hand', n: '鐵砂護腕', d: '沉，但是打得重', atk: 3 }
+  rope: { s: 'head', n: '麻繩', d: '搓來綁頭髮的' }, band: { s: 'head', n: '青布條', d: '頭髮不遮眼，看得清楚', ev: .07 },
+  rag: { s: 'body', n: '補丁短褐', d: '穿了六年' }, coat: { s: 'body', n: '厚布襖', d: '何嫂死去的丈夫留下的', def: 3 },
+  wrap: { s: 'hand', n: '纏手布', d: '練掌磨破了好幾條' }, iron: { s: 'hand', n: '鐵砂護腕', d: '沉，但是打得重', atk: 3 },
+  straw: { s: 'foot', n: '草鞋', d: '自己編的' }, cloth: { s: 'foot', n: '千層底布鞋', d: '踩得穩，出手快', spd: 10 },
+  page: { s: 'chest', n: '半張紙', d: '十年前風吹來的，不知道真的假的', atk: 1 }, nut: { s: 'chest', n: '老人的花生', d: '壓在碗底下，留了一顆', br: 1 }, charm: { s: 'chest', n: '平安符', d: '村裡人去廟裡求的，被搶走過', def: 2 }
 };
-export const eqv = k => ['body', 'foot', 'hand'].reduce((a, s) => a + ((EQ[S.eq[s]] || {})[k] || 0), 0);
+const SL = SLOTS.map(x => x[0]);
+export const eqv = (k, eq = S.eq) => SL.reduce((a, s) => a + ((EQ[eq[s]] || {})[k] || 0), 0);
+/** 拿到一件東西：有了就不重複 */
+export const own = k => S.bag.includes(k) || SL.some(s => S.eq[s] === k), give = k => { if (own(k)) return 0; S.bag.push(k); S.fresh_ = [...(S.fresh_ || []), k]; return 1; };
+export const wear = k => { const s = EQ[k].s, o = S.eq[s]; if (o === k) return null; S.eq[s] = k; S.bag = S.bag.filter(x => x !== k); if (o) S.bag.push(o); S.fresh_ = (S.fresh_ || []).filter(x => x !== k); return o; };
+/** 現在身上的數字（連同穿的） */
+export const stats = (eq = S.eq) => ({ hp: S.hpM, qi: S.qiM, atk: S.atk + eqv('atk', eq), def: S.def + eqv('def', eq), spd: S.spd + eqv('spd', eq) });
 export const PNAME = { clumsy: '亂拍', step: '進步推掌', push: '撲步送掌', sink: '沉馬撞腹', inch: '寸勁', stomp: '震腳掌', rise: '撩下巴', duck: '鑽腋掌', side: '閃身橫打', chop: '劈肩', spin: '轉身掌', turn: '回身掌', low: '仆步掌', drunk: '醉步掌' };
 // 打得越多，身法越多：還是那一掌，走法不一樣
 export const UNLOCK = [[3, 'side'], [8, 'duck'], [14, 'chop'], [22, 'inch']];
@@ -20,9 +34,16 @@ export const ZONES = [['chest', '胸', '震退，撞到人或牆再痛一次'], 
 export function gain(z) { const o = []; S.hits++; if (S.prof[z] !== undefined) S.prof[z]++; for (const [n, k] of UNLOCK) if (S.hits >= n && !S.known.includes(k)) { S.known.push(k); o.push(k); } return o; }
 export const PZ = { step: ['chest', 'face'], clumsy: ['face', 'chest'], push: ['belly', 'chest'], sink: ['belly'], inch: ['chest', 'belly'], stomp: ['chest'], rise: ['chin'], duck: ['rib', 'belly'], side: ['rib', 'chest'], chop: ['shol'], spin: ['chest', 'face'], turn: ['chest'], low: ['belly'], drunk: ['chest', 'rib'] };
 export const zonesNow = () => ZONES.filter(z => S.known.some(k => PZ[k].includes(z[0])));
-export function addExp(n) { S.exp += n; const up = []; while (S.exp >= need(S.lv)) { S.exp -= need(S.lv); S.lv++; S.hpM += 14; S.atk += 2; S.def += 1; if (S.lv % 2 === 0) S.qiM = Math.min(8, S.qiM + 1); S.hp = S.hpM; S.qi = S.qiM; up.push(S.lv); if (S.lai.in) { S.lai.lv = S.lv; S.lai.hpM += 12; S.lai.hp = S.lai.hpM; S.lai.atk += 2; S.lai.def += 1; } } return up; }
+const UPL = { hpM: 12, atk: 2, def: 1 };
+/** 加經驗。回傳升到哪幾重；老賴在的話跟著長，他有他自己的一條 */
+export function addExp(n) { S.exp += n; const up = []; while (S.exp >= need(S.lv)) { S.exp -= need(S.lv); S.lv++; S.hpM += 14; S.atk += 2; S.def += 1; if (S.lv % 2 === 0) S.qiM = Math.min(8, S.qiM + 1); S.hp = S.hpM; S.qi = S.qiM; up.push(S.lv); } up.lai = []; const L = S.lai; if (L.in) { L.exp = (L.exp || 0) + n; while (L.exp >= need(L.lv)) { L.exp -= need(L.lv); L.lv++; for (const k in UPL) L[k] += UPL[k]; L.hp = L.hpM; up.lai.push(L.lv); } } return up; }
+/** 老賴入夥：他挑了二十年扁擔，不會比主角差 */
+export const joinLai = () => { const L = S.lai; L.in = 1; while (L.lv < S.lv) { L.lv++; for (const k in UPL) L[k] += UPL[k]; L.hp = L.hpM; } };
+export const shot_ = () => ({ lv: S.lv, exp: S.exp, hpM: S.hpM, qiM: S.qiM, atk: S.atk, def: S.def, lai: { ...S.lai } });
+/** 打倒一個人拿多少經驗：比自己弱太多的，學不到什麼 */
+export const expOf = d => Math.max(1, Math.round((d.exp || 0) * clamp(1 - .28 * (S.lv - d.lv - 1), .12, 1.15)));
 export const heal = (o, v) => { o.hp = clamp(o.hp + v, 0, o.hpM); };
-// 對手。lv 決定歷練；taunt 開打前笑他的話；awe 中掌之後的話
+// 對手。lv 決定經驗；taunt 開打前笑他的話；awe 中掌之後的話
 export const FOE = {
   g1: { key: 'g1', n: '棍手', lv: 2, hp: 104, atk: 10, def: 3, spd: 112, exp: 17, set: { walk: 'w_strong', run: 'r_run' }, idle: 'l_guard', w: 'pole', mode: 'two', book: ['p_smash', 'p_sweep', 'p_low', 'p_jab', 'p_butt'], taunt: ['空手？我這根棍子你摸得到？', '小子，站遠一點，免得說我欺負你。'], awe: ['棍子……彎了？', '他怎麼進來的？'] },
   g2: { key: 'g2', n: '拳師', lv: 2, hp: 100, atk: 8, def: 3, spd: 134, exp: 18, set: { walk: 'w_cool', run: 'r_run' }, idle: 'h_guard2', w: null, book: ['x_hook', 'x_cross', 'x_kick', 'x_bash'], combo: [2, 3], taunt: ['就會一掌？我打到你忘記是哪一掌！', '來，讓你先打。'], awe: ['一掌……就一掌？', '我的手……在抖？'] },
