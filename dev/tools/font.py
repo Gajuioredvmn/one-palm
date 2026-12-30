@@ -1,7 +1,8 @@
 """字型子集：掃描程式裡所有會顯示的字"""
 import re,subprocess
 from fontTools.ttLib import TTFont
-s=''.join(open(f'/home/claude/wx/{p}').read() for p in('js/story.js','js/hud.js','js/battle.js','js/data.js','js/game.js','js/village.js','js/ridge.js','js/strike.js','web/game.html')); L=re.findall(r"'([^'\n]*[\u4e00-\u9fff][^'\n]*)'|>([^<>\n]*[\u4e00-\u9fff][^<>\n]*)<",s); t=''.join(a+b for a,b in L)+'零一二三四五六七八九十百，。「」！'
+import glob
+s=''.join(open(p).read() for p in sorted(glob.glob('/home/claude/wx/js/*.js'))+['/home/claude/wx/web/game.html'] if not re.search(r'bak|/t_|/main\.js|/ui\.js',p)); L=re.findall(r"'([^'\n]*[\u4e00-\u9fff][^'\n]*)'|>([^<>\n]*[\u4e00-\u9fff][^<>\n]*)<",s); t=''.join(a+b for a,b in L)+'零一二三四五六七八九十百，。「」！'
 f=TTFont('/home/claude/wx/src/YujiBoku-Regular.ttf')
 for tb in f['cmap'].tables:
     if tb.isUnicode() and 0x5185 in tb.cmap: tb.cmap[0x5167]=tb.cmap[0x5185]

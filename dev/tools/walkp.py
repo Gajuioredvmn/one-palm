@@ -1,0 +1,12 @@
+"""任何人走跑：python3 walkp.py st who out 速度 角度 格數 每格秒 [距離] [take:mode]（st 要先載入那個人）"""
+import sys,os; from shot import *
+from play import AUTOJS
+async def main():
+    st,who,outp,jv,ang,N,dt=sys.argv[1],sys.argv[2],sys.argv[3],float(sys.argv[4]),float(sys.argv[5]),int(sys.argv[6]),float(sys.argv[7]); dist=float(sys.argv[8]) if len(sys.argv)>8 else 3.; tk=(sys.argv[9] if len(sys.argv)>9 else ':').split(':'); L=[]; W=int(os.environ.get('W','300')); H=int(os.environ.get('H','480'))
+    async with B(f'game.html?test=1&st={st}&pr=1',w=W,h=H) as b:
+        await b.ev(AUTOJS); await b.ev('(a)=>{window.ty_=a[0];window.py_=a[1]}',[float(os.environ.get('TY','.92')),float(os.environ.get('PY','1.15'))]); print(await b.ev("""async([who,tk,jv])=>{ E.autoRoam=()=>{}; E.nor=1; let k=0; for(let i=0;i<30000&&k<30;i++){ tick(1/30); k=document.body.dataset.m==='roam'?k+1:0; if(i%6===0) await new Promise(r=>setTimeout(r,0)); } E.auto=null; E.enc=null; E.upd=null; E.tasks.length=0; G.dim=1; document.querySelectorAll(".bar,#say").forEach(e=>e.style.display="none"); const p=E.pw[who]; if(!p) return Object.keys(E.pw).join(' '); for(const q of E.L) if(q!==p) q.show(false); p.show(true); if(tk[0]) p.take(tk[0],{mode:tk[1]||undefined}); p.look=null; p.put([ST_.cx(-30),0,-30],0); p.go(jv,.2); p.v=jv; for(let i=0;i<120;i++){ p.yaw=0; p.p=[ST_.cx(-30),QQ.groundH(ST_.cx(-30),p.p[2]+jv/60),p.p[2]+jv/60]; tick(1/60); } document.querySelector('#ui').style.display='none'; return p.p.map(v=>v.toFixed(1)).join(' ')+' '+p.set; }""",[who,tk,jv]))
+        for i in range(N):
+            v=await b.ev("""([who,jv,ang,dt,dist])=>{ const p=E.pw[who]; E.nor=1; const n=Math.max(4,Math.round(dt*120)); for(let i=0;i<n;i++){ const z=p.p[2]+jv/120, x=ST_.cx(-30); p.yaw=0; p.vT=jv; p.p=[x,QQ.groundH(x,z),z]; if(i>=n-3){ if(i===n-1) E.nor=0; const g0=G.view,v0=G.vo,c0=G.camS; G.view=()=>{ const q=p.pelvis(),y=ang*Math.PI/180,TY=window.ty_||.92,PY=window.py_||1.15,g=QQ.groundH(q[0],q[2]); return {p:[q[0]+Math.sin(y)*dist,g+PY,q[2]+Math.cos(y)*dist],t:[q[0],g+TY,q[2]],f:38,foc:q,dof:.02,see:null}; }; G.vo={k:0}; G.camS=null; tick(1/120); G.view=g0; G.vo=v0; G.camS=c0; } else tick(1/120); } return p.v.toFixed(2)+' '+(p.ph%1).toFixed(2); }""",[who,jv,ang,dt,dist])
+            im_=Image.open(io.BytesIO(await b.p.screenshot(type='jpeg',quality=92))).convert('RGB'); from PIL import ImageDraw; ImageDraw.Draw(im_).text((5,5),v,fill=(255,255,0)); L.append(im_)
+        row(L,outp,int(os.environ.get('COL','8'))); print(b.err[-1:])
+asyncio.run(main())

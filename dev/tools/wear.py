@@ -30,7 +30,7 @@ def rdhead2(n):
     D_='heads' if os.path.exists(f'heads/{n}') else 'heads2'; nn=n if D_=='heads' or os.path.exists(f'heads2/{n}') else 'pro_'+n; rd=lambda q,t,c:np.fromfile(f'/home/claude/wx/{D_}/{nn}/{q}.bin',t).reshape(-1,c); m=json.load(open(f'/home/claude/wx/{D_}/{nn}/meta.json')); P=rd('pos',np.int16,4)[:,:3]/14000; uv=rd('uv',np.uint16,2)/65535; Jn=rd('jnt',np.uint8,4); W=rd('wgt',np.uint8,4)/255; I=rd('i0',np.uint32,3).astype(int); s,c=[v for k,v in m['parts'].items() if k.startswith('Upper body')][0]; T=I[s:s+c]
     w=np.zeros((len(P),3))
     for i in range(4): w[:,0]+=W[:,i]*(Jn[:,i]==5); w[:,1]+=W[:,i]*(Jn[:,i]==4)
-    w[:,2]=1-w[:,0]-w[:,1]; f=json.load(open('/home/claude/bb/source/src/faces.json'))[n]; return dict(P=P,uv=uv,w=w,T=T,m=m,face=f,dir=f'{D_}/{nn}')
+    w[:,2]=1-w[:,0]-w[:,1]; f=json.load(open('/home/claude/bb/source/src/faces.json'))[n]; f['f']=json.load(open('/home/claude/wx/facefix.json')).get(n,f['f']); f['lid']=json.load(open('/home/claude/wx/lids.json')).get(n,f['lid']); return dict(P=P,uv=uv,w=w,T=T,m=m,face=f,dir=f'{D_}/{nn}')
 cc.rdhead=rdhead2; HS=CFG.get('hs',1.0); A,T,h,_=headto(CFG['hd'],b,HS,1.862,1.62,1.50); A['P'][:,2]+=.060-_; HP=A['P'].copy(); HT=T.copy(); tint=h['m']['tint']; print(WHO,'膚色',tint)
 reset(); bvh=BVHTree.FromPolygons([tuple(p) for p in HP],[tuple(map(int,t)) for t in HT]); cl=lambda P,y0:y0+.25*np.clip(.02-P[:,2],0,.08)
 A,T,f=cut(A,T,A['P'][:,1]-cl(A['P'],1.572)); T=T[side(T,f)]; A,T=pick(A,T); P=A['P']; tb=ss(1.660,1.618,P[:,1])*ss(.125,.095,P[:,2]); W=np.zeros((len(P),NB)); W[:,IX('head')]=A['w'][:,0]; W[:,IX('neck')]=A['w'][:,1]; W[:,IX('spine3')]=A['w'][:,2]; W/=W.sum(1,keepdims=True); O.add('head',P,T,W,A['uv'],'face',col=np.c_[tb,tb*0,tb*0+1,tb*0+1])
@@ -198,7 +198,7 @@ for i,(p,n) in enumerate(zip(A['P'],N)):
     if h_[0] is not None and np.array(h_[1])@n>.2: cov[i]=True; dp_[i]=h_[3]
 print('皮膚高過衣服',int((dp_>0).sum()),(dp_.max()*1000).round(1),'mm')
 ra_=np.maximum(ramt(A['P'],'L'),ramt(A['P'],'R')); X0_=A['P']; cov=cov|((N[:,2]<.15)&(X0_[:,1]<CFG['neck']-.075)&(X0_[:,1]>.8)&(np.abs(X0_[:,0])<(.19 if min(CFG['cuff'])>=0 else .11)))|((cu_>=0)&(ra_>.05)&(np.abs(X0_[:,0])>.17)&(ft_<cu_-.10))|((cu_>=0)&(np.abs(X0_[:,0])>.150)&(ra_>-.55)&(ft_<cu_-.10)&(X0_[:,1]<CFG['neck']-.02)); keep=(~cov)[T].any(1)
-nz2=(X0_[:,1]>1.2)&(X0_[:,1]<1.66)&(np.abs(X0_[:,0])<.21); un_=nz2&~cov; dn_=np.full(len(X0_),9.); dn_[nz2]=cKDTree(X0_[un_]).query(X0_[nz2])[0] if un_.any() else 9.; nk_=(nz2&(dn_<.055))[T].all(1)   # 領口往裡 5.5 公分的皮膚留著，從領口斜斜看進去才不會空一塊
+nz2=(X0_[:,1]>1.2)&(X0_[:,1]<1.66)&(np.abs(X0_[:,0])<.21); un_=nz2&~cov; dn_=np.full(len(X0_),9.); dn_[nz2]=cKDTree(X0_[un_]).query(X0_[nz2])[0] if un_.any() else 9.; nk_=(nz2&(dn_<.110))[T].all(1)   # 領口往裡 5.5 公分的皮膚留著，從領口斜斜看進去才不會空一塊
 for _ in range(5 if any(c<0 for c in CFG['cuff']) else 2): vv=np.zeros(len(A['P']),bool); vv[T[keep]]=True; keep=vv[T].any(1)
 keep=keep|nk_
 at_=np.maximum(ramt(A['P'],'L'),ramt(A['P'],'R')); A=dict(A,ao=ao);

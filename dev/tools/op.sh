@@ -1,0 +1,1 @@
+cd /home/claude/wx; bash js.sh game; rm -f r/h2s.jpg; bash cap.sh 0 h2 "1.4 s .8 s 1 s .5 s .5 s .5 s .5 s .5 s .5 s .5 s .6 s .6 s .6 s .5 s .5 s .4 s .4 s .4 s .4 s .4 s .4 s .4 s .4 s .4 s .4 s .4 s .4 s .4 s .4 s .4 s .4 s .5 s" 8 5 > r/h2.log 2>&1; grep -i "error" r/h2.log | head -5; tail -1 r/h2.log | cut -c1-300

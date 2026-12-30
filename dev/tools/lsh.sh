@@ -1,0 +1,1 @@
+D=1.9 timeout 400 python3 clipsh.py r/l1.jpg lai:l_guard:1:30,-60 lai:l_jab:1.1:30,-60 lai:l_dodge:.25:30,-60 lai:l_smash:1.5:30,-60 lai:l_low:.65:30,-60 lai:l_butt:1.3:30,-60 lai:l_sweep:.8:30,-60 lai:l_up:1.9:30,-60 2>&1 | grep -v CON

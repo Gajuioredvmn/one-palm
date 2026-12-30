@@ -1,7 +1,7 @@
 // 真人動作：每段 54 個數字一格（骨盆 6、脊椎 3、頭 3、鎖骨 4、左右手各 12、左右腳各 7），線性取樣後當成「單一鍵」的軌道
-import { clamp, lerp } from './m.js';
+import { get } from './net.js'; import { clamp, lerp } from './m.js';
 const KS = [['root', 6], ['spine', 3], ['head', 3], ['clav', 4], ['hL', 12], ['hR', 12], ['ftL', 7], ['ftR', 7]], NC = 54, LEG = .9037, ARM = .5290 + .0; export const CL = {};
-export async function loadClips(base) { const j = await (await fetch(base + 'mo.json')).json(); for (const k in j) { const c = j[k], b = atob(c.d), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); const q = new Uint16Array(u.buffer), a = new Float32Array(q.length); for (let i = 0; i < q.length; i++) a[i] = c.lo[i % NC] + q[i] * c.st[i % NC]; CL[k] = { ...c, k, a, n: q.length / NC, d: null }; } return CL; }
+export async function loadClips(base) { const j = await get(base + 'mo.json'); for (const k in j) { const c = j[k], b = atob(c.d), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); const q = new Uint16Array(u.buffer), a = new Float32Array(q.length); for (let i = 0; i < q.length; i++) a[i] = c.lo[i % NC] + q[i] * c.st[i % NC]; CL[k] = { ...c, k, a, n: q.length / NC, d: null }; } return CL; }
 const F0 = { rel: [.26, .28, .32, .38, .42, .10], fist: [.90, .93, .97, .98, .98, 0], half: [.4, .55, .62, .66, .70, .05], open: [.2, .10, .10, .12, .16, .2], grip: [.62, .76, .86, .92, .95, 0] };
 export function sample(c, t, o) { const T = c.n - (c.loop ? 0 : 1); let x = t * c.fps; if (c.loop) x = ((x % T) + T) % T; else x = clamp(x, 0, T - .0001); const i = Math.floor(x), u = x - i, j = c.loop ? (i + 1) % c.n : i + 1, a = c.a; for (let k = 0; k < NC; k++) o[k] = a[i * NC + k] + (a[j * NC + k] - a[i * NC + k]) * u; return o; }
 const YB = new Float32Array(NC), B1 = new Float32Array(NC), B2 = new Float32Array(NC);

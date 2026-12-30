@@ -29,15 +29,18 @@ vec3 faceMove(vec3 p) {
     o.y += uE[4].w * .0042 * s * fg(p.xy - vec2(uF[4].x + g * uF[8].x, uF[8].y), .010 * s); }
   return p + o;
 }`;
-export const FACE_UV = `  vec2 fUv = vMapUv; float fLid = 0., fLash = 0., fEye = 0.; bool fOn = uE[5].w > .5 && vBP.y > uF[0].x && vBP.z > .02; float fs = uF[0].y;
+export const FACE_UV = `  vec2 fUv = vMapUv; float fLid = 0., fLash = 0., fEye = 0., fEsh = 0.; bool fOn = uE[5].w > .5 && vBP.y > uF[0].x && vBP.z > .02; float fs = uF[0].y;
   { vec2 jx = dFdx(vBP.xy), jy = dFdy(vBP.xy), ux = dFdx(vMapUv), uy = dFdy(vMapUv); float dt = jx.x * jy.y - jx.y * jy.x;
     if (fOn) for (int i = 0; i < 2; i++) { vec4 e = i == 0 ? uF[1] : uF[2]; vec2 hh = i == 0 ? uF[3].xy : uF[3].zw; float u = (vBP.x - e.x) / e.z, y = vBP.y - e.y - e.w * (vBP.x - e.x); if (abs(u) > 1.12 || abs(y) > .014 * fs) continue;
       float c = pow(max(0., 1. - u * u), .55), yu = hh.x * c, yl = -hh.y * c, bl = i == 0 ? uE[0].x : uE[0].y, hp = clamp(uE[3].z * bl, 0., 1.), L = mix(yu + .0007 * fs, mix(yl * .85, yu * .22, hp), bl), Lb = yl + uE[0].z * .42 * (yu - yl);
       float ins = 1. - smoothstep(.98, 1.06, abs(u)); fEye = max(fEye, ins * step(yl, y) * step(y, yu));
       fLid = max(fLid, ins * smoothstep(.02, .10, bl) * smoothstep(L - .0003 * fs, L + .0003 * fs, y) * (1. - smoothstep(yu + .0010 * fs, yu + .0028 * fs, y))); fLid = max(fLid, ins * smoothstep(.05, .2, uE[0].z) * (1. - smoothstep(Lb - .0004 * fs, Lb + .0004 * fs, y)) * smoothstep(yl - .0022 * fs, yl - .0008 * fs, y)); fLid = max(fLid, ins * smoothstep(.3, .8, bl) * (1. - smoothstep(L - .0002 * fs, L + .0002 * fs, y)) * smoothstep(yl - .0022 * fs, yl - .0008 * fs, y));
-      float q = (y - L) / (.00085 * fs * (.5 + .5 * c)); fLash = max(fLash, ins * smoothstep(.02, .12, bl) * exp(-q * q));}}`;
-export const FACE_PAINT = `  if (fOn) { vec3 P = vBP; diffuseColor.rgb = mix(diffuseColor.rgb, uLid, fLid * .94); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018, .011, .010), clamp(fLash, 0., 1.) * .88);
+      float q = (y - L) / (.00085 * fs * (.5 + .5 * c)); fLash = max(fLash, ins * mix(.42, 1., smoothstep(.02, .12, bl)) * exp(-q * q)); fEsh = max(fEsh, ins * step(yl, y) * (1. - smoothstep(0., .0034 * fs, L - y)) * step(y, L + .0004 * fs));}}`;
+export const FACE_PAINT = `  if (fOn) { vec3 P = vBP; diffuseColor.rgb *= 1. - .42 * fEsh * fEye * (1. - fLid); diffuseColor.rgb = mix(diffuseColor.rgb, uLid, fLid * .97); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018, .011, .010), clamp(fLash, 0., 1.) * .88);
     float dx = P.x - uF[4].x, u = dx / uF[4].z, ym = uF[4].y + uF[4].w * u * u + uF[5].w * dx, sh = 1.;
+    if (uBd > 0.) { vec2 q = vec2(dx, P.y - ym) / fs; float ax = abs(q.x), wob = vn(P.xy * 130.) * .010, lp = smoothstep(.0085, .0125, abs(q.y + .0015)); // 鬍渣：下巴一撮、上唇兩撇、腮邊淡淡的
+      float ch = smoothstep(.030, .012, length(vec2(q.x * 1.05, (q.y + .034) * .95)) - .006 + wob), mu = smoothstep(.0085, .0035, abs(q.y - .0165 + ax * .22 + wob * .2)) * smoothstep(.036, .028, ax) * smoothstep(.002, .006, ax), jw = smoothstep(-.012, -.030, q.y) * smoothstep(.014, .034, ax) * smoothstep(-.085, -.055, q.y) * .55 * smoothstep(.02, .05, P.z);
+      float hr = smoothstep(.40, .74, vn(vec2(P.x * 1500. + 2.4 * vn(P.yx * 90.), P.y * 230.))) * .7 + smoothstep(.45, .8, vn(vec2(P.x * 900. - P.y * 160., P.y * 300. + 7.))) * .5, k = clamp(max(max(ch, mu), jw), 0., 1.) * lp; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.62, .60, .62), k * .55 * uBd); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.022, .015, .013), clamp(hr, 0., 1.) * k * .80 * uBd); }
     if (abs(u) < 1.03 && abs(P.y - ym) < .02 * fs) { float pr = sqrt(max(0., 1. - u * u)), H = (uE[2].x * .27 * .098 + (uE[4].x * .0062 + uE[4].y * .0070) * fs) * pr, S = (ym - P.y) / (.0076 * fs) + .5, m = (S - .5) * (.0076 * fs + H) / max(H, 1e-5);
       if (H > .0005 && abs(m) < .5 && abs(u) < 1.) { float dT = (m + .5) * H, dB = (.5 - m) * H, tw = 1. - smoothstep(.60, .84, abs(u)); vec3 c = vec3(.050, .010, .010) * (1. - .5 * smoothstep(.0, .02, H));
         float tg = smoothstep(.010 * fs, .018 * fs, H) * (1. - smoothstep(.22, .40, dB / H + u * u * .35)); c = mix(c, vec3(.40, .105, .095), tg);
