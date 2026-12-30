@@ -1,6 +1,6 @@
 """會打鬥的角色：籃球專案的頭＋蓬鬆會飄的頭髮＋Blender 身體＋另外穿上去的衣服（布料從 Meshy 模型剝下來）
 WHO=boy python3 wear.py   → b/{who}.pkl、web/assets/{who}_w*.webp、{who}_h.webp"""
-import os,sys,pickle; from garment import *; from cc import *; import cc,glb
+import os,sys,pickle,json; from garment import *; from cc import *; import cc,glb
 from hairkit import *; from mathutils.bvhtree import BVHTree; from PIL import Image; from scipy import ndimage as nd
 WHO=os.environ.get('WHO','boy'); PM='macrodetails/'; UM=PM+'universal-male-young-'
 AV=[(PM+'asian-male-young',1)]
@@ -19,6 +19,7 @@ CFG=dict(
 )[WHO]
 AS=CFG.get('As',WHO)
 ss=lambda a,b_,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b_-a),0,1))
+LEGFIT=json.load(open('legfit.json')).get(WHO,[]) if not os.environ.get('NOFIT') else []; CFG['body']=CFG['body']+[(k_,w_) for k_,w_ in LEGFIT]   # 腿長、腿粗調回真人比例（legfit.py 算的）
 b=mh.build(CFG['body'],1.86); jp=b['jp']; IX=mh.NAMES.index; J=lambda n:jp[IX(n)]; O=Out(); NB=len(mh.NAMES)+1; rng=np.random.default_rng(11)
 def pad(W): return np.c_[W,np.zeros((len(W),NB-W.shape[1]))] if W.shape[1]<NB else W
 _add=O.add; O.add=lambda n,P,T,W,uv,m,**k:_add(n,P,T,pad(np.asarray(W)),uv,m,**k)
@@ -196,7 +197,7 @@ for i,(p,n) in enumerate(zip(A['P'],N)):
     h_=wb.ray_cast(V(p+n*.0005),V(-n),.034)
     if h_[0] is not None and np.array(h_[1])@n>.2: cov[i]=True; dp_[i]=h_[3]
 print('皮膚高過衣服',int((dp_>0).sum()),(dp_.max()*1000).round(1),'mm')
-ra_=np.maximum(ramt(A['P'],'L'),ramt(A['P'],'R')); X0_=A['P']; cov=cov|((N[:,2]<.15)&(X0_[:,1]<CFG['neck']-.075)&(X0_[:,1]>.8)&(np.abs(X0_[:,0])<(.19 if min(CFG['cuff'])>=0 else .11)))|((cu_>=0)&(ra_>.05)&(np.abs(X0_[:,0])>.17)&(ft_<cu_-.10)); keep=(~cov)[T].any(1)
+ra_=np.maximum(ramt(A['P'],'L'),ramt(A['P'],'R')); X0_=A['P']; cov=cov|((N[:,2]<.15)&(X0_[:,1]<CFG['neck']-.075)&(X0_[:,1]>.8)&(np.abs(X0_[:,0])<(.19 if min(CFG['cuff'])>=0 else .11)))|((cu_>=0)&(ra_>.05)&(np.abs(X0_[:,0])>.17)&(ft_<cu_-.10))|((cu_>=0)&(np.abs(X0_[:,0])>.150)&(ra_>-.55)&(ft_<cu_-.10)&(X0_[:,1]<CFG['neck']-.02)); keep=(~cov)[T].any(1)
 nz2=(X0_[:,1]>1.2)&(X0_[:,1]<1.66)&(np.abs(X0_[:,0])<.21); un_=nz2&~cov; dn_=np.full(len(X0_),9.); dn_[nz2]=cKDTree(X0_[un_]).query(X0_[nz2])[0] if un_.any() else 9.; nk_=(nz2&(dn_<.055))[T].all(1)   # 領口往裡 5.5 公分的皮膚留著，從領口斜斜看進去才不會空一塊
 for _ in range(5 if any(c<0 for c in CFG['cuff']) else 2): vv=np.zeros(len(A['P']),bool); vv[T[keep]]=True; keep=vv[T].any(1)
 keep=keep|nk_

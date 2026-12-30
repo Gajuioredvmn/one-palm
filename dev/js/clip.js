@@ -20,9 +20,11 @@ export const dur = n => (CL[n].n - (CL[n].loop ? 0 : 1)) / CL[n].fps;
 const MB = new Float32Array(NC); export function mirr(b) { const o = MB, N = (d, s, l) => { for (const i of l) o[d + i] = -b[s + i]; }; o.set(b); N(0, 0, [0, 3, 5]); N(6, 6, [0, 2]); N(9, 9, [0, 2]); o[12] = b[14]; o[13] = b[15]; o[14] = b[12]; o[15] = b[13]; for (const [d, s] of [[16, 28], [28, 16]]) for (let i = 0; i < 12; i++) o[d + i] = i % 3 ? b[s + i] : -b[s + i]; for (const [d, s] of [[40, 47], [47, 40]]) for (let i = 0; i < 7; i++) o[d + i] = (i === 0 || i === 3 || i === 6) ? -b[s + i] : b[s + i]; return o; }
 const RB = new Float32Array(NC); export const rootAt = (r, name, t, mir) => { const b = sample(CL[name], t, RB), k = legK(r), s = mir ? -1 : 1; return [s * b[0] * k, b[1] * k + ryOf(r), b[2] * k, s * b[3]]; };
 // 走跑：依速度挑步態、對齊步伐混合；ph 0＝左腳著地
+// 三檔：走 → 跑 → 衝（set.fast，平常跑步步子收著，衝出去才拉大步）。回傳 [前一檔, 後一檔, 比例]
+const gear = (set, v) => { const a = set.a ?? 1.9, b = set.b ?? 2.5, m = clamp((v - a) / (b - a)); if (m < 1 || !set.fast) return [set.walk, set.run, m]; const u = clamp((v - 4.3) / .9); return [set.run, set.fast, u]; }, isR = n => n[0] === 'r', strd = (n, q) => clamp(Math.pow(q, isR(n) ? .60 : .45), .62, 1.32);
 export function loco(r, set, ph, v, x = {}) {
-  const kl = legK(r), W = CL[set.walk], N = CL[set.run], vw = W.v * kl, vr = N.v * kl, a = set.a ?? 1.9, b = set.b ?? 2.5, m = clamp((v - a) / (b - a)), one = (c, V, o) => { const q = v / V; sample(c, ph * c.n / c.fps, o); return clamp(Math.pow(q, .45), .62, 1.32); };
-  let s = 1; if (m <= 0) { s = one(W, vw, B1); } else if (m >= 1) { s = one(N, vr, B1); } else { const s1 = one(W, vw, B1), s2 = one(N, vr, B2), e = m * m * (3 - 2 * m); for (let i = 0; i < NC; i++) B1[i] = lerp(B1[i], B2[i], e); s = lerp(s1, s2, e); }
+  const kl = legK(r), [A, Z, m] = gear(set, v), one = (n, o) => { const c = CL[n]; sample(c, ph * c.n / c.fps, o); return strd(n, v / (c.v * kl)); };
+  let s = 1; if (m <= 0) s = one(A, B1); else if (m >= 1) s = one(Z, B1); else { const s1 = one(A, B1), s2 = one(Z, B2), e = m * m * (3 - 2 * m); for (let i = 0; i < NC; i++) B1[i] = lerp(B1[i], B2[i], e); s = lerp(s1, s2, e); }
   return tracks(B1, kl, s, { ry: ryOf(r), ...x }); }
 /** 每秒走幾個週期：踩地的腳跟地面同速 */
-export function cadence(r, set, v) { const kl = legK(r), W = CL[set.walk], N = CL[set.run], a = set.a ?? 1.9, b = set.b ?? 2.5, m = clamp((v - a) / (b - a)), one = c => { const V = c.v * kl, q = v / V, s = clamp(Math.pow(q, .45), .62, 1.32); return q / s * c.fps / c.n; }; const e = m * m * (3 - 2 * m); return m <= 0 ? one(W) : m >= 1 ? one(N) : lerp(one(W), one(N), e); }
+export function cadence(r, set, v) { const kl = legK(r), [A, Z, m] = gear(set, v), one = n => { const c = CL[n], q = v / (c.v * kl); return q / strd(n, q) * c.fps / c.n; }, e = m * m * (3 - 2 * m); return m <= 0 ? one(A) : m >= 1 ? one(Z) : lerp(one(A), one(Z), e); }

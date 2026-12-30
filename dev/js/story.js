@@ -29,7 +29,7 @@ const cast = {}; let TIE = null;
 const tied = (h, p, y) => { h.show(true).put(p, y); h.tied = 1; seat(h, 'b_idle'); if (!TIE) { TIE = prop('tie'); E.sc.add(TIE); } TIE.visible = true; const q = pel(h); place(TIE, [q[0], groundH(q[0], q[2]), q[2]], qa([0, 1, 0], y * D)); };
 async function need_(...L) { for (const k of L) await cast[k](); }
 Object.assign(cast, {
-  boy: () => pawn('boy', 'boy', { name: ME, set: { walk: 'w_boy', run: 'r_run', a: 1.9, b: 2.9 }, idle: 'b_idle' }), lai: () => pawn('lai', 'lai', { name: LAI, set: { walk: 'w_bounce', run: 'r_02', a: 1.9, b: 2.6 }, idle: 'l_guard2' }),
+  boy: () => pawn('boy', 'boy', { name: ME, set: { walk: 'w_boy', run: 'r_02', fast: 'r_run', a: 1.9, b: 2.7 }, idle: 'b_idle' }), lai: () => pawn('lai', 'lai', { name: LAI, set: { walk: 'w_bounce', run: 'r_02', a: 1.9, b: 2.6 }, idle: 'l_guard2' }),
   he: () => pawn('he', 'he', { name: HE, set: { walk: 'w_plain' }, idle: 'n_wipe' }), chief: () => pawn('chief', 'chief', { name: CH, set: { walk: 'w_old' }, idle: 'n_talk4' }), man: () => pawn('man', 'man', { name: '阿土', set: { walk: 'w_plain' }, idle: 'n_talk1' }), woman: () => pawn('woman', 'woman', { name: '阿桃', set: { walk: 'w_plain' }, idle: 'n_look' }), kid: () => pawn('kid', 'kid', { name: ME, set: { walk: 'w_ease', run: 'r_run' }, idle: 'b_idle' }), old: () => pawn('old', 'master', { name: OLD, set: { walk: 'w_ease' }, idle: 'n_sit' }) });
 // 閒著的人：沒任務的村民照自己的事做
 function folk() {

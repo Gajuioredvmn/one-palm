@@ -48,6 +48,7 @@ if who[0]=='f' and who!='foe':
     src_=open('foe.py').read(); i_=src_.index("CFG=dict("); j_=src_.index("[WHO]",i_); PM='macrodetails/'; CF_=eval(src_[i_+4:j_])[who]
 if who in WR:
     src_=open('wear.py').read(); i_=src_.index("CFG=dict("); j_=src_.index("[WHO]",i_); PM='macrodetails/'; UM=PM+'universal-male-young-'; AV=[(PM+'asian-male-young',1)]; CF_=eval(src_[i_+4:j_])[who]
+if who in WR: import json as js_; CF_['body']=CF_['body']+[(k_,w_) for k_,w_ in js_.load(open('legfit.json')).get(who,[])]
 body=mh.hero() if who=='hero' else mh.build(CF_['body'],1.86) if CF_ else mh.foe()
 if CF_:
     for k_ in ('V','jp','tail'): body[k_]=np.asarray(body[k_],float)*CF_['s']

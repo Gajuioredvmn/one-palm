@@ -1,3 +1,4 @@
+# 注意：2026-12-30 主角腿改短（legfit.json），已經寫進 mo.json 的招式會自動換算；要是重跑這支，r 的高度要先乘 .93
 """主角的掌法：每一招自己編（起手、蓄勁、出掌、定住、收勢）。python3 auth_moves.py → 寫進 mo.json"""
 import asyncio,json,sys; from shot import *
 import numpy as np

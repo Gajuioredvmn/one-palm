@@ -48,7 +48,7 @@ export class Rig {
       let A = IK(tg), f = norm([H[3], H[4], H[5]]), n = [H[6], H[7], H[8]]; const hk = s === 'R' && fx.hilt && this.sw ? Math.min(1, fx.hilt.k) : 0, tw_ = s === 'L' ? this.two || 0 : 0, hw = s === 'R' ? this.hw || 0 : 0;
       const plq = fx['pl' + s], free = TC && !(plq && plq.w > 0) && !(hk > 0 || tw_ > 0 || hw > 0) && !(s === 'L' && fx.hold > 0);
       if (free) {
-        for (let i = 0; i < 3; i++) { const a = pen(mad(tg, f, .06), .020), b = pen(tg, .026), q = a.m > b.m ? a : b; if (q.m <= .010) break; tg = mad(tg, q.n, q.m - .008); } A = IK(tg);
+        const nh = norm(n); for (let i = 0; i < 4; i++) { const a = pen(mad(tg, f, .06), .020), b = pen(tg, .026), c = pen(mad(mad(tg, f, .10), nh, .045), .020); let q = a.m > b.m ? a : b; if (c.m > q.m) q = c; if (q.m <= .010) break; tg = mad(tg, q.n, q.m - .008); } A = IK(tg);
         const V = this.sf ||= {}, pr = V[s] || 0, at = th => th ? IK(tg, qr(qa(A.dn, th * D), A.po)) : A, co = th => { const p = Math.max(0, armPen(at(th)) - .008); return p * 2600 + Math.abs(th) * .18 + Math.abs(th - pr) * .05; };
         let bt = 0, bc = armPen(A) > .008 ? co(0) : 0; if (bc > 0) { for (const th of [15, -15, 30, -30, 45, -45, 60, -60, 80, -80, 100, -100]) { const c = co(th); if (c < bc) { bc = c; bt = th; } } for (const st of [7, 3.5]) for (const th of [bt - st, bt + st]) { const c = co(th); if (c < bc) { bc = c; bt = th; } } }
         const dt_ = fx.dt; V[s] = dt_ > 0 ? pr + clamp(bt - pr, -620 * dt_, 620 * dt_) : dt_ < 0 ? bt : pr; if (Math.abs(V[s]) > .05) A = at(V[s]);

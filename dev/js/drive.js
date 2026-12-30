@@ -4,7 +4,7 @@ import { G, E, push } from './core.js'; import { D, clamp, lerp } from './m.js';
 export function drive(p, d, o = {}) {
   if (d <= 0) return !p.m; const j = G.joy, l = o.on === false ? 0 : Math.hypot(j[0], j[1]), V = p.vel ||= [0, 0], ln = p.ln ||= [0, 0], go = l > .12;
   if (p.m) { if (!go) { V[0] = V[1] = 0; ln[0] = ln[1] = 0; return false; } const idle = p.idling; p.go(.4, idle ? .2 : .16); V[0] = V[1] = 0; p.ph = .5 + (p.ph % 1) * .02; }
-  let y = p.yaw, tx = 0, tz = 0; if (go) { y = G.cy - Math.atan2(j[0], j[1]) / D; const s = l > .6 ? (o.run || 4.1) : lerp(...(o.w || [.9, 1.55]), (l - .12) / .48), f = fwd(y); tx = f[0] * s; tz = f[2] * s; }
+  let y = p.yaw, tx = 0, tz = 0; if (go) { y = G.cy - Math.atan2(j[0], j[1]) / D; const s = l > .6 ? (o.run || 3.8) : lerp(...(o.w || [.9, 1.55]), (l - .12) / .48), f = fwd(y); tx = f[0] * s; tz = f[2] * s; }
   const dx = tx - V[0], dz = tz - V[1], m = Math.hypot(dx, dz), a = (go ? 19 : 15) * d, k = m > a ? a / m : 1; V[0] += dx * k; V[1] += dz * k; const v = Math.hypot(V[0], V[1]);
   if (go) p.yaw += angD(p.yaw, y) * (1 - Math.exp(-d * 15));
   // 傾：往加速的方向帶（身體座標）
