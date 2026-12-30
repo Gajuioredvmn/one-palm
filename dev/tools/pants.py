@@ -58,7 +58,7 @@ def norm(P,T):
     g=weld(P); fn=np.cross(P[T[:,1]]-P[T[:,0]],P[T[:,2]]-P[T[:,0]]); N=np.zeros((g.max()+1,3)); [np.add.at(N,g[T[:,q]],fn) for q in range(3)]; N/=np.linalg.norm(N,axis=1,keepdims=True)+1e-12; return N[g]
 N=norm(P2,T2); print('朝外比例',float((np.einsum('ij,ij->i',N[base:],np.c_[P2[base:,0],0*P2[base:,0],P2[base:,2]-zc])>0).mean()))
 # 收腰腿：衣擺蓋住的地方往裡收，大腿內側不動
-x=P2[:,0]; f=ss(y0-.22,y0-.04,P2[:,1])*.024*np.clip((np.abs(x)-.012)/.05,0,1)*(1-np.maximum(0,-np.sign(x)*N[:,0])); P2=P2-N*f[:,None]; N=norm(P2,T2)
+x=P2[:,0]; f=ss(y0-.22,y0-.04,P2[:,1])*d['extra'].get('tuck',.024)*np.clip((np.abs(x)-.012)/.05,0,1)*(1-np.maximum(0,-np.sign(x)*N[:,0])); P2=P2-N*f[:,None]; N=norm(P2,T2)
 # 衣擺底下原本黏著的小布團、繩頭（會頂穿衣擺）：整片磨平
 g2=weld(P2); ng=g2.max()+1; cn=np.bincount(g2,minlength=ng).astype(float); Q=np.stack([np.bincount(g2,P2[:,q],ng)/cn for q in range(3)],1); E_=np.r_[g2[T2[:,[0,1]]],g2[T2[:,[1,2]]],g2[T2[:,[2,0]]]]; E_=E_[E_[:,0]!=E_[:,1]]; E_=np.unique(np.r_[E_,E_[:,::-1]],axis=0); A_=coo_matrix((np.ones(len(E_)),(E_[:,0],E_[:,1])),shape=(ng,ng)).tocsr(); dg=np.asarray(A_.sum(1)).ravel()
 f=ss(y0-.17,y0-.085,Q[:,1])*(1-ss(ytop-.05,ytop-.005,Q[:,1])); nz=dg>0; ctr=np.array([0,0,zc])
