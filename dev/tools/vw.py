@@ -1,13 +1,12 @@
-"""黑風嶺各處的景：vw.py out 'x偏,高,z,看x,看高,看z,fov' ..."""
-import asyncio,sys; from g import *
-async def go():
+"""任意機位：vw.py out st 秒 'js 運算式(回傳{p,t,f})' …  （phone 比例；QQ 有 groundH/surfH/solidAt）"""
+import os,sys; os.environ.setdefault("WEB","/home/claude/wx/web3"); from shot import *
+from play import AUTOJS
+async def main():
     L=[]
-    class Q_(GG):
-        def __init__(s): super().__init__(1000,520); s.page='index.html?test=1&map=1&pr=1'
-    async with Q_() as b:
-        for v in sys.argv[2:]:
-            a=[float(x) for x in v.split(',')]
-            L.append(im(await b.ev("""(a)=>{const c=api.cam,y=(z)=>groundH_(PX(z),z); const p=[PX(a[2])+a[0],y(a[2])+a[1],a[2]],t=[PX(a[5])+a[3],y(a[5])+a[4],a[5]]; c.position.set(...p); c.up.set(0,1,0); c.fov=a[6]; c.aspect=innerWidth/innerHeight; c.lookAt(...t); c.updateProjectionMatrix(); c.updateMatrixWorld(); W_.view(p[0],p[2],p[0],p[2]); gfx.sunC=[ (p[0]+t[0])/2,y((a[2]+a[5])/2)+1,(a[2]+a[5])/2 ]; gfx.sunC=[p[0]+(t[0]-p[0])*Math.min(1,7/Math.hypot(t[0]-p[0],t[2]-p[2])),y(a[2])+1,p[2]+(t[2]-p[2])*Math.min(1,7/Math.hypot(t[0]-p[0],t[2]-p[2]))]; gfx.dof.value.y=0; W_.uFoc.value.w=0; return snapit(.92);}""",a)))
-        print(await b.ev("()=>gfx.r.info.render.triangles+' 三角 '+gfx.r.info.render.calls+' 次'"))
-    row(L,f'r/{sys.argv[1]}.jpg',2)
-asyncio.run(go())
+    async with B(f"game.html?test=1&st={sys.argv[2]}&nat=1&pr=1.8",w=int(os.environ.get('W','420')),h=int(os.environ.get('H','640'))) as b:
+        await b.ev(AUTOJS); await b.ev("()=>{ S_().fl.cutB=1; E.autoRoam=p=>{ G.joy=[0,0]; E.wantAct=0; }; }"); await b.ev("async(n)=>{ E.nor=1; for(let i=0;i<n*30;i++){ tick(1/30); if(i%9===0) await new Promise(r=>setTimeout(r,0)); } document.querySelector('#ui').style.display='none'; }",float(sys.argv[3]))
+        if os.environ.get('EVAL'): print(await b.ev(os.environ['EVAL']))
+        for x in sys.argv[4:]:
+            await b.ev("async(x)=>{ document.body.dataset.m='cine'; E.enc=null; const v=()=>({foc:null,dof:0,...eval(x)}); G.view=()=>{ const o=v(); o.foc=o.t; return o; }; const g=G.view; E.nor=1; for(let i=0;i<8;i++){ G.vo={k:0}; G.camS=null; G.view=g; tick(1/30); } E.nor=0; G.camS=null; G.view=g; G.vo={k:0}; tick(1/60); E.nor=1; }",x); await b.p.wait_for_timeout(80); L.append(Image.open(io.BytesIO(await b.p.screenshot(type='jpeg',quality=90))).convert('RGB'))
+        row(L,sys.argv[1],int(os.environ.get('COLS','5'))); print(len(L),b.err[-2:])
+asyncio.run(main())

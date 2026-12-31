@@ -1,0 +1,23 @@
+"""村裡每個可以說話、可以按的地方都走過：python3 talks.py out 誰,誰… [gap] → 每個過程拍下來，量竹子穿過誰"""
+import os,sys; os.environ.setdefault("WEB","/home/claude/wx/web3"); from shot import *
+from play import AUTOJS
+W=int(os.environ.get('W','360')); H=int(os.environ.get('H','650'))
+CHK="""()=>{ const out=[]; const b=E.pw.boy; const B_=E.BND; if(!B_||!B_.m||!B_.m.visible||!B_.on||!B_.c) return ''; for(const p of E.L){ if(!p.on||p===b) continue; const P=p.pelvis(),h=p.bone('head'),L=[[P,h,.17],[h,[h[0],h[1]+.16,h[2]],p.r.hat?.30:.12]]; for(const s of 'LR'){ L.push([p.bone('thigh'+s),p.bone('shin'+s),.09],[p.bone('uarm'+s),p.bone('larm'+s),.06],[p.bone('larm'+s),p.bone('hand'+s),.05]); } let w=0; for(let i=-20;i<=20;i++){ const q=[0,1,2].map(k=>B_.c[k]+B_.ax[k]*i*.067); for(const [A,C,R] of L){ const v=[0,1,2].map(k=>C[k]-A[k]),vv=v[0]*v[0]+v[1]*v[1]+v[2]*v[2]||1e-6; let t=((q[0]-A[0])*v[0]+(q[1]-A[1])*v[1]+(q[2]-A[2])*v[2])/vv; t=Math.max(0,Math.min(1,t)); const d=Math.hypot(q[0]-A[0]-v[0]*t,q[1]-A[1]-v[1]*t,q[2]-A[2]-v[2]*t); w=Math.max(w,R+.06-d); } } if(w>.01) out.push(p.k+' '+(w*100).toFixed(0)+'cm'); } let st=0; for(let i=-20;i<=20;i++){ const q=[0,1,2].map(k=>B_.c[k]+B_.ax[k]*i*.067),g=QQ.surfH(q[0],q[2]); if(q[1]<g-.03){ out.push('地 '+((g-q[1])*100).toFixed(0)); (window.GG||=[]).length<6&&GG.push([b.w.sm,b.w.mode,document.body.dataset.m,B_.c[1]-QQ.surfH(B_.c[0],B_.c[2]),B_.ax,i]); } const k=QQ.solidAt(q[0],q[2],.02); if(k&&k[3]>0&&q[1]-g<k[3]){ st++; (window.SS||=[]).length<14&&SS.push([b.w.mode,+(b.w.sm??1).toFixed(2),document.body.dataset.m,k.slice(0,4).map(v=>+v.toFixed(2)),+(q[1]-g).toFixed(2),+(k[2]-Math.hypot(q[0]-k[0],q[2]-k[1])).toFixed(3),i]); } } if(st) out.push('物 '+st); return out.join(' '); }"""
+async def main():
+    out,who=sys.argv[1],sys.argv[2].split(','); gap=float(sys.argv[3]) if len(sys.argv)>3 else 1.2; L=[]; 
+    async with B(f"game.html?test=1&st=1&pr={os.environ.get('PR','1')}{os.environ.get('NAT','')}",w=W,h=H) as b:
+        await b.ev(AUTOJS); await b.ev("()=>{ const s=S_(); s.fl.cutB=1; E.stepSay=1; let t=0; E.onSay=()=>{ t=1.3; E.next=0; }; const T0=window.tick; window.TK2=d=>{ T0(d); if(t>0){ t-=d; if(t<=0) E.next=1; } }; window.GOAL=null; E.autoRoam=p=>{ G.joy=[0,0]; E.wantAct=0; if(!GOAL) return; const c=p.pelvis(),q=GOAL(); window.sk2=(window.sk2||0)+1; if(sk2%40===0){ if(window.lp2&&Math.hypot(lp2[0]-c[0],lp2[2]-c[2])<.25){ window.dv_=(window.sd2=-(window.sd2||1))*75; window.dt2=55+Math.random()*40; } lp2=[...c]; } if(window.dt2>0){ if(--dt2<=0) dv_=0; } const d=Math.hypot(q[0]-c[0],q[2]-c[2]),a=Math.atan2(q[0]-c[0],q[2]-c[2])*57.3+(window.dv_||0),r=(G.cy-a)/57.3; if(document.querySelector('#act')&&document.body.dataset.act==='1'&&d<(window.RR||2.4)){ E.wantAct=1; window.GOAL=null; return; } G.joy=[Math.sin(r)*(d<2.6?.45:1),Math.cos(r)*(d<2.6?.45:1)]; }; }")
+        await b.ev("async()=>{ E.nor=1; for(let i=0;i<900&&!(document.body.dataset.m==='roam'&&document.querySelector('#goal').textContent);i++){ TK2(1/30); if(i%9===0) await new Promise(r=>setTimeout(r,0)); } }")
+        for w in who:
+            print('==',w); await b.ev("(w)=>{ const P=E.pw; window.DONE=0; const at={wall:()=>E.hotL().find(h=>h.t==='看')?.p()||[0,0,0],bow:()=>E.hotL().find(h=>h.t==='拜')?.p()||[0,0,0],grove:()=>E.hotL().find(h=>h.t==='練')?.p()||[0,0,0]}; window.GOAL=at[w]||(()=>P[w].pelvis()); }",w); seen=0; bad={}
+            for i in range(int(60/gap)):
+                r=await b.ev("async(g)=>{ E.nor=1; const bad={}; const N=Math.max(1,Math.round(g*30)); for(let i=0;i<N;i++){ TK2(1/30); const s=("+CHK+")(); if(s) for(const t of s.split(' ').reduce((a,x,i)=>(i%2?a[a.length-1]+=' '+x:a.push(x),a),[])) bad[t.split(' ')[0]]=Math.max(bad[t.split(' ')[0]]||0,parseFloat(t.split(' ')[1])); if(i%5===0) await new Promise(r=>setTimeout(r,0)); if(E.err) return {e:String(E.err.stack).slice(0,500)}; } return {m:document.body.dataset.m,bad}; }",gap)
+                if 'e' in r: print(r['e']); break
+                for k,v in r['bad'].items(): bad[k]=max(bad.get(k,0),v)
+                if r['m']!='roam': seen+=1
+                if i%int(os.environ.get('EV','4'))==0 or r['m']!='roam': await b.ev("()=>{ E.nor=0; tick(1/240); E.nor=1; }"); await b.p.wait_for_timeout(30); L.append(Image.open(io.BytesIO(await b.p.screenshot(type='jpeg',quality=88))).convert('RGB'))
+                if seen and r['m']=='roam': break
+            print('  竹子碰到',bad,'說話格',seen, await b.ev('()=>{ const g=JSON.stringify(window.GG||[]); window.GG=[]; return g; }'), await b.ev('()=>{ const g=JSON.stringify(window.SS||[]); window.SS=[]; return g; }'))
+            await b.ev("()=>{ window.GOAL=null; }")
+        row(L,out,int(os.environ.get('COLS','10'))); print(out,len(L),b.err[-2:])
+asyncio.run(main())

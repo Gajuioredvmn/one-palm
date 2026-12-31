@@ -1,5 +1,7 @@
 // 竹腳村：黑風嶺山腳下的小村。茅屋、茶棚、水井、竹籬、曬衣、稻草堆、主角練掌的那叢竹子
 import * as THREE from 'three'; import { U } from './glsl.js'; import { lerp, clamp, ss, rnd } from './m.js'; import { W, mk, HK_GLSL } from './world.js';
+/** 掛著的布：鏡頭看不穿 [x, z, 半寬, 下緣, 上緣]，都是沿著 x 掛 */
+export const PANEL = [];
 export const VZ = { hut: [-6.4, -54.5], grove: [4.6, -56.2], stall: [5.6, -29], gate: -15.2, chief: [-9.6, -37], well: [-5.2, -44], post: [-4.0, -20.4], post2: [2.7, 66.2] };
 // 招牌：茶、何記茶棚、竹腳村、春聯、米缸
 import { camp } from './camp.js';
@@ -102,7 +104,7 @@ export function village(o) {
   // ---- 石磨 ----
   { const [x, z] = at0(6.6, -43.2), y = gy(x, z); B.lathe(M4(x, y, z), [[.62, -.1], [.60, .42], [.72, .46], [.72, .54], [.42, .54], [.42, .74], [.10, .74], [0, .70]], 18, 0, .95); stick([x + .3, y + .68, z], [x + 1.15, y + .72, z + .2], .035, .03, 1, 7); solid(x, z, .75, .8); }
   // ---- 曬衣竿 ----
-  { const [x, z] = at0(6.6, -50.6), y = gy(x, z); for (const s of [-1, 1]) { stick([x + s * 1.7, y - .1, z - .3], [x + s * 1.62, y + 1.95, z + .05], .03, .025, 11); stick([x + s * 1.7, y - .1, z + .4], [x + s * 1.62, y + 1.95, z - .05], .03, .025, 11); } stick([x - 1.9, y + 1.88, z], [x + 1.9, y + 1.88, z], .024, .022, 11); cloth(M4(x - .95, y + 1.89, z), .85, 1.05, 12); cloth(M4(x + .10, y + 1.89, z), .75, .8, 13); cloth(M4(x + 1.05, y + 1.89, z), .62, 1.2, 12, 1.5); solid(x - 1.65, z, .25, 1); solid(x + 1.65, z, .25, 1); }
+  { const [x, z] = at0(6.6, -50.6), y = gy(x, z); for (const s of [-1, 1]) { stick([x + s * 1.7, y - .1, z - .3], [x + s * 1.62, y + 1.95, z + .05], .03, .025, 11); stick([x + s * 1.7, y - .1, z + .4], [x + s * 1.62, y + 1.95, z - .05], .03, .025, 11); } stick([x - 1.9, y + 1.88, z], [x + 1.9, y + 1.88, z], .024, .022, 11); cloth(M4(x - .95, y + 1.89, z), .85, 1.05, 12); cloth(M4(x + .10, y + 1.89, z), .75, .8, 13); cloth(M4(x + 1.05, y + 1.89, z), .62, 1.2, 12, 1.5); for (const [o, w, h] of [[-.95, .85, 1.05], [.10, .75, .8], [1.05, .62, 1.2]]) PANEL.push([x + o, z, w / 2 + .08, y + 1.89 - h, y + 1.95]); solid(x - 1.65, z, .25, 1); solid(x + 1.65, z, .25, 1); }
   // ---- 茶棚 ----
   { const [x, z] = at0(...VZ.stall), y = gy(x, z), w = 4.6, d = 3.4; for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const h = sx > 0 ? 2.75 : 2.35; stick([x + sx * d / 2, y - .1, z + sz * w / 2], [x + sx * d / 2, y + h, z + sz * w / 2], .055, .048, 11, 8); solid(x + sx * d / 2, z + sz * w / 2, .12, 2); } for (let k = 0; k < 4; k++) B.grid(M4(x, y, z), 24, 5, (u, v) => { const a = k / 4, t = lerp(a, a + .34, v), zz = (u - .5) * (w + 1.2); return [lerp(d / 2 + .5, -d / 2 - .8, t), 2.86 - .52 * t + .10 * (1 - v) + (v > .85 ? .04 * S_(u * 61 + k * 3) : 0), zz, u * 6, v * .6 + k]; }, 8, .8 + k * .08); for (let i = 0; i < 6; i++) { const zz = z + (i / 5 - .5) * w; stick([x + d / 2 + .3, y + 2.80, zz], [x - d / 2 - .6, y + 2.30, zz], .028, .024, 11, 6, .8); }
     // 灶、櫃台
