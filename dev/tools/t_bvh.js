@@ -1,0 +1,18 @@
+// 只給測試用：拿真正的模型表面量手臂插進身體多深（three-mesh-bvh）
+import * as THREE from 'three'; import { MeshBVH } from 'three-mesh-bvh';
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+/** 把一個人現在的姿勢算成頂點 */
+export function skin(p) {
+  const C = p.C, T = C.rig.tex, nm = C.rig.names, out = { P: [], I: [], B: [], K: [] }; let base = 0;
+  for (const g of ['wear', 'solid', 'skin', 'hand']) { const G = C.geos && C.geos[g]; if (!G) continue; const P = G.attributes.position.array, bi = G.attributes.bi.array, bw = G.attributes.bw.array, n = P.length / 3; const Q = new Float32Array(n * 3), D = new Uint8Array(n);
+    for (let i = 0; i < n; i++) { let x = 0, y = 0, z = 0, W = 0, m = 0, w = -1; const a = P[i * 3], b = P[i * 3 + 1], c = P[i * 3 + 2]; for (let q = 0; q < 4; q++) { const k = bw[i * 4 + q]; if (!k) continue; const j = bi[i * 4 + q] * 12; x += k * (T[j] * a + T[j + 1] * b + T[j + 2] * c + T[j + 3]); y += k * (T[j + 4] * a + T[j + 5] * b + T[j + 6] * c + T[j + 7]); z += k * (T[j + 8] * a + T[j + 9] * b + T[j + 10] * c + T[j + 11]); W += k; if (k > w) { w = k; m = bi[i * 4 + q]; } } Q[i * 3] = x / W; Q[i * 3 + 1] = y / W; Q[i * 3 + 2] = z / W; D[i] = m; }
+    out.P.push(Q); out.B.push(D); const I = G.index.array, J = new Uint32Array(I.length); for (let i = 0; i < I.length; i++) J[i] = I[i] + base; out.I.push(J); base += n; }
+  const cat = (L, A) => { let n = 0; for (const x of L) n += x.length; const o = new A(n); n = 0; for (const x of L) { o.set(x, n); n += x.length; } return o; }; return { P: cat(out.P, Float32Array), I: cat(out.I, Uint32Array), B: cat(out.B, Uint8Array), nm }; }
+const armOf = (n, s) => n === 'larm' + s || n === 'hand' + s || /^f\d\d/.test(n) && n.endsWith(s), body = n => /^(pelvis|spine\d|neck|head|thigh[LR]|shin[LR]|clav[LR])$/.test(n);
+const tri = (S, f) => { const o = []; for (let i = 0; i < S.I.length; i += 3) { const a = S.nm[S.B[S.I[i]]], b = S.nm[S.B[S.I[i + 1]]], c = S.nm[S.B[S.I[i + 2]]]; if (f(a) && f(b) && f(c)) o.push(S.I[i], S.I[i + 1], S.I[i + 2]); } return o; };
+const bvh = (S, idx) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(S.P, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1)); return { g, b: new MeshBVH(g) }; };
+function deep(S, vs, H, lim = .09) { const q = V(), a = V(), b = V(), c = V(), n = V(), I = H.g.index.array, P = S.P, t = {}; let m = 0, at = -1, cnt = 0; const all = []; for (const i of vs) { q.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); const r = H.b.closestPointToPoint(q, t, 0, lim); if (!r) continue; const f = r.faceIndex * 3; a.fromArray(P, I[f] * 3); b.fromArray(P, I[f + 1] * 3); c.fromArray(P, I[f + 2] * 3); n.copy(b).sub(a).cross(c.sub(a)).normalize(); const d = n.dot(q.clone().sub(r.point)); if (d < 0 && r.distance > .004) { if (Math.abs(d) < r.distance * .5) continue; cnt++; all.push(r.distance); if (r.distance > m) { m = r.distance; at = i; } } } if (all.length > 8) { all.sort((a, b) => a - b); m = all[all.length * .85 | 0]; } else m = 0; return [m, cnt, at]; }
+/** 回傳 { LB, RB, LR }：左手臂插身體、右手臂插身體、兩手臂互插。公分、幾個點、位置 */
+export function clip(p) { const S = skin(p), o = {}, pick = s => { const L = []; for (let i = 0; i < S.B.length; i++) if (armOf(S.nm[S.B[i]], s)) L.push(i); return L; }; const H = bvh(S, tri(S, body)), L = pick('L'), R = pick('R'), ar = s => n => armOf(n, s) || n === 'uarm' + s, HL = bvh(S, tri(S, ar('L'))), HR = bvh(S, tri(S, ar('R')));
+  const put = (k, r) => { o[k] = [+(r[0] * 100).toFixed(1), r[1], r[2] < 0 ? '' : S.nm[S.B[r[2]]]]; }; put('LB', deep(S, L, H)); put('RB', deep(S, R, H)); const x = deep(S, L, HR), y = deep(S, R, HL); put('LR', x[0] > y[0] ? x : y); return o; }
+window.CLIPX = clip; window.SKINX = skin;

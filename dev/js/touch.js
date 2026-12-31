@@ -22,6 +22,14 @@ export function fit(C) {
   const o = { k, U: [pc('U0', .6, .048), pc('U1', .6, .042)], F: [pc('F0', .6, .042), pc('F1', .6, .030)], T: [pc('T0', .5, .075), pc('T1', .5, .055)], S: [pc('S0', .5, .050), pc('S1', .5, .036)], f: {}, tip: {}, palm: [pc('Hp', .8, .014), pc('Hb', .8, .014)], hx: pc('hx', .97, .078), hy: [pc('hy', .02, -.04), pc('hy', .98, .20)], hz: [pc('hz', .02, -.09), pc('hz', .97, .10)] };
   for (const [a, b] of FG) o.f['f' + a + b] = pc('f' + a + b, .6, .008); for (let a = 1; a <= 5; a++) o.tip[a] = tipL['f' + a] || .022 * k; return o;
 }
+/** 每個人的衣服寬窄不一樣：照真正的模型量腰側、胸側有多寬，左右各補兩截膠囊，手臂垂著、甩著才不會插進衣服裡 */
+export function sides(C) {
+  const r = C.rig, ix = r.ix, jp = r.jp, nm = r.names, k = jp[0][1] / .9833, V = []; if (!r.tc || r.tcs) return; r.tcs = 1;
+  for (const g of ['solid', 'wear']) { const G = C.geos && C.geos[g]; if (!G) continue; const P = G.attributes.position.array, bi = G.attributes.bi.array, bw = G.attributes.bw.array, n = P.length / 3; for (let i = 0; i < n; i++) { let b = 0, a = 0, W = 0; for (let q = 0; q < 4; q++) { const w = bw[i * 4 + q], N = nm[bi[i * 4 + q]]; if (!w || !N) continue; W += w; if (/^(pelvis|spine\d|thigh[LRT]*)$/.test(N)) b += w; else if (/^(uarm|larm|hand|f\d\d)/.test(N)) a += w; } if (b > W * .55 && a < W * .22) V.push([P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]); } }
+  if (V.length < 200) return; const yh = jp[ix.pelvis][1] - .13 * k, y0 = jp[ix.pelvis][1] + .02 * k, y1 = lerp(jp[ix.spine1][1], jp[ix.spine2][1], .6), y2 = jp[ix.uarmL][1] - .115 * k, pc = (L, q) => { L.sort((a, b) => a - b); return L[Math.min(L.length - 1, L.length * q | 0)]; };
+  const at = (y, sg) => { const S = V.filter(v => Math.abs(v[1] - y) < .05 * k); if (S.length < 12) return null; const zs = S.map(v => v[2]), z0 = pc([...zs], .03), z1 = pc([...zs], .97), zc = (z0 + z1) / 2, hz = (z1 - z0) / 2, X = S.filter(v => v[0] * sg > 0 && Math.abs(v[2] - zc) < hz * .8).map(v => v[0] * sg); if (X.length < 5) return null; const hx = pc(X, .96), rr = clamp(hz * .72, .045 * k, .12 * k); return { p: [sg * Math.max(0, hx - rr), y, zc], r: rr + .016 * k, hx }; };
+  for (const sg of [1, -1]) { const Z = at(yh, sg), A = at(y0, sg), B = at(y1, sg), D_ = at(y2, sg), put = (a, i, b, j) => { if (a && b) r.tc.push({ i: ix[i], j: ix[j], ao: sub(a.p, jp[ix[i]]), bo: sub(b.p, jp[ix[j]]), ra: a.r, rb: b.r }); }; put(Z, 'pelvis', A, 'pelvis'); put(A, 'pelvis', B, 'spine2'); put(B, 'spine2', D_, 'spine3'); r['sd' + sg] = [Z && Z.hx, A && A.hx, B && B.hx, D_ && D_.hx]; }
+}
 // ---- 兩段線的最近距離（不配置記憶體，一格要算幾百次） ----
 const N = { d: 0, s: 0, t: 0, x: 0, y: 0, z: 0 };
 function nr(A, i, ox, oy, oz, B, j) {   // A 的第 i 截（平移 o）對 B 的第 j 截；結果放 N，(x,y,z)＝從 B 指向 A
