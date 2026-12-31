@@ -14,6 +14,7 @@ export class Snd {
   build() {
     const B = this.B, T = 2 * Math.PI, N = (d, f, s) => this.mk(d, f, 1, s), wn = (d, e, s = 3) => N(d, (t, r) => (r() * 2 - 1) * e(t), s);
     B.wind = this.norm(this.filt(this.mk(6, (t, r) => (r() * 2 - 1), 2, 11), 'bp', 420, .5), .5); B.leaf = this.norm(this.filt(this.filt(this.mk(6, (t, r, i, k) => (r() * 2 - 1) * (.35 + .65 * Math.pow(Math.max(0, Math.sin(t * T / 6 * 5 + k) * .5 + .5), 3)) * (r() < .02 ? 3 : 1), 2, 17), 'hp', 2600, .6), 'lp', 8200, .6), .5);
+    B.water = this.norm(this.filt(this.filt(N(1.1, (t, r) => ((r() * 2 - 1) * Math.exp(-t * 5.5) * Math.min(1, t * 40) + (r() < .012 ? (r() * 2 - 1) * 2.2 : 0) * Math.exp(-t * 3.2)) * (1 + .5 * Math.sin(t * 61)), 9), 'lp', 3400), 'hp', 260));
     B.rustle = this.norm(this.filt(this.filt(N(1.5, (t, r) => (r() * 2 - 1) * Math.pow(Math.min(1, t * 9), 1.5) * Math.exp(-t * 2.6) * (r() < .05 ? 3 : 1), 5), 'hp', 2100), 'lp', 9000));
     const wh = (d, a, b, pk, s) => { const n = N(d, (t, r) => r() * 2 - 1, s), x = n.getChannelData(0), sr = this.c.sampleRate; let lo = 0, bd = 0; for (let i = 0; i < x.length; i++) { const t = i / sr / d, e = t < pk ? Math.pow(t / pk, 2.2) : Math.exp(-(t - pk) * 6.5), f = a + (b - a) * e, g = 2 * Math.sin(Math.PI * Math.min(.24, f / sr)); lo += g * bd; const hi = x[i] - lo - .55 * bd; bd += g * hi; x[i] = bd * e; } return this.norm(n); };
     B.whoosh = wh(.50, 260, 1500, .62, 21); B.whoosh2 = wh(.85, 160, 1050, .55, 22); B.gather = wh(2.4, 110, 720, .93, 23); B.gust = wh(1.3, 120, 900, .10, 24); B.blade = wh(.42, 700, 3600, .6, 25);
