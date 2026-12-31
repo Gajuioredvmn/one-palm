@@ -263,7 +263,50 @@ def money():
     for i in range(7): group(f,(-.10+.02*sin(i*2.1),.30-.02*i+.02*cos(i*1.7),.05+.093*i),(.04*sin(i),.05*cos(i*1.3),i*.9+.3))
     group(f,(.52,-.36,.32),(1.02,.10,.42)); group(f,(-.62,-.48,.20),(.42,-.30,-.35)); group(f,(.02,-.86,.05),(.03,.02,.15))
     rope([(-.10,.18,.62),(-.10,.17,.86),(.02,.05,.98),(.20,-.10,.92),(.36,-.22,.70),(.50,-.34,.36),(.56,-.44,.20),(.72,-.56,.05),(.95,-.62,.04),(1.05,-.80,.04)],.030,r,fray=1.6); rope([(-.10,.18,.62),(-.12,.20,.88),(-.30,.10,.92),(-.52,-.10,.74),(-.62,-.44,.26),(-.70,-.70,.05),(-.92,-.78,.04)],.030,r,fray=1.6); shoot('money',(.18,-1,.98),exp=.35)
-ALL=dict(bun=bun,wine=wine,herb=herb,rope=ropei,band=band,rag=rag,coat=coat,wrap=wrapi,iron=iron,straw=straw,cloth=clothi,page=page,nut=nut,charm=charm,money=money)
+def mirror():
+    br=mat((.50,.33,.13),.26,1,bump=(9,.10),var=.30,sc=5,col2=(.16,.13,.06)); gr=mat((.20,.27,.20),.7,.4,bump=(24,.3),var=.4); rd=mat((.42,.022,.018),.62,wave=(38,.25),var=.22,sc=6,sheen=.6)
+    lathe([(0,.10),(.10,.10),(.13,.075),(.17,.055),(.30,.050),(.33,.078),(.36,.078),(.39,.050),(.56,.050),(.60,.085),(.66,.095),(.70,.085),(.72,.05),(.72,-.02),(.68,-.045),(0,-.045)],br,96)
+    for k in range(8):
+        a=k*pi/4; o=lathe([(0,.055),(.035,.048),(.05,.02),(.05,0)],br,20); o.location=(.24*cos(a),.24*sin(a),.045)
+    for k in range(36):
+        a=k*pi/18; o=lathe([(0,.030),(.016,.022),(.02,0)],br,10); o.location=(.475*cos(a),.475*sin(a),.048)
+    for k in range(3): o=lathe([(0,.008),(.12-.02*k,.006),(.14-.02*k,0)],gr,24); a=2.1*k+.6; o.location=(.62*cos(a)*.9,.62*sin(a)*.9,.074)
+    rope([(-.03,.0,.14),(-.12,.30,.22),(-.10,.62,.16),(.06,.82,.06),(.22,.78,.02),(.40,.86,.02)],.026,rd); rope([(.03,.0,.14),(.10,.34,.20),(.02,.66,.20),(-.12,.84,.08),(-.32,.82,.02),(-.44,.92,.02)],.026,rd)
+    shoot('mirror',(.12,-1,1.35))
+def ricei():
+    m=mat((.40,.30,.175),.95,0,bump=(40,.35),var=.35,sc=8,wave=(60,.5)); st=mat((.55,.42,.20),.8,bump=(60,.3),var=.2); rd=mat((.42,.022,.018),.62,wave=(38,.25),var=.22,sc=6,sheen=.6)
+    N,Mx=72,60; vs=[];fs=[]
+    for j in range(Mx+1):
+        t=j/Mx; z=t*1.55; r=.60*(1-abs(2*min(t,.80)/.80-1)**3.0)**.42 if t<.78 else None
+        if t<.10: r=.60*(t/.10)**.45*.98
+        elif t<.70: r=.60*(1+.05*sin(t*7))
+        elif t<.84: k=(t-.70)/.14; r=.60*(1-k)**.8*.80+.12
+        else: k=(t-.84)/.16; r=.12+.20*k**.7
+        for i in range(N):
+            a=i/N*2*pi; w=1+.022*sin(a*6+t*7)+.015*sin(a*13-t*9)+(.16*sin(a*9)*min(1,max(0,(t-.62)/.15)) if t>.62 else 0); vs.append((cos(a)*r*w,sin(a)*r*w*.86,z*.93-.70))
+    for j in range(Mx):
+        for i in range(N): fs.append((j*N+i,j*N+(i+1)%N,(j+1)*N+(i+1)%N,(j+1)*N+i))
+    fs.append(tuple(range(N))[::-1]); obj(vs,fs,m)
+    for k in range(3): rope([(.145*cos(a)*1.0,.145*sin(a)*.9,.505+.028*k) for a in np.linspace(0,2*pi,36)],.020,st)
+    text('米',.62,mat((.12,.05,.03),.9),font=BOKU,ext=.004,loc=(0,-.535,-.16),rot=(pi/2,0,0)); shoot('rice',(.30,-1,.28))
+def sprigi():
+    g=mat((.085,.19,.045),.55,bump=(20,.2),var=.4,sc=6,col2=(.05,.10,.02)); r=mat((.62,.035,.03),.5,var=.3,sc=20); d=mat((.12,.075,.04),.95,bump=(20,.5),var=.4)
+    def leaf(L,W,a,t):
+        n=16; vs=[];fs=[]
+        for i in range(n+1):
+            u=i/n; w=W*sin(pi*u**.75)*(1+.25*sin(u*30)); y=u*L; z=.35*L*u*u
+            for s in(-1,0,1): p=V((s*w,y*sin(t)+z*0-.0,y*cos(t)-.30*L*u*u*sin(t)+abs(s)*w*.35)); p.rotate(Matrix.Rotation(a,3,'Z')); vs.append(tuple(p))
+        for i in range(n):
+            for j in(0,1): q=i*3+j; fs.append((q,q+1,q+4,q+3))
+        o=obj(vs,fs,g); mod(o,'SOLIDIFY',thickness=.012)
+    for i in range(15): leaf(.72+.25*rnd.random(),.085,i*2.4,.35+(i%4)*.25)
+    for i in range(5):
+        a=i*1.3+.4; h=.95+.25*rnd.random(); x,y=.26*cos(a),.26*sin(a); curve([(0,0,0),(x*.3,y*.3,h*.5),(x,y,h)],.012,g)
+        for k in range(7): q=k/7*2*pi; o=lathe([(0,.045),(.03,.036),(.042,.0),(.03,-.03),(0,-.036)],r,14); o.location=(x+(.058*cos(q) if k else 0),y+(.058*sin(q) if k else 0),h+(0 if k else .035))
+    for i in range(7): a=i*.9; curve([(0,0,0),(.08*cos(a),.08*sin(a),-.12),(.16*cos(a),.14*sin(a),-.30-.06*rnd.random())],.012,d,radii=[1,.7,.2])
+    shoot('sprig',(.25,-1,.40))
+ALL_NEW=dict(mirror=mirror,rice=ricei,sprig=sprigi)
+ALL=dict(**ALL_NEW,bun=bun,wine=wine,herb=herb,rope=ropei,band=band,rag=rag,coat=coat,wrap=wrapi,iron=iron,straw=straw,cloth=clothi,page=page,nut=nut,charm=charm,money=money)
 if __name__=='__main__':
     for k,f in ALL.items():
         if ONLY and k not in ONLY: continue

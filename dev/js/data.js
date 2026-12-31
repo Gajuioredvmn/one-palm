@@ -15,8 +15,10 @@ export const EQ = {
   rag: { s: 'body', n: '補丁短褐', d: '穿了六年' }, coat: { s: 'body', n: '厚布襖', d: '何嫂死去的丈夫留下的', def: 3 },
   wrap: { s: 'hand', n: '纏手布', d: '練掌磨破了好幾條' }, iron: { s: 'hand', n: '鐵砂護腕', d: '沉，但是打得重', atk: 3 },
   straw: { s: 'foot', n: '草鞋', d: '自己編的' }, cloth: { s: 'foot', n: '千層底布鞋', d: '踩得穩，出手快', spd: 10 },
-  page: { s: 'chest', n: '半張紙', d: '十年前風吹來的，不知道真的假的', atk: 1 }, nut: { s: 'chest', n: '老人的花生', d: '壓在碗底下，留了一顆', br: 1 }, charm: { s: 'chest', n: '平安符', d: '村裡人去廟裡求的，被搶走過', def: 2 }
+  page: { s: 'chest', n: '半張紙', d: '十年前風吹來的，不知道真的假的', atk: 1 }, nut: { s: 'chest', n: '老人的花生', d: '壓在碗底下，留了一顆', br: 1 }, charm: { s: 'chest', n: '平安符', d: '村裡人去廟裡求的，被搶走過', def: 2 }, mirror: { s: 'chest', n: '護心鏡', d: '老銅鏡磨的，貼著胸口藏', def: 4 }
 };
+/** 村口榜上的事 */
+export const QUEST = { thug: { n: '打退山賊', d: '山路上攔人的，打退三夥', t: 3, ic: 'iron', r: { money: 30 } }, rice: { n: '找回村裡的米', d: '被搶走三袋，丟在山路邊。綁上紅布，村裡人會去扛', t: 3, ic: 'rice', r: { money: 24 } }, sprig: { n: '採止血草', d: '山路邊開小紅花的那種，要三株', t: 3, ic: 'sprig', r: { herb: 2 } } };
 const SL = SLOTS.map(x => x[0]);
 export const eqv = (k, eq = S.eq) => SL.reduce((a, s) => a + ((EQ[eq[s]] || {})[k] || 0), 0);
 /** 拿到一件東西：有了就不重複 */

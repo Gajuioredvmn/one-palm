@@ -1,8 +1,8 @@
 // 按住掌：腰沉下去、手收到腰邊、塵土往腳下捲，按多久都行；放開才打出去
-import { D, clamp, lerp, ss } from './m.js'; import { G, E, R, snd, surfH, W, run, gust, puff } from './core.js'; import { B } from './battle.js';
+import { D, clamp, lerp, ss } from './m.js'; import { G, E, R, snd, surfH, W, run, gust, puff } from './core.js'; import { B } from './battle.js'; import { rootAt } from './clip.js'; import { rotY } from './pawn.js';
 /** p 站著的人；o：{n 蓄勁的動作, O 站位, yaw, w 0~3 這個人現在有多少本事} */
 export function* charge(p, o = {}) {
-  const n = o.n || 'h_chg', w = o.w ?? 2; let gs = null, gt = 0, ht = 0, dt_ = 0, t = 0; p.play(n, { ...(o.O ? { O: o.O } : { yaw: o.yaw }), k: .13, t: o.t || 0, to: o.to ?? 1.1 }); p.C.face.set(w ? 'focus' : 'strain', 1, 9); snd.play('cloth2', .45);
+  const n = o.n || 'h_chg', w = o.w ?? 2; let gs = null, gt = 0, ht = 0, dt_ = 0, t = 0; const O = o.O || (o.yaw !== undefined ? (() => { const r0 = rootAt(p.r, n, o.t || 0), q = rotY(o.yaw, [r0[0], 0, r0[2]]), P = p.pelvis(); return { p: [P[0] - q[0], surfH(P[0], P[2]), P[2] - q[2]], yaw: o.yaw }; })() : null); p.play(n, { ...(O ? { O } : {}), k: .16, t: o.t || 0, to: o.to ?? 1.1 }); p.C.face.set(w ? 'focus' : 'strain', 1, 9); snd.play('cloth2', .45);
   const amp = o.amp ?? [.14, .40, .74, 1.06][w] ?? 1; let ov = 0; p.dr = 0; p.aimY = o.aim ?? o.yaw ?? p.bodyYaw();
   while (B.hold) { const u = B.hu || 0, d = E.rd; t += d; if (u >= 1) ov += d; p.dr = amp * (.74 * ss(0, 1, u) + .26 * (1 - Math.exp(-ov / .8))); if (!p.m || p.m.n !== n) break; if ((gt -= d) <= 0) { gt = 1.55; gs?.stop(.5); gs = snd.play('gather', lerp(.30, .85, u) * (.55 + .2 * w), { rate: lerp(1.0, 1.35, u), wet: .3 }); } if ((ht -= d) <= 0) { ht = lerp(.85, .42, u); snd.play('heart', .35 + .5 * u); }
     const j = u * u * (u >= 1 ? 1.4 : 1) * (w ? .0022 : .0045); p.fxA = { rp: [Math.sin(t * 67) * j, Math.cos(t * 59) * j * .6, Math.sin(t * 53) * j], bend: [Math.sin(t * 61) * j * 90, 0, 0] }; if (u >= 1 && !o.f) { o.f = 1; p.C.face.set('strain', 1, 9); }
