@@ -9,5 +9,5 @@ export function drive(p, d, o = {}) {
   if (go) p.yaw += angD(p.yaw, y) * (1 - Math.exp(-d * 15));
   // 傾：往加速的方向帶（身體座標）
   { const f = fwd(p.yaw), ax = clamp(m * k / d / 19) * (m > 1e-4 ? 1 / m : 0), fx = (dx * f[0] + dz * f[2]) * ax, sx = (dx * f[2] - dz * f[0]) * ax, w = 1 - Math.exp(-d * 9); ln[0] += (fx * 7 - ln[0]) * w; ln[1] += (sx * 9 - ln[1]) * w; }
-  const q0 = p.p; let q = [q0[0] + V[0] * d, 0, q0[2] + V[1] * d]; if (o.lim) q = o.lim(q); p.p = push(q, .30, p); const r = Math.hypot(p.p[0] - q0[0], p.p[2] - q0[2]) / d; if (r < v * .8 && v > .1) { const s = Math.max(r, .25) / v; V[0] *= lerp(1, s, .3); V[1] *= lerp(1, s, .3); }
+  const q0 = p.p; let q = [q0[0] + V[0] * d, 0, q0[2] + V[1] * d]; if (o.lim) q = o.lim(q); p.p = push(q, .35, p); const r = Math.hypot(p.p[0] - q0[0], p.p[2] - q0[2]) / d; if (r < v * .8 && v > .1) { const s = Math.max(r, .25) / v; V[0] *= lerp(1, s, .3); V[1] *= lerp(1, s, .3); }
   p.v = p.vT = Math.max(.35, Math.min(v, r + .6)); if (!go && v < 1.0) { V[0] = V[1] = 0; p.rest(0, { k: .36, step: p.ph % 1 < .5 ? 'R' : 'L', ...(o.rest ? o.rest() : {}) }); return false; } return true; }

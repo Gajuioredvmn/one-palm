@@ -31,6 +31,7 @@ def fk(name):
 def smooth(x,k):
     if k<=1: return x
     w=np.hanning(k+2)[1:-1]; w/=w.sum(); y=np.pad(x,((k//2,k-1-k//2),)+((0,0),)*(x.ndim-1),mode='edge'); return np.apply_along_axis(lambda v:np.convolve(v,w,'valid'),0,y)
+CL=[0,0]   # 鎖骨的歸零（不同來源的 T 字姿勢肩膀位置不一樣）
 class Clip: pass
 def load(name,a=0,b=None,head=None,cal=(0,0,0),fps_=30,mir=False,sm=5):
     """a,b 秒；head：None＝用起點的面向；'path'＝用行進方向。cal：骨盆、胸、頭的前傾修正（度）"""
@@ -53,7 +54,7 @@ def load(name,a=0,b=None,head=None,cal=(0,0,0),fps_=30,mir=False,sm=5):
     hd=gr('Head')@rx(np.array(cal[2]*D)); C.head=np.unwrap(dec(np.swapaxes(ch,1,2)@hd)*D,axis=0)/D
     cl=[]; H={}
     for s_,S in(('L','Left'),('R','Right')):
-        sg=1 if s_=='L' else -1; sh=(J(S+'Arm')-J('Neck'))@Q.T*k; sh=np.einsum('nij,ni->nj',ch,sh); s0=(T0[ix[S+'Arm']]-T0[ix['Neck']])*k; up=np.arctan2(sh[:,1]-s0[1],abs(s0[0]))/D; fw=np.arctan2(sh[:,2]-s0[2],abs(s0[0]))/D; up=np.clip(up,-8,30); fw=np.clip(fw,-16,26); cl+=[up,fw]
+        sg=1 if s_=='L' else -1; sh=(J(S+'Arm')-J('Neck'))@Q.T*k; sh=np.einsum('nij,ni->nj',ch,sh); s0=(T0[ix[S+'Arm']]-T0[ix['Neck']])*k; up=np.arctan2(sh[:,1]-s0[1],abs(s0[0]))/D; fw=np.arctan2(sh[:,2]-s0[2],abs(s0[0]))/D; up=np.clip(up+CL[0],-8,30); fw=np.clip(fw+CL[1],-16,26); cl+=[up,fw]
         rc=ypr(-sg*fw,0*fw,sg*up); jC,jU=HJ['clav'+s_]-HJ['spine3'],HJ['uarm'+s_]-HJ['clav'+s_]; Sm=jC+rc@jU
         la=np.linalg.norm(T0[ix[S+'Arm']]-T0[ix[S+'ForeArm']])+np.linalg.norm(T0[ix[S+'ForeArm']]-T0[ix[S+'Hand']]); ma=np.linalg.norm(HJ['uarm'+s_]-HJ['larm'+s_])+np.linalg.norm(HJ['larm'+s_]-HJ['hand'+s_]); tc=lambda v:np.einsum('nij,ni->nj',ch,v@Q.T)
         w=tc(J(S+'Hand')-J(S+'Arm'))*(ma/la); el=tc(J(S+'ForeArm')-J(S+'Arm')); wd=w/np.linalg.norm(w,axis=1,keepdims=True); e=el-(el*wd).sum(1,keepdims=True)*wd; en=np.linalg.norm(e,axis=1,keepdims=True); e=e/np.maximum(en,1e-6); 

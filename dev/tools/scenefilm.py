@@ -1,5 +1,5 @@
 """真正的遊戲畫面（含介面）每隔幾秒一張：WEB=… python3 scenefilm.py st 秒 間隔 out [T0]；對話每句停 HOLD 秒"""
-import sys,os; from shot import *
+import sys,os; os.environ.setdefault("WEB","/home/claude/wx/web3"); from shot import *
 from play import AUTOJS
 async def main():
     st,dur,gap,out=sys.argv[1],float(sys.argv[2]),float(sys.argv[3]),sys.argv[4]; T0=float(sys.argv[5]) if len(sys.argv)>5 else 0; W,H=int(os.environ.get('W','300')),int(os.environ.get('H','600')); L=[]; hold=float(os.environ.get('HOLD','2.2'))
