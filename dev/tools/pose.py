@@ -35,7 +35,7 @@ async def main():
                 im=Image.open(f).convert('RGB'); r=await run(g,im); print(f,json.dumps(meas(r),ensure_ascii=False) if r else '沒看到人')
         else:
             bv,t0,t1,n,out=sys.argv[1],float(sys.argv[2]),float(sys.argv[3]),int(sys.argv[4]),sys.argv[5]; c=await b.new_context(viewport={'width':1280,'height':760},locale='zh-CN',user_agent=UA); v=await c.new_page()
-            await v.goto(f'https://www.bilibili.com/video/{bv}/',wait_until='domcontentloaded',timeout=60000); await v.wait_for_timeout(6000); await v.add_style_tag(content='.bpx-player-row-dm-wrap,.bpx-player-toast-wrap,.bpx-player-state-wrap,.bpx-player-top-wrap,.bpx-player-control-wrap,.bpx-player-dialog-wrap,.bpx-player-cmd-dm-wrap,.bili-mini-mask,.bili-mini-login-right-wp{display:none!important}')
+            await v.goto(f'https://www.bilibili.com/video/{bv}/',wait_until='domcontentloaded',timeout=60000); await v.wait_for_timeout(9000); await v.wait_for_load_state('domcontentloaded'); await v.wait_for_timeout(2500); await v.add_style_tag(content='.bpx-player-row-dm-wrap,.bpx-player-toast-wrap,.bpx-player-state-wrap,.bpx-player-top-wrap,.bpx-player-control-wrap,.bpx-player-dialog-wrap,.bpx-player-cmd-dm-wrap,.bili-mini-mask,.bili-mini-login-right-wp{display:none!important}')
             R=[];L=[]
             for i in range(n):
                 t=t0+(t1-t0)*i/max(1,n-1); await v.evaluate("(t)=>new Promise(r=>{const v=document.querySelector('video'); v.pause(); let d=0; const f=()=>{ if(!d){d=1;setTimeout(r,120);} }; v.addEventListener('seeked',f,{once:true}); v.currentTime=t; setTimeout(f,5000); })",t)

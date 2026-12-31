@@ -16,6 +16,7 @@ async def main():
             M=[(t,me(dict(w=w))) for t,w in R]; at=lambda x:min(M,key=lambda q:abs(q[0]-x))[1]
             low=min(M,key=lambda q:q[1]['腰高']); print('==',k)
             for n,x in (('蓄',-.30),('中',0),('後',.25)): m=at(x); print('  ',n,' '.join(f'{a}{m[a]}' for a in ('膝L','膝R','步','腰高','傾','轉','肘L','肘R','手高L','手高R','伸L','伸R')))
+            ln=[(q[1]['傾'],round(q[0],2)) for q in M]; print('   最彎',max(ln),'最彎>40度的時間',round(sum(1 for a,_ in ln if a>40)/60,2),'秒')
             tw=[q[1]['轉'] for q in M]; print('   腰最低',low[1]['腰高'],'@',round(low[0],2),' 轉腰範圍',min(tw),max(tw),' 起手到打中',round(-R[0][0],2),'秒')
         print(b.err[:2])
 asyncio.run(main())
