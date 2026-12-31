@@ -37,7 +37,7 @@ in vec3 vP,vN; in vec2 vUv; flat in int vM; in float vAO; in vec4 vE;
 in float vPl;
 #endif
 #ifdef WEAR
-uniform sampler2D uWb,uWn; uniform vec3 uWt; in vec2 vWu; uniform vec4 uHr,uShoe,uLeg; uniform vec2 uLegY;
+uniform sampler2D uWb,uWn; uniform vec3 uWt; in vec2 vWu; uniform vec4 uHr,uShoe,uLeg,uSkn,uNk; uniform vec2 uLegY; float skn=0.,nk=0.;
 #endif
 #ifdef FACE
 uniform vec4 uF[11]; uniform vec4 uE[6]; uniform vec3 uLid; uniform float uBd; in vec3 vBP;
@@ -70,7 +70,12 @@ void main(){
 #ifndef SHEET
   if(uHr.w>0.) al*=mix(vec3(1.),vec3(1.14,.58,.52),uHr.w*smoothstep(.085,.012,length(vB0-uHr.xyz)));
 #endif
+  if(uSkn.w>.5) skn=smoothstep(.86,.95,texture(uWn,vWu).z);   /* 貼圖上是皮膚的地方：不跟著衣服染色 */
+#ifdef SHEET
   al*=uWt;
+#else
+  al*=mix(uWt,uSkn.rgb*mix(vec3(1.),vec3(.88,.94,.89),smoothstep(.10,.22,abs(vB0.x))),skn); if(uNk.w>0.){ nk=skn*smoothstep(uNk.w-.045,uNk.w-.003,vB0.y)*(1.-smoothstep(.09,.12,abs(vB0.x))); al=mix(al,uNk.rgb,nk); }   /* 脖子接縫：顏色慢慢接到頭的膚色 */
+#endif
 #ifndef SHEET
   if(uLeg.w>.5&&vB0.y>uLegY.x&&vB0.y<uLegY.y&&abs(vB0.x)<.30) al=mix(al,uLeg.rgb*(.8+.4*k),smoothstep(1.7,2.7,dot(al,vec3(.33))/dot(uLeg.rgb,vec3(.33)))*smoothstep(uLegY.x,uLegY.x+.03,vB0.y));
   if(uShoe.w>.5&&vB0.y<.112){ float sk=smoothstep(.112,.096,vB0.y),l=dot(al,vec3(.33)); vec3 cl=uShoe.rgb*(.55+2.6*l); cl=mix(vec3(.50,.45,.36)*(.7+.9*l),cl,smoothstep(.010,.017,vB0.y)); al=mix(al,cl,sk); }
@@ -78,7 +83,7 @@ void main(){
 #ifdef SHEET
   ro=.86; tr=.22; al*=(.86+.28*k)*(back?.62:1.);
 #else
-  { vec3 q=texture(uWn,vWu).xyz; ro=clamp(q.z,.68,.96); q.xy=(q.xy*2.-1.)*vec2(1.,-1.)*mix(1.25,.7,far); mat3 Mw=cotan(n,-V,vWu); N=normalize(Mw*vec3(q.xy,sqrt(max(.06,1.-dot(q.xy,q.xy))))); if(any(isnan(N))) N=n; if(dot(N,V)<0.) N=normalize(N+V*(.02-dot(N,V))); if(back) al*=.55; }
+  { vec3 q=texture(uWn,vWu).xyz; ro=mix((uSkn.w>.5?clamp(q.z/.84,.82,.96):clamp(q.z,.68,.96)),.60,skn); tr=mix(tr,.16,skn); q.xy=(q.xy*2.-1.)*vec2(1.,-1.)*mix(1.25,.7,far)*(1.-nk); mat3 Mw=cotan(n,-V,vWu); N=normalize(Mw*vec3(q.xy,sqrt(max(.06,1.-dot(q.xy,q.xy))))); if(any(isnan(N))) N=n; if(dot(N,V)<0.) N=normalize(N+V*(.02-dot(N,V))); if(back) al*=.55; }
 #endif
 #endif
   al*=mix(1.,.93+.14*vn(uv*7.),.8*(1.-me));
@@ -90,6 +95,14 @@ void main(){
   float rim=pow(1.-max(dot(N,V),0.),3.); c+=al*sh*rim*(amb(N)*1.1+S*.10)*ao;                          // 布面的絨光
   c+=(al*.8+.03)*S*pow(1.-max(dot(n,V),0.),2.6)*smoothstep(-.55,.35,dot(n,L))*max(dot(-V,L),0.)*.42*mix(.5,1.,ao); // 逆光勾邊
   float bl=max(dot(-N,L),0.); c+=df*tr*S*bl*.36*(.6+.6*pow(max(dot(-V,L),0.),3.));                     // 逆光透過薄布
+#ifdef WEAR
+#ifndef SHEET
+  // 衣服貼圖上露出來的脖子、胸口、小腿：用跟臉一樣的皮膚算法，接起來才看不到線
+  if(skn>.01){ float ar=smoothstep(.10,.22,abs(vB0.x)),d=dot(N,L); vec3 w=mix(vec3(.16,.09,.065),vec3(.15,.075,.05),ar),dq=max((vec3(d)+w)/(1.+w)/(1.+w),0.); float a2=mix(ao,1.,ar*.85); vec3 a=amb(N)*a2; a=mix(a,amb(normalize(N+V*.6))*a2,mix(.35,.30,ar));
+    vec3 q=al*((a+keyL(N)*a2)*mix(vec3(1.08,1.,.96),vec3(1.06,1.,.965),ar)+S*dq/PI*1.1); q+=S*max(d,0.)*ggx(N,V,L,.50)*.026; float f=pow(1.-max(dot(N,V),0.),5.); q+=envc(reflect(-V,N),mix(.45,.55,ar))*(mix(.028,.022,ar)+.32*f)*a2;
+    q+=(al*vec3(1.,.72,.55)+.02)*S*pow(1.-max(dot(n,V),0.),2.6)*smoothstep(-.55,.35,dot(n,L))*max(dot(-V,L),0.)*mix(.40,.24,ar)*a2; q+=al*vec3(1.,.31,.155)*S*pow(max(dot(-V,L),0.),2.)*max(dot(-n,L),0.)*mix(.03,.05,ar); { float L_=max(q.r,max(q.g,q.b)); if(L_>.55) q*=(.55+(1.-exp(-(L_-.55)*1.25))*.42)/L_; } c=mix(c,q,skn); }
+#endif
+#endif
   
 #ifdef FACE
   { float L_=max(c.r,max(c.g,c.b)); if(L_>.40) c*=(.40+(1.-exp(-(L_-.40)*1.3))*.34)/L_; }   // 村民的臉曬到太陽不要白成一片
@@ -162,7 +175,7 @@ export class Char {
     { const h = S.find(s => s.name === 'flapF'), hy = M.extra.hipY; if (h) { const P = new Float32Array(buf, h.P[0], h.P[1]); let y0 = 9, y1 = 0; for (let i = 1; i < P.length; i += 3) { y0 = Math.min(y0, P[i]); y1 = Math.max(y1, P[i]); } opt.tuck = [y0 - .14, y0, y1, .014]; } if (hy) { opt.leg = M.extra.pant.map(x => x ** 2.2 * .92); opt.legY = [hy[0] - .16, hy[2] + .004]; } }
     const mu = this.mu = matU(); if (M.extra.pant && M.extra.pant[0]) { const c = M.extra.pant.map(x => x ** 2.2 * .80); opt.pal = { trouser: [c, c.map(x => x * 1.25)], ...(M.extra.pal || {}), ...(opt.pal || {}) }; } else if (M.extra.pal) opt.pal = { ...M.extra.pal, ...(opt.pal || {}) }; if (opt.pal) for (const k in opt.pal) { const i = MN.indexOf(k), [a, b] = opt.pal[k]; Object.assign(mu.mA.value[i], { x: a[0], y: a[1], z: a[2] }); Object.assign(mu.mB.value[i], { x: b[0], y: b[1], z: b[2] }); } this.u = { uTear: { value: 0 }, uF: { value: [...Array(11)].map((_, i) => V4(...M.extra.face.f.slice(i * 4, i * 4 + 4))) }, uE: { value: [...Array(6)].map(() => V4(0, 0, 0, 0)) }, uFT: { value: V3(M.extra.face.k, M.extra.face.y, M.extra.face.z) }, uLid: { value: new THREE.Color('#' + M.extra.face.lid) }, uBd: { value: 0 } }; this.face = new Face(this.u);
     if (M.geo.solid) mk(geo('solid'), V(`vP=p; vN=n; vUv=uv; vM=int(mi+.5); vAO=col.a; vE=vec4(9.); vB0=position;`, `in float mi; out vec3 vB0,vP,vN; out vec2 vUv; flat out int vM; out float vAO; out vec4 vE;`), COMMON + LIT + CLOTHF, { uTA: { value: TA }, ...mu, uTear: { value: 0 } });
-    const sk = { value: V3(...(M.extra.skin || opt.skin || [1, 1, 1])) }, wt = this.wt = { value: V3(...(opt.wt || M.extra.wt || [1, 1, 1])) }; if (M.geo.wear) { const nf = M.extra.npc && M.extra.face.f[1] > 0, v0 = V(`vP=p; vN=n; vUv=uv*3.; vWu=uv; vM=7; vAO=col.a; vE=vec4(9.); vB0=position;`, `in float mi; out vec3 vB0,vP,vN; out vec2 vUv,vWu; flat out int vM; out float vAO; out vec4 vE;` + (nf ? `uniform vec3 uFT; out vec3 vBP;` + FACE_VERT : '')); mk(geo('wear'), nf ? v0.replace('vec3 p=M*vec4(position,1.);', 'vBP=(position-vec3(0.,uFT.yz))/uFT.x; vec3 p=M*vec4(faceMove(vBP)*uFT.x+vec3(0.,uFT.yz),1.);') : v0, COMMON + LIT + CLOTHF, { uTA: { value: TA }, ...mu, uTear: { value: 0 }, uWb: { value: opt.wb }, uWn: { value: opt.wn }, uWt: wt, uHr: this.red = { value: V4(0, 0, 0, 0) }, uShoe: this.shoe = { value: V4(0, 0, 0, 0) }, uLeg: { value: opt.leg ? V4(...opt.leg, 1) : V4(0, 0, 0, 0) }, uLegY: { value: opt.legY || [0, 0] }, ...(nf ? { uF: this.u.uF, uE: this.u.uE, uFT: this.u.uFT, uLid: this.u.uLid, uBd: this.u.uBd } : {}) }, { def: { WEAR: 1, ...(nf ? { FACE: 1 } : {}) } }); }
+    const sk = { value: V3(...(M.extra.skin || opt.skin || [1, 1, 1])) }, wt = this.wt = { value: V3(...(opt.wt || M.extra.wt || [1, 1, 1])) }; if (M.geo.wear) { const nf = M.extra.npc && M.extra.face.f[1] > 0, v0 = V(`vP=p; vN=n; vUv=uv*3.; vWu=uv; vM=7; vAO=col.a; vE=vec4(9.); vB0=position;`, `in float mi; out vec3 vB0,vP,vN; out vec2 vUv,vWu; flat out int vM; out float vAO; out vec4 vE;` + (nf ? `uniform vec3 uFT; out vec3 vBP;` + FACE_VERT : '')); mk(geo('wear'), nf ? v0.replace('vec3 p=M*vec4(position,1.);', 'vBP=(position-vec3(0.,uFT.yz))/uFT.x; vec3 p=M*vec4(faceMove(vBP)*uFT.x+vec3(0.,uFT.yz),1.);') : v0, COMMON + LIT + CLOTHF, { uTA: { value: TA }, ...mu, uTear: { value: 0 }, uWb: { value: opt.wb }, uWn: { value: opt.wn }, uWt: wt, uHr: this.red = { value: V4(0, 0, 0, 0) }, uShoe: this.shoe = { value: V4(0, 0, 0, 0) }, uLeg: { value: opt.leg ? V4(...opt.leg, 1) : V4(0, 0, 0, 0) }, uLegY: { value: opt.legY || [0, 0] }, uSkn: this.skn = { value: M.extra.skn ? V4(...M.extra.skn, 1) : V4(0, 0, 0, 0) }, uNk: { value: M.extra.nk ? V4(...M.tint.map((x, i) => Math.pow(x / 255, 2.2) * [sk.value.x, sk.value.y, sk.value.z][i]), M.extra.nk) : V4(0, 0, 0, 0) }, ...(nf ? { uF: this.u.uF, uE: this.u.uE, uFT: this.u.uFT, uLid: this.u.uLid, uBd: this.u.uBd } : {}) }, { def: { WEAR: 1, ...(nf ? { FACE: 1 } : {}) } }); }
     const tint = M.tint.map(x => x / 255); if (M.geo.skin) this.skin = mk(geo('skin'), V(`vP=p; vN=n; vUv=uv; vC=col; vR=position;`, `uniform vec3 uFT; out vec3 vP,vN,vR,vBP; out vec2 vUv; out vec4 vC;` + FACE_VERT).replace('vec3 p=M*vec4(position,1.);', 'vec3 q0=position; vBP=(position-vec3(0.,uFT.yz))/uFT.x; if(col.r<.9) q0=faceMove(vBP)*uFT.x+vec3(0.,uFT.yz); vec3 p=M*vec4(q0,1.);'), COMMON + LIT + SKINF, { uB: { value: tb }, uNm: { value: tn }, uTint: { value: V3(...tint) }, uArm: { value: M.extra.arm ? V4(...M.extra.arm, 1) : V4(0, 0, 0, 0) }, uSk: sk, uF: this.u.uF, uE: this.u.uE, uFT: this.u.uFT, uLid: this.u.uLid, uBd: this.u.uBd, uHu: this.hurt ||= { value: [0, 0, 0, 0] } });
     if (!M.geo.solid) 0; if (M.geo.hand) mk(geo('hand'), V(`vP=p; vN=n; vUv=uv;`, `out vec3 vP,vN; out vec2 vUv;`), COMMON + LIT + HANDF, { uSk: sk, uHb: { value: opt.hb }, uHn: { value: opt.hn } });
     const hu = { uH: { value: th }, uHair: { value: V3(...(opt.hair || [.020, .0165, .0150])) } };

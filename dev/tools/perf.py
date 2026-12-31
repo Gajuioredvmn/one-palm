@@ -1,7 +1,10 @@
-import asyncio; from shot import *
-async def go():
-    async with B('index.html?test=1',844,390) as b:
-        print(await b.ev("()=>JSON.stringify({leaf:W_.leafTri,tri:gfx.r.info.render.triangles,calls:gfx.r.info.render.calls,hero:H.meshes.map(m=>m.geometry.index.count/3),foe:F.meshes.map(m=>m.geometry.index.count/3)})"))
-        print(await b.ev("""()=>{api.begin(3);const r=[];let n=0;const t0=performance.now();for(;n<300;n++){api.step(1/60);api.camera(1/60);} r.push('step ms '+((performance.now()-t0)/300).toFixed(2)); return r.join()}"""))
-        print(await b.ev("""async()=>{api.reset();G.mode='idle';const T=(f)=>{const t=performance.now();for(let i=0;i<200;i++)f();return ((performance.now()-t)/200).toFixed(3)};return JSON.stringify({hero:T(()=>H.cloth.step(1/60,window.wind_,.035)),foe:T(()=>F.cloth.step(1/60,window.wind_,0)),leaves:T(()=>L.step(1/60,window.wind_)),dust:T(()=>DU.step(1/60,window.wind_))})}"""))
-asyncio.run(go())
+"""畫一格要多久（軟體畫，只拿來比前後）、畫多少三角形"""
+import sys,os,shot; from shot import *
+if os.environ.get('OLD'): _s=shot.serve; shot.serve=lambda port,d=None:_s(port,'/home/claude/one-palm')
+from play import AUTOJS
+async def main():
+    async with B(f"{'index' if os.environ.get('OLD') else 'game'}.html?test=1&st=6&pr=1",w=390,h=780) as b:
+        await b.ev(AUTOJS); await b.ev("async()=>{ E.autoRoam=()=>{}; E.nor=1; let k=0; for(let i=0;i<30000&&k<30;i++){ tick(1/30); k=document.body.dataset.m==='roam'?k+1:0; if(i%6===0) await new Promise(r=>setTimeout(r,0)); } E.auto=null; E.enc=null; E.upd=null; E.tasks.length=0; }")
+        for z0,z1 in ((-14,-30),(-40,-54),(24,33),(62,71),(100,111)):
+            r=await b.ev("""([a,b])=>{ E.nor=1; const p=[ST_.cx(a),0,a],q=[ST_.cx(b),0,b]; p[1]=QQ.groundH(p[0],p[2])+2; q[1]=QQ.groundH(q[0],q[2])+1; const by=E.pw.boy; by.put([ST_.cx((a+b)/2),0,(a+b)/2],0); G.view=()=>({p,t:q,f:55,dof:0,see:null}); G.vo={k:0}; for(let i=0;i<4;i++) tick(1/60); const R=E.gfx.r,gl=R.getContext(),px=new Uint8Array(4); R.info.autoReset=false; let t=[]; for(let i=0;i<7;i++){ R.info.reset(); const t0=performance.now(); E.nor=0; tick(1/60); E.nor=1; gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px); t.push(performance.now()-t0); } t.sort((x,y)=>x-y); return [Math.round(t[3]),R.info.render.triangles,R.info.render.calls]; }""",[z0,z1]); print(z0,z1,r)
+asyncio.run(main())

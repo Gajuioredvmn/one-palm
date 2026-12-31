@@ -16,6 +16,6 @@ async def main():
             if key==last: same+=1
             else: same=0
             last=key; print(s,flush=True)
-            if same>14: print('卡住',await b.ev("()=>[document.querySelector('#say.on p')?.textContent,document.querySelector('#tip').textContent,E.tasks.length,B.on&&B.cur&&B.cur.n]")); break
+            if same>14: print('卡住',await b.ev("()=>[document.querySelector('#say.on p')?.textContent,document.querySelector('#tip').textContent,E.tasks.length,B.on&&B.cur&&B.cur.n,JSON.stringify([B.free,B.act,B.aH,B.hold,B.wait,B.sel&&B.sel.n,B.sel&&B.sel.hp,typeof E.auto,document.body.dataset.m,B.U.map(u=>[u.n,u.hp,u.busy,u.down,u.g,u.pw.m&&u.pw.m.n+u.pw.m.t.toFixed(2),u.pw.idling,!!u.task])])]")); break
         print('錯誤',b.err[-5:]); json.dump(sorted(set(REQ)|set(await b.ev("()=>performance.getEntriesByType('resource').map(e=>e.name.split('/').pop().split('?')[0])"))),open('r/req_%s.json'%st,'w'))
 asyncio.run(main())
