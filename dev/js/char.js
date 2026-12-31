@@ -78,7 +78,7 @@ void main(){
 #endif
   vec4 A=mA[m],B=mB[m],C=mC[m],Dd=mD[m]; vec2 tu=uv*C.w; if(int(C.z)==2) tu=vec2(uv.x*C.w,clamp(uv.y,.004,.996)); vec3 t=texture(uTA,vec3(tu,C.z)).xyz; float k=t.z; vec3 tn=vec3(t.xy*2.-1.,0.); tn.z=sqrt(max(.05,1.-dot(tn.xy,tn.xy)));
   vec3 V=normalize(cameraPosition-vP); float far=smoothstep(2.,9.,length(cameraPosition-vP)); tn.xy*=mix(.55,.10,far)*(int(C.z)==1||int(C.z)==0?.55:1.)*(C.x>.5&&C.w<2.?.22:1.); vec3 N=normalize(cotan(n,-V*1.,tu)*normalize(tn)); if(any(isnan(N))) N=n; if(dot(N,V)<.0) N=normalize(N+V*(.02-dot(N,V)));
-  vec3 al=mix(A.rgb,B.rgb,k); float ro=mix(A.a,B.a,k),me=mix(C.x,C.y,k),sh=Dd.x,tr=Dd.y; float ao=vAO;
+  vec3 al=mix(A.rgb,B.rgb,k); float inn=0.; float ro=mix(A.a,B.a,k),me=mix(C.x,C.y,k),sh=Dd.x,tr=Dd.y; float ao=vAO;
 #ifdef SHEET
   if(vPl>.5){ mat3 Mc=cotan(n,-V,vUv); N=normalize(N+Mc[0]*pl*(back?-1.:1.)); if(any(isnan(N))) N=n; ao*=1.-plA; }
 #endif
@@ -103,14 +103,14 @@ void main(){
 #ifdef SHEET
   ro=.86; tr=.22; al*=(.86+.28*k)*(back?.62:1.);
 #else
-  { vec3 q=texture(uWn,vWu).xyz; ro=mix((uSkn.w>.5?clamp(q.z/.84,.82,.96):clamp(q.z,.68,.96)),.60,skn); tr=mix(tr,.16,skn); q.xy=(q.xy*2.-1.)*vec2(1.,-1.)*mix(1.25,.7,far)*(1.-nk); mat3 Mw=cotan(n,-V,vWu); N=normalize(Mw*vec3(q.xy,sqrt(max(.06,1.-dot(q.xy,q.xy))))); if(any(isnan(N))) N=n; if(dot(N,V)<0.) N=normalize(N+V*(.02-dot(N,V))); if(!gl_FrontFacing) al*=mix(back?.55:.30,.90,max(elb,chn)); }
+  { vec3 q=texture(uWn,vWu).xyz; ro=mix((uSkn.w>.5?clamp(q.z/.84,.82,.96):clamp(q.z,.68,.96)),.60,skn); tr=mix(tr,.16,skn); q.xy=(q.xy*2.-1.)*vec2(1.,-1.)*mix(1.25,.7,far)*(1.-nk); mat3 Mw=cotan(n,-V,vWu); N=normalize(Mw*vec3(q.xy,sqrt(max(.06,1.-dot(q.xy,q.xy))))); if(any(isnan(N))) N=n; if(dot(N,V)<0.) N=normalize(N+V*(.02-dot(N,V))); if(!gl_FrontFacing){ al*=mix(.58,.90,max(elb,chn)); inn=1.; } }
 #endif
 #endif
   al*=mix(1.,.93+.14*vn(uv*7.),.8*(1.-me));
 #ifndef SHEET
   { float st,g=gashD(st); al=mix(al,al*vec3(.40,.09,.07)+vec3(.030,.001,.001),st*.80); ro=mix(ro,.42,st*.6); al=mix(al,vec3(.060,.004,.003),g); ao*=1.-.55*g; me*=1.-g; float cr=crease(vP); ao*=1.-.75*cr; al*=1.-.45*cr; }
 #endif
-  float ca=capAO(vP,n); ao*=ca;
+  float ca=capAO(vP,n); ao*=ca; if(inn>.5) ao=max(ao,.52);
   vec3 L=uSun; vec3 S=sunAt(vP,n); float nl=max(dot(N,L),0.); vec3 F0=mix(vec3(.04),al,me); float fr=pow(1.-max(dot(N,V),0.),5.); vec3 df=al*(1.-me);
   vec3 c=df*((amb(N)*(uMap>.5?1.:.86)+keyL(N))*ao+S*nl/PI*1.15); c+=keyL(N)*F0*.25*ao; c+=min(S*nl*ggx(N,V,L,ro)*F0,vec3(1.05)); vec3 R=reflect(-V,N); c+=envc(R,ro)*(F0+(max(vec3(1.-ro),F0)-F0)*fr)*ao*mix(.7,1.25,me);
   float rim=pow(1.-max(dot(N,V),0.),3.); c+=al*sh*rim*(amb(N)*1.1+S*.10)*ao;                          // 布面的絨光

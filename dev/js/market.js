@@ -1,5 +1,5 @@
 // 村口的懸賞榜、老賴的貨：接事情做、拿賞錢、買東西
-import { E, G, W, R, solidAt, clear, snd, buzz, cut, run, chips, puff, surfH, groundH, cx, $ } from './core.js'; import { clamp, lerp, qa } from './m.js'; import { fwd, rgt, yawTo, dist, angD } from './pawn.js'; import * as H from './hud.js'; import { S, EQ, ITEM, QUEST, give, own, save } from './data.js'; import { icon, art } from './icons.js'; import { bonus } from './gear.js'; import { prop, place } from './props.js'; import { turnTo, walk } from './core.js'; import { rootAt } from './clip.js'; import { rotY } from './pawn.js';
+import { E, G, W, R, solidAt, clear, snd, buzz, cut, run, chips, puff, surfH, groundH, cx, $ } from './core.js'; import { clamp, lerp, qa } from './m.js'; import { fwd, rgt, yawTo, dist, angD } from './pawn.js'; import * as H from './hud.js'; import { lore, S, EQ, ITEM, QUEST, give, own, save } from './data.js'; import { icon, art } from './icons.js'; import { bonus } from './gear.js'; import { prop, place } from './props.js'; import { turnTo, walk } from './core.js'; import { rootAt } from './clip.js'; import { rotY } from './pawn.js';
 const P = E.pw, pel = p => p.pelvis(), X = (x, z) => [cx(z) + x, 0, z], el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.innerHTML = h; return e; }, N = n => `<u class="n">${n}</u>`;
 export const BOARD = [3.1, -12.6], LOADS = [[2.05, -9.55], [2.75, -9.05]];
 // ---- 懸賞 ----
@@ -26,6 +26,7 @@ const DN = { rice: [1.10, .56], sprig: [1.22, .42] };
 export function* take(i, k, p, m, a = 0) { const b = P.boy, l = P.lai, [tc, dd] = DN[k], up = E.upd; E.upd = null; E.enc?.pause?.(); H.hint(''); H.mode('cine'); if (l?.on && !l.idling) l.rest(0, { k: .3 }); const c0 = pel(b); let y = yawTo(c0, p); if (k === 'rice') { const w = v => { const f = fwd(v); return Math.abs(angD(y, v)) + (solidAt(p[0] - f[0] * .6, p[2] - f[2] * .6, .24) ? 400 : 0); }; y = w(a + 90) < w(a - 90) ? a + 90 : a - 90; }
   const f = fwd(y), r = rgt(y), r0 = rootAt(b.r, 'j_heave', .10), r1 = rootAt(b.r, 'j_heave', tc), q = rotY(y, [r1[0] - r0[0], 0, r1[2] - r0[2]]), at = [p[0] - f[0] * dd * b.s - q[0], 0, p[2] - f[2] * dd * b.s - q[2]], g = surfH(p[0], p[2]);
   if (dist(c0, at) > .12) yield* walk(b, at[0], at[2], 1.25, { yaw: y, max: 3.5, ghost: 1 }); else yield* turnTo(b, y, .25);
+  if (k === 'rice') lore('t_cloth');
   if (k === 'rice' && !S.fl.rice1 && l?.on && S.lai.in) { S.fl.rice1 = 1; H.word('欸，那是村裡被搶走的米！', l.head(), 'say'); } if (k === 'sprig' && !S.fl.sp1 && l?.on && S.lai.in) { S.fl.sp1 = 1; H.word('這種草止血很好用，多拔幾株。', l.head(), 'say'); }
   const mid = [p[0] - f[0] * .24, g + .46, p[2] - f[2] * .24], sd = clearSide(mid, f, r), Cm = [mid[0] + f[0] * 1.35 + r[0] * sd * 1.95, 0, mid[2] + f[2] * 1.35 + r[2] * sd * 1.95];
   // 有人站在鏡頭前面，就換到後面去看

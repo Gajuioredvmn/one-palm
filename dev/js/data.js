@@ -1,7 +1,7 @@
 // 數值、招式熟練、物品、裝備、存檔
 import { clamp } from './m.js';
 export const KEY = 'one-palm-prologue-2';
-export const fresh = () => ({ v: 2, st: 0, lv: 1, exp: 0, hp: 100, hpM: 100, qi: 3, qiM: 5, atk: 10, def: 4, spd: 100, eye: 5, pt: 0, money: 12, hits: 0, prof: { chest: 0, belly: 0, face: 0, chin: 0, rib: 0, shol: 0 }, known: ['clumsy', 'step', 'push', 'sink'], items: { bun: 2, wine: 0, herb: 0 }, eq: { head: 'rope', body: 'rag', hand: 'wrap', foot: 'straw', chest: 'page' }, bag: [], lai: { in: 0, lv: 1, exp: 0, hp: 90, hpM: 90, atk: 8, def: 5, spd: 88 }, bond: 0, fl: {}, sky: 0, met: {}, why: 0 });
+export const fresh = () => ({ v: 2, st: 0, lv: 1, exp: 0, hp: 100, hpM: 100, qi: 3, qiM: 5, atk: 10, def: 4, spd: 100, eye: 5, pt: 0, money: 12, hits: 0, prof: { chest: 0, belly: 0, face: 0, chin: 0, rib: 0, shol: 0 }, known: ['clumsy', 'step', 'push', 'sink'], items: { bun: 2, wine: 0, herb: 0 }, eq: { head: 'rope', body: 'rag', hand: 'wrap', foot: 'straw', chest: 'page' }, bag: [], lai: { in: 0, lv: 1, exp: 0, hp: 90, hpM: 90, atk: 8, def: 5, spd: 88 }, bond: 0, fl: {}, sky: 0, met: {}, why: 0, mv: {}, lore: [] });
 export let S = fresh(); export const setS = s => { S = s; };
 export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) { } }, load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 2 ? fix(s) : null; } catch (_) { return null; } }, wipe = () => { try { localStorage.removeItem(KEY); } catch (_) { } };
 // 舊的存檔少了幾格：補上
@@ -57,16 +57,49 @@ export const expOf = d => Math.max(1, Math.round((d.exp || 0) * clamp(1 - .28 * 
 export const heal = (o, v) => { o.hp = clamp(o.hp + v, 0, o.hpM); };
 // 對手。lv 決定經驗；taunt 開打前笑他的話；awe 中掌之後的話
 export const FOE = {
-  g1: { key: 'g1', gd: ['mid', 'up'], rd: 1.15, nim: .1, rh: .35, rip: ['p_butt', 'p_jab'], n: '棍手', lv: 2, hp: 132, atk: 13, def: 3, spd: 112, exp: 17, set: { walk: 'w_strong', run: 'r_02' }, idle: 'l_guard', w: 'pole', mode: 'two', book: ['p_smash', 'p_sweep', 'p_low', 'p_jab', 'p_butt'], taunt: ['空手？我這根棍子你摸得到？', '小子，站遠一點，免得說我欺負你。'], awe: ['棍子……彎了？', '他怎麼進來的？'] },
-  g2: { key: 'g2', gd: ['up', 'mid', 'low'], rd: .62, nim: .75, rh: .3, rip: ['x_hook', 'x_cross', 'x_kick'], n: '拳師', lv: 2, hp: 126, atk: 11, def: 3, spd: 134, exp: 18, set: { walk: 'w_cool', run: 'r_02' }, idle: 'h_guard2', w: null, book: ['x_hook', 'x_cross', 'x_kick', 'x_bash'], combo: [2, 3], taunt: ['就會一掌？我打到你忘記是哪一掌！', '來，讓你先打。'], awe: ['一掌……就一掌？', '我的手……在抖？'] },
-  g3: { key: 'g3', gd: ['mid', 'up'], rd: .95, nim: .6, twice: .5, rip: ['kick', 'x_bash'], n: '飛石手', lv: 3, hp: 98, atk: 14, def: 2, spd: 122, exp: 20, set: { walk: 'w_ease', run: 'r_02' }, idle: 'b_idle', w: null, book: ['s_flick', 's_flick', 's_lob'], far: 1, taunt: ['你碰不到我的，傻子。', '打竹子的？竹子會丟石頭嗎？'], awe: ['石頭……回來了？', '他用手接的？'] },
-  g4: { key: 'g4', gd: ['mid', 'low'], rd: 1.0, nim: 0, rh: .3, rip: ['x_bash', 'w_hug'], n: '摔跤的', lv: 3, hp: 200, atk: 17, def: 5, spd: 92, exp: 24, set: { walk: 'w_macho', run: 'r_02' }, idle: 'f_guard3', w: null, book: ['w_hug', 'w_slam', 'x_bash'], taunt: ['這麼瘦，一抱就斷了。', '我壓過牛，沒壓過竹竿。'], awe: ['我……退了一步？', '沒人推得動我的……'] },
-  t1: { key: 't1', gd: ['up', 'mid'], rd: .95, nim: .7, rh: .25, rip: ['kick', 'backhand'], n: '瘦猴', lv: 1, taunt: ['喲，這不是打竹子的？', '你那個掌，拍蚊子還差不多。'], awe: ['痛……怎麼這麼痛？'], hp: 88, atk: 12, def: 2, spd: 118, exp: 14, set: { walk: 'w_cool', run: 'r_02' }, idle: 'f_guard3', w: 'dao', book: ['diag', 'chop', 'kick', 'stag'], say: '縮頭縮腦' },
-  t2: { key: 't2', gd: ['mid', 'low'], rd: 1.3, nim: .1, rh: .5, rip: ['bash', 'kick'], n: '壯漢', lv: 2, taunt: ['小不點，回去砍竹子！'], awe: ['這小子……不對勁！'], hp: 146, atk: 16, def: 4, spd: 98, exp: 20, set: { walk: 'w_macho', run: 'r_02' }, idle: 'f_guard2', w: 'dao', wo: { L: .80, w: .084 }, book: ['chop', 'bash', 'spin', 'drag'], say: '力氣大' },
-  t3: { key: 't3', gd: ['up', 'mid', 'low'], rd: .58, nim: .8, rh: .45, combo: [1, 2], rip: ['backhand', 'low', 'kick'], n: '快刀', lv: 3, taunt: ['我三刀，你一掌都出不來。'], awe: ['比我快？不可能！'], hp: 118, atk: 14, def: 3, spd: 136, exp: 20, set: { walk: 'w_strong', run: 'r_02' }, idle: 'f_guard', w: 'dao', wo: { L: .68, w: .052 }, book: ['backhand', 'feint', 'low', 'diag', 'spin'], say: '刀快' },
-  f2: { key: 'f2', gd: ['mid', 'low', 'up'], rd: .8, nim: .55, rh: .5, rip: ['kick', 'dslash1', 'bash'], lv: 4, n: '醉刀', hp: 330, atk: 17, def: 5, spd: 118, exp: 70, boss: '二當家', set: { walk: 'w_macho', run: 'r_02' }, idle: 'd_idle', w: 'dao', wo: { L: .78, w: .070 }, book: ['dslash1', 'dslash2', 'dthrust', 'dfall', 'spin'], drunk: 1 },
-  f3: { key: 'f3', lv: 6, n: '鐵布衫', hp: 400, atk: 19, def: 9, spd: 96, exp: 0, boss: '大當家', set: { walk: 'w_macho', run: 'r_02' }, idle: 'f_guard2', w: 'dao', wo: { L: .86, w: .092 }, book: ['chop', 'spin', 'drag', 'bash', 'diag'], iron: 1 }
+  g1: { key: 'g1', wk: 'belly', hd: 'chest', gd: ['mid', 'up'], rd: 1.15, nim: .1, rh: .35, rip: ['p_butt', 'p_jab'], n: '棍手', lv: 2, hp: 132, atk: 13, def: 3, spd: 112, exp: 17, set: { walk: 'w_strong', run: 'r_02' }, idle: 'l_guard', w: 'pole', mode: 'two', book: ['p_smash', 'p_sweep', 'p_low', 'p_jab', 'p_butt'], taunt: ['空手？我這根棍子你摸得到？', '小子，站遠一點，免得說我欺負你。'], awe: ['棍子……彎了？', '他怎麼進來的？'] },
+  g2: { key: 'g2', wk: 'chest', hd: 'face', gd: ['up', 'mid', 'low'], rd: .62, nim: .75, rh: .3, rip: ['x_hook', 'x_cross', 'x_kick'], n: '拳師', lv: 2, hp: 126, atk: 11, def: 3, spd: 134, exp: 18, set: { walk: 'w_cool', run: 'r_02' }, idle: 'x_idle', hx: 'fist', w: null, book: ['x_hook', 'x_cross', 'x_kick', 'x_big'], combo: [2, 3], taunt: ['就會一掌？我打到你忘記是哪一掌！', '來，讓你先打。'], awe: ['一掌……就一掌？', '我的手……在抖？'] },
+  g3: { key: 'g3', wk: 'chest', hd: 'belly', gd: ['mid', 'up'], rd: .95, nim: .6, twice: .5, rip: ['kick', 'x_bash'], n: '飛石手', lv: 3, hp: 98, atk: 14, def: 2, spd: 122, exp: 20, set: { walk: 'w_ease', run: 'r_02' }, idle: 'b_idle', w: null, book: ['s_flick', 's_flick', 's_lob'], far: 1, taunt: ['你碰不到我的，傻子。', '打竹子的？竹子會丟石頭嗎？'], awe: ['石頭……回來了？', '他用手接的？'] },
+  g4: { key: 'g4', wk: 'face', hd: 'belly', gd: ['mid', 'low'], rd: 1.0, nim: 0, rh: .3, rip: ['x_bash', 'w_hug'], n: '摔跤的', lv: 3, hp: 200, atk: 17, def: 5, spd: 92, exp: 24, set: { walk: 'w_macho', run: 'r_02' }, idle: 'w_idle', hx: 'half', w: null, book: ['w_hug', 'w_slam', 'x_bash'], taunt: ['這麼瘦，一抱就斷了。', '我壓過牛，沒壓過竹竿。'], awe: ['我……退了一步？', '沒人推得動我的……'] },
+  t1: { key: 't1', wk: 'face', hd: 'chest', gd: ['up', 'mid'], rd: .95, nim: .7, rh: .25, rip: ['kick', 'backhand'], n: '瘦猴', lv: 1, taunt: ['喲，這不是打竹子的？', '你那個掌，拍蚊子還差不多。'], awe: ['痛……怎麼這麼痛？'], hp: 88, atk: 12, def: 2, spd: 118, exp: 14, set: { walk: 'w_cool', run: 'r_02' }, idle: 'f_guard3', w: 'dao', book: ['diag', 'chop', 'kick', 'stag'], say: '縮頭縮腦' },
+  t2: { key: 't2', wk: 'belly', hd: 'chest', gd: ['mid', 'low'], rd: 1.3, nim: .1, rh: .5, rip: ['bash', 'kick'], n: '壯漢', lv: 2, taunt: ['小不點，回去砍竹子！'], awe: ['這小子……不對勁！'], hp: 146, atk: 16, def: 4, spd: 98, exp: 20, set: { walk: 'w_macho', run: 'r_02' }, idle: 'f_guard2', w: 'dao', wo: { L: .80, w: .084 }, book: ['chop', 'bash', 'spin', 'drag'], say: '力氣大' },
+  t3: { key: 't3', wk: 'chest', hd: 'face', gd: ['up', 'mid', 'low'], rd: .58, nim: .8, rh: .45, combo: [1, 2], rip: ['backhand', 'low', 'kick'], n: '快刀', lv: 3, taunt: ['我三刀，你一掌都出不來。'], awe: ['比我快？不可能！'], hp: 118, atk: 14, def: 3, spd: 136, exp: 20, set: { walk: 'w_strong', run: 'r_02' }, idle: 'f_guard', w: 'dao', wo: { L: .68, w: .052 }, book: ['backhand', 'feint', 'low', 'diag', 'spin'], say: '刀快' },
+  f2: { key: 'f2', wk: 'belly', hd: 'face', gd: ['mid', 'low', 'up'], rd: .8, nim: .55, rh: .5, rip: ['kick', 'dslash1', 'bash'], lv: 4, n: '醉刀', hp: 400, atk: 18, def: 5, spd: 118, exp: 70, boss: '二當家', set: { walk: 'w_macho', run: 'r_02' }, idle: 'd_idle', w: 'dao', wo: { L: .78, w: .070 }, book: ['dslash1', 'dslash2', 'dthrust', 'dfall', 'spin'], drunk: 1 },
+  f3: { key: 'f3', lv: 6, n: '鐵布衫', hp: 460, atk: 20, def: 9, spd: 96, exp: 0, boss: '大當家', set: { walk: 'w_macho', run: 'r_02' }, idle: 'f_guard2', w: 'dao', wo: { L: .86, w: .092 }, book: ['chop', 'spin', 'drag', 'bash', 'diag'], iron: 1 }
 };
 
 /** 這幾個人加起來有多難打，跟現在的自己比：0 好打 1 差不多 2 要小心 3 很凶 */
-export const MW = ['好打', '差不多', '要小心', '很凶'], might = L => { const me = stats(), r = L.reduce((a, d) => a + d.hp * (1 + .07 * Math.max(0, S.lv - d.lv)) * d.atk, 0) / (me.hp * me.atk * (S.lai.in ? 1.7 : 1)); return r < .62 ? 0 : r < 1.05 ? 1 : r < 1.6 ? 2 : 3; };
+export const MW = ['好打', '差不多', '要小心', '很凶'], might = L => { const me = stats(), r = L.reduce((a, d) => { const q = fit_(d); return a + q.hp * q.atk; }, 0) / (me.hp * me.atk * (S.lai.in ? 1.7 : 1)); return r < .62 ? 0 : r < 1.05 ? 1 : r < 1.6 ? 2 : 3; };
+
+/** 每個人怕的地方不一樣：打到才知道，知道了就記住。眼力夠高，照面就看得出來 */
+export const WKT = { g1: '兩隻手都在棍子上，肚子空著', g2: '手護著頭，胸口讓出來', g3: '手一抬丟石頭，胸口就開了', g4: '下盤像樹根，頭重腳輕', t1: '縮著身子躲，臉伸在前面', t2: '塊頭大，喘起來都在肚子', t3: '刀舉得快，收得慢，胸口來不及護', f2: '一肚子酒' };
+export const knows = (k, z) => ((S.wk ||= {})[k] || []).includes(z), note = (k, z) => { const L = (S.wk ||= {})[k] ||= []; if (L.includes(z)) return 0; L.push(z); return 1; };
+export const effect = (d, z) => !d || !d.wk ? 0 : z === d.wk ? 1 : z === d.hd ? -1 : 0;
+
+// ================= 每一招自己的火候：練它、用它，都算 =================
+/** 生、熟、精、純、化；到了「化」還能一直往上，只是愈來愈慢 */
+export const RANK = [[0, '生'], [12, '熟'], [40, '精'], [100, '純'], [220, '化']], RKD = ['', '起手快了', '勁透到背後，少用一口氣', '一掌出去，風都跟著走', '看起來什麼都沒做'];
+const mvN = k => (S.mv ||= {})[k] || 0;
+export const rank = k => { const n = mvN(k); let r = 0; for (let i = 0; i < RANK.length; i++) if (n >= RANK[i][0]) r = i; return r; };
+/** 化境之後的第幾層（每一層要的功夫比上一層多） */
+export const deep_ = k => { const n = mvN(k) - 220; return n <= 0 ? 0 : Math.floor((Math.sqrt(1 + n / 40) - 1) * 2); };
+export const rkName = k => RANK[rank(k)][1] + (deep_(k) ? '・' + '一二三四五六七八九十'[Math.min(9, deep_(k) - 1)] : '');
+/** 到下一層還差多少：0~1 */
+export const rkBar = k => { const n = mvN(k), r = rank(k); if (r < 4) return (n - RANK[r][0]) / (RANK[r + 1][0] - RANK[r][0]); const d = deep_(k), at = x => 220 + (Math.pow(x / 2 + 1, 2) - 1) * 40; return clamp((n - at(d)) / (at(d + 1) - at(d))); };
+export const ripe = k => 1 + [0, .05, .11, .18, .26][rank(k)] + .30 * (1 - Math.exp(-deep_(k) * .12));
+/** 練一下。升了一層就回傳新的名字 */
+export const drill = (k, n = 1) => { if (!k || !PNAME[k]) return null; const a = rkName(k); S.mv[k] = mvN(k) + n; const b = rkName(k); return a === b ? null : b; };
+export const qcost = k => Math.max(1, SKILL[k].q - (rank(k) >= 2 ? 1 : 0));
+
+// ================= 對手跟著你長：練得再凶，也不會一掌就沒事做 =================
+const hit_ = a => a * 1.55 + 5;
+/** 頭目幾乎跟到底，一般山賊只跟一半——練過的人，打山賊就是該輕鬆一點。add＝心裡那一場再往上加的 */
+export const fit_ = (d, add = 0) => { const me = stats(), L = d.lv, e = d.boss ? .92 : .5, r = Math.max(1, hit_(me.atk) / hit_(8 + 3 * L + (L > 2 ? 3 : 0))), t = Math.max(1, me.hp / (78 + 22 * L)), dd = Math.max(0, me.def - (3.2 + .8 * L)); return { hp: Math.round(d.hp * Math.pow(r, e) * (1 + add * .10)), atk: Math.round((d.atk * (1 + (t - 1) * .5 * e) + dd * .55 * e) * (1 + add * .045)) }; };
+export const foeFit = (u, add = 0) => { if (u.fitted) return u; u.fitted = 1; const q = fit_(u.d, add); if (u.hp === u.hpM) u.hp = q.hp; u.hpM = q.hp; u.atk = q.atk; return u; };
+
+// ================= 江湖見聞錄：聽來的、看來的，記一筆 =================
+const lq = []; export const LQ = lq;
+/** 記一條；第一次才算。quiet＝不跳字 */
+export const lore = (k, quiet) => { S.lore ||= []; if (S.lore.includes(k)) return 0; S.lore.push(k); (S.lnew ||= []).push(k); if (!quiet) lq.push(k); if (S.lore.length % 6 === 0) S.pt = (S.pt || 0) + 1; return 1; };
+/** 每走到一段，就知道了哪些事 */
+export const LOREAT = { 1: ['v_vil', 'p_boy', 't_paper'], 2: ['t_y30', 't_find', 'p_he', 'p_woman', 'p_chief'], 3: ['p_old', 't_tea', 't_nut'], 5: ['v_ridge'], 6: ['p_lai'], 8: ['v_bridge'], 9: ['p_f2', 'v_temple'], 10: ['p_f3', 'p_man', 't_cloth'] };
