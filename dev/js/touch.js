@@ -116,5 +116,7 @@ export function legsApart(r, F, M, dt, on = {}) { if (!F) return 0; if (dt < 0) 
 export function armsIn(r, F) { if (!F) return null; pieces(r, F, 'L', HL); pieces(r, F, 'R', HR); armP(r, F, 'L', AL); armP(r, F, 'R', AR); legP(r, F, LG); let m = .004, n = null; const pt = (x, y, z, R, g) => { const h = headP(r, F, x, y, z, R); if (h && h.m * g > m) { m = h.m * g; n = h.n; } const t = [x, y, z, x, y, z]; for (let l = 0; l < 4; l++) { const d = nr(t, 0, 0, 0, 0, LG.a, l), e = (R + lerp(LG.r[l], LG.q[l], N.t) - d) * g; if (e > m && d > 1e-5) { m = e; n = [N.x / d, N.y / d, N.z / d]; } } };
   for (const Q of [HL, HR]) for (const i of SP) pt(Q.a[i * 6 + 3], Q.a[i * 6 + 4], Q.a[i * 6 + 5], Q.r[i], 1); for (const q of [AL, AR]) for (const u of [.35, .6, .85]) pt(lerp(q.a[6], q.a[9], u), lerp(q.a[7], q.a[10], u), lerp(q.a[8], q.a[11], u), lerp(q.r[1], q.q[1], u), 1 / Math.max(.6, u)); return n ? { m, n } : null; }
 
+/** 一段直的兵器離頭夠不夠遠（頭用真正的形狀）。不夠就回傳差多少、往哪邊讓 */
+export function headSeg(r, F, a, v, R) { let b = null; for (let i = 0; i <= 20; i++) { const u = i / 20, h = headP(r, F, a[0] + v[0] * u, a[1] + v[1] * u, a[2] + v[2] * u, R); if (h && (!b || h.m > b.m)) b = h; } return b; }
 /** 修動作檔用（只在工作室跑）：兩條腿每一對的深淺；前臂、手對腿、頭的深淺 */
 export const BK = { N, nr, QL, QR, legQ, pieces, armP, legP, headP, HL, HR, AL, AR, LG, SP };
