@@ -64,8 +64,8 @@ export const FOE = {
   t1: { key: 't1', wk: 'face', hd: 'chest', gd: ['up', 'mid'], rd: .95, nim: .7, rh: .25, rip: ['kick', 'backhand'], n: '瘦猴', lv: 1, taunt: ['喲，這不是打竹子的？', '你那個掌，拍蚊子還差不多。'], awe: ['痛……怎麼這麼痛？'], hp: 88, atk: 12, def: 2, spd: 118, exp: 14, set: { walk: 'w_cool', run: 'r_02' }, idle: 'e_t1', tc: 'c_t1', pt: 'e_t1', w: 'dao', book: ['diag', 'stab', 'chop', 'kick', 'stag'], say: '縮頭縮腦' },
   t2: { key: 't2', wk: 'belly', hd: 'chest', gd: ['mid', 'low'], rd: 1.3, nim: .1, rh: .5, rip: ['bash', 'kick'], n: '壯漢', lv: 2, taunt: ['小不點，回去砍竹子！'], awe: ['這小子……不對勁！'], hp: 146, atk: 16, def: 4, spd: 98, exp: 20, set: { walk: 'w_macho', run: 'r_02' }, idle: 'e_t2', tc: 'c_t2', pt: 'e_t2', w: 'dao', wo: { L: .80, w: .084 }, book: ['chop', 'wrap', 'bash', 'spin', 'drag'], say: '力氣大' },
   t3: { key: 't3', wk: 'chest', hd: 'face', gd: ['up', 'mid', 'low'], rd: .58, nim: .8, rh: .45, combo: [1, 2], rip: ['backhand', 'low', 'kick'], n: '快刀', lv: 3, taunt: ['我三刀，你一掌都出不來。'], awe: ['比我快？不可能！'], hp: 118, atk: 14, def: 3, spd: 136, exp: 20, set: { walk: 'w_strong', run: 'r_02' }, idle: 'e_t3', tc: 'c_t3', pt: 'i_back', w: 'dao', wo: { L: .68, w: .052 }, book: ['backhand', 'rise', 'feint', 'low', 'stab', 'diag', 'wrap', 'spin'], say: '刀快' },
-  f2: { key: 'f2', wk: 'belly', hd: 'face', gd: ['mid', 'low', 'up'], rd: .8, nim: .55, rh: .5, rip: ['kick', 'dslash1', 'bash'], lv: 4, n: '醉刀', hp: 400, atk: 18, def: 5, spd: 118, exp: 70, boss: '二當家', set: { walk: 'w_macho', run: 'r_02' }, idle: 'e_f2', tc: 'd_laugh', w: 'dao', wo: { L: .78, w: .070 }, book: ['dslash1', 'dslash2', 'dthrust', 'dfall', 'spin'], drunk: 1 },
-  f3: { key: 'f3', lv: 6, n: '鐵布衫', hp: 460, atk: 20, def: 9, spd: 96, exp: 0, boss: '大當家', set: { walk: 'w_macho', run: 'r_02' }, idle: 'e_f3', tc: 'c_f3', w: 'dao', wo: { L: .86, w: .092 }, book: ['chop', 'wrap', 'spin', 'drag', 'bash', 'diag'], iron: 1 }
+  f2: { key: 'f2', wk: 'belly', hd: 'face', gd: ['mid', 'low', 'up'], rd: .8, nim: .55, rh: .5, rip: ['kick', 'dslash1', 'bash'], lv: 4, n: '醉刀', hp: 400, atk: 24, def: 5, spd: 118, exp: 70, boss: '二當家', set: { walk: 'w_macho', run: 'r_02' }, idle: 'e_f2', tc: 'd_laugh', w: 'dao', wo: { L: .78, w: .070 }, book: ['dslash1', 'dslash2', 'dthrust', 'dfall', 'spin'], drunk: 1 },
+  f3: { key: 'f3', lv: 6, n: '鐵布衫', hp: 460, atk: 26, def: 9, spd: 96, exp: 0, boss: '大當家', set: { walk: 'w_macho', run: 'r_02' }, idle: 'e_f3', tc: 'c_f3', w: 'dao', wo: { L: .86, w: .092 }, book: ['chop', 'wrap', 'spin', 'drag', 'bash', 'diag'], iron: 1 }
 };
 
 /** 這幾個人加起來有多難打，跟現在的自己比：0 好打 1 差不多 2 要小心 3 很凶 */
@@ -93,9 +93,10 @@ export const qcost = k => Math.max(1, SKILL[k].q - (rank(k) >= 2 ? 1 : 0));
 
 // ================= 對手跟著你長：練得再凶，也不會一掌就沒事做 =================
 const hit_ = a => a * 1.55 + 5;
-/** 頭目幾乎跟到底，一般山賊只跟一半——練過的人，打山賊就是該輕鬆一點。add＝心裡那一場再往上加的 */
-export const fit_ = (d, add = 0) => { const me = stats(), L = d.lv, e = d.boss ? .92 : .5, r = Math.max(1, hit_(me.atk) / hit_(8 + 3 * L + (L > 2 ? 3 : 0))), t = Math.max(1, me.hp / (78 + 22 * L)), dd = Math.max(0, me.def - (3.2 + .8 * L)); return { hp: Math.round(d.hp * Math.pow(r, e) * (1 + add * .10)), atk: Math.round((d.atk * (1 + (t - 1) * .5 * e) + dd * .55 * e) * (1 + add * .045)) }; };
-export const foeFit = (u, add = 0) => { if (u.fitted) return u; u.fitted = 1; const q = fit_(u.d, add); if (u.hp === u.hpM) u.hp = q.hp; u.hpM = q.hp; u.atk = q.atk; return u; };
+/** 頭目跟到底：功夫的火候也算進去，練得再深，他一樣要打那麼久、打在身上一樣那麼痛。一般山賊只跟一半——練過的人，打山賊就是該輕鬆一點。add＝心裡那一場再往上加的 */
+const fire_ = () => { const L = (S.known || []).map(ripe).sort((a, b) => b - a).slice(0, 4); return L.length ? L.reduce((a, v) => a + v, 0) / L.length : 1; };
+export const fit_ = (d, add = 0, hard = 0) => { const me = stats(), L = d.lv, B = !!d.boss || hard, e = d.boss ? 1 : hard ? .85 : .5, r = Math.max(1, hit_(me.atk) * fire_() / hit_(8 + 3 * L + (L > 2 ? 3 : 0))), t = Math.max(1, me.hp / (78 + 22 * L)), dd = Math.max(0, me.def - (3.2 + .8 * L)); return { hp: Math.round(d.hp * Math.pow(r, e) * (1 + add * .10)), atk: Math.round((d.atk * (1 + (t - 1) * (B ? .95 : .30)) + dd * (B ? .80 : .30)) * (1 + add * .045)) }; };
+export const foeFit = (u, add = 0, hard = 0) => { if (u.fitted) return u; u.fitted = 1; const q = fit_(u.d, add, hard); if (u.hp === u.hpM) u.hp = q.hp; u.hpM = q.hp; u.atk = q.atk; return u; };
 
 // ================= 江湖見聞錄：聽來的、看來的，記一筆 =================
 const lq = []; export const LQ = lq;
