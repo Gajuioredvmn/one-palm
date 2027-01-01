@@ -9,7 +9,7 @@ let L = null, TX = {}, load_ = null; const IMG = ['far', 'm1', 'm2', 'm3', 'm4',
 export const load = () => load_ ||= (async () => { const tl = new THREE.TextureLoader(); await Promise.all(IMG.map(k => tl.loadAsync(BASE + 'ink/' + k + '.webp').then(t => { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.premultiplyAlpha = false; if (k === 'far') t.wrapS = THREE.RepeatWrapping; if (k === 'ground') t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; TX[k] = t; }))); TX.q = await (await fetch(BASE + 'ink/quake.json')).json(); })().catch(e => { load_ = null; throw e; });
 // 立牌：uP 底部中心、uZ 寬高、uA 圖裡哪一塊、uF 1＝跟著鏡頭轉、uR 倒下的角度、uL 淡多少
 const BV = `uniform vec3 uP,uO; uniform vec4 uZ,uA; uniform float uF,uR,uSk; uniform vec2 uPv; out vec2 q,v0; out float yy; void main(){ vec3 b=uO+uP; vec3 f=mix(uO-b,cameraPosition-b,uF); f.y=0.; f=normalize(f+1e-5); vec3 r=vec3(f.z,0.,-f.x); vec2 p=vec2((uv.x-.5)*uZ.x,uv.y*uZ.y)-uPv*uZ.xy; float c=cos(uR),s=sin(uR); p=mat2(c,s,-s,c)*p+uPv*uZ.xy; v0=uv; q=mix(uA.xy,uA.zw,uv); vec3 w=b+r*(p.x+uZ.z)+vec3(0.,p.y+uZ.w,0.); yy=w.y; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`;
-const BF = `uniform sampler2D tX; uniform float uL,uAl; uniform vec4 uC; in vec2 q,v0; in float yy; void main(){ 
+const BF = `uniform sampler2D tX; uniform float uL,uAl; uniform vec4 uC; in vec2 q,v0; in float yy; void main(){
 #ifdef CUT
   float jx=.5+uC.y+(v0.y-.45)*.34+(nz(vec2(v0.y*.9,.3))-.5)*.20+(nz(vec2(v0.y*4.1,.7))-.5)*.05; float sd=(v0.x-jx)*uC.x; if(sd<0.) discard; float ck=smoothstep(.014,.0,sd)*step(v0.y,uC.z*1.15);
 #endif

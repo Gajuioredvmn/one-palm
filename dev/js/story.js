@@ -39,7 +39,7 @@ Object.assign(cast, {
   he: () => pawn('he', 'he', { name: HE, set: { walk: 'w_plain' }, idle: 'n_wipe' }), chief: () => pawn('chief', 'chief', { name: CH, set: { walk: 'w_old' }, idle: 'n_talk4' }), man: () => pawn('man', 'man', { name: '阿土', set: { walk: 'w_plain' }, idle: 'n_talk1' }), woman: () => pawn('woman', 'woman', { name: '阿桃', set: { walk: 'w_plain' }, idle: 'n_look' }), kid: () => pawn('kid', 'kid', { name: ME, set: { walk: 'w_ease', run: 'r_02' }, idle: 'b_idle' }), old: () => pawn('old', 'master', { name: OLD, set: { walk: 'v_back' }, idle: 'n_sit' }) });
 // 閒著的人：沒任務的村民照自己的事做
 let RAG = null, TLY = null; E.folk = () => folk(); function folk() { TLY ||= tally(E.sc);
-  const [sx, sz] = X(...VZ.stall).filter((_, i) => i !== 1), st = [cx(VZ.stall[1]) + VZ.stall[0], VZ.stall[1]]; const at = (p, q, y, idle, spot) => { if (!p) return; p.show(true); p.spot = spot; p.idle = idle; p.put(q, y); }; const cy_ = groundH(...st); RAG ||= (() => { const m = prop('cloth'); E.sc.add(m); return m; })(); RAG.visible = !!P.he && (S.st <= 3 || S.st > 9);
+  const [sx, sz] = X(...VZ.stall).filter((_, i) => i !== 1), st = [cx(VZ.stall[1]) + VZ.stall[0], VZ.stall[1]]; const at = (p, q, y, idle, spot) => { if (!p) return; p.show(true); p.spot = spot; p.idle = idle; p.look = null; p.put(q, y); }; const cy_ = groundH(...st); RAG ||= (() => { const m = prop('cloth'); E.sc.add(m); return m; })(); RAG.visible = !!P.he && (S.st <= 3 || S.st > 9);
   // 何嫂擦櫃台、村長背著手站在門口、阿土拉井繩、阿桃理衣服
   at(P.he, [st[0] - .47, 0, st[1] + 1.02], 90, 'n_wipe', { c: [st[0], cy_ + .972, st[1] + 1.02], far: .235, near: -.005, l: [st[0] - .145, cy_ + .972, st[1] + .83], rag: (c, a, k) => place(RAG, [c[0] + .012, c[1] + .019 - .008 * k, c[2]], qm(qa([0, 1, 0], a), qa([1, 0, 0], -.30 * k))) }); at(P.chief, X(-6.2, -36.2), 95, 'n_talk4');
   { const w = X(...VZ.well), y = groundH(w[0], w[2]); WELL.set([w[0], y, w[2]]); at(P.man, [w[0] + WD.M[0], 0, w[2] + WD.M[1]], 180, 'n_draw', { well: 1 }); } { const w = X(6.6, -50.6); at(P.woman, [w[0] - .98, 0, w[2] + .47], 180, 'n_look', { c: [w[0] - .95, groundH(w[0], w[2]), w[2]] }); }
@@ -97,12 +97,45 @@ const sepPole = (l, d) => { const h = P.boy, w = l.w; if (h.m && !h.m.idle || d 
 function follow() {   // 走在主角旁邊半步，不擋鏡頭；邊走邊跟，不會走走停停
   const l = P.lai, p = P.boy, d = E.d; if (!S.lai.in || !l || !l.on || l.solo || d <= 0) return; sepPole(l, d); const V = p.m ? [0, 0] : p.vel || [0, 0], v = Math.hypot(V[0], V[1]), h = pel(p), c = l.m ? pel(l) : l.p; l.fy = v > .6 ? Math.atan2(V[0], V[1]) / D : l.fy ?? p.yaw; const f = fwd(l.fy), r = rgt(l.fy), at = s => [h[0] + r[0] * 1.25 * s + f[0] * 1.15, 0, h[2] + r[2] * 1.25 * s + f[2] * 1.15]; l.fs ||= -1; if (solidAt(...at(l.fs).filter((_, i) => i !== 1), .3) && !solidAt(...at(-l.fs).filter((_, i) => i !== 1), .3)) l.fs *= -1; let T = at(l.fs); { const ex = c[0] - h[0], ez = c[2] - h[2], la = (ex * r[0] + ez * r[2]) * l.fs, bk = ex * f[0] + ez * f[2]; if (bk < -.5 && bk > -5 && la < .8) { const u = [h[0] + r[0] * 1.45 * l.fs + f[0] * (bk + .5), 0, h[2] + r[2] * 1.45 * l.fs + f[2] * (bk + .5)]; if (!solidAt(u[0], u[2], .3)) T = u; } } /* 從後面追上來：先靠到旁邊再往前，不要從鏡頭和主角中間穿過去 */ let blk = 0; { const F_ = fwd(G.cy), R_ = rgt(G.cy), ex = c[0] - h[0], ez = c[2] - h[2], al = ex * F_[0] + ez * F_[2], la = ex * R_[0] + ez * R_[2]; if (al < -.2 && al > -3.2 && Math.abs(la) < (l.blk ? .95 : .7)) { const go = s => [h[0] + R_[0] * s * 1.35 + F_[0] * .35, 0, h[2] + R_[2] * s * 1.35 + F_[2] * .35]; let s = Math.sign(la) || l.fs; if (solidAt(...go(s).filter((_, i) => i !== 1), .3)) s = -s; T = go(s); blk = 1; } l.blk = blk; } /* 要去的地方隔著主角：繞過去，不要擦身穿過 */ { const tx = T[0] - c[0], tz = T[2] - c[2], tl = Math.hypot(tx, tz); if (tl > .5) { const ux = tx / tl, uz = tz / tl, ox = h[0] - c[0], oz = h[2] - c[2], s_ = ox * ux + oz * uz, la = -ox * uz + oz * ux; if (s_ > -.1 && s_ < tl && Math.abs(la) < .92) { const k = la > 0 ? 1 : -1; T = [h[0] + uz * k * 1.12, 0, h[2] - ux * k * 1.12]; } } } const q = dist(c, T);
   lpCtl(l, d); if (dist(c, h) > 14) { const n = push([h[0] - f[0] * 3, 0, h[2] - f[2] * 3], .3); l.put(n, l.fy); l.fgo = 0; return; } if (!l.fgo) { if (q > 1.5 || v > 1 && q > .8 || blk && q > .45 || v > .4 && (dist(c, h) < .82 || l.w && l.w.p && Math.hypot(l.w.p[0] - h[0], l.w.p[2] - h[2]) < .54)) { l.fgo = 1; l.pf = .3; l.go(.5, .2); l.vel = [0, 0]; } else return; }
-  const y = yawTo(c, T), sp = clamp(q * 2.1 + (q < 1.2 ? v * .55 : v * .3), .7, 5.0), g = fwd(y), U_ = l.vel ||= [0, 0], k = 1 - Math.exp(-d * 6); U_[0] += (g[0] * sp - U_[0]) * k; U_[1] += (g[2] * sp - U_[1]) * k; const w = Math.hypot(U_[0], U_[1]); if (w > .3) l.yaw += angD(l.yaw, Math.atan2(U_[0], U_[1]) / D) * (1 - Math.exp(-d * 8)); const p0 = l.p; { const n = [p0[0] + U_[0] * d, 0, p0[2] + U_[1] * d], a = n[0] - h[0], b = n[2] - h[2], e = Math.hypot(a, b) || 1, need = .84 - e; if (need > 0) { const k = Math.min(need, 4.2 * d) / e; n[0] += a * k; n[2] += b * k; } const wp = l.w && l.w.mode === 'plant' && l.w.p; if (wp) { const a = wp[0] - h[0], b = wp[2] - h[2], e = Math.hypot(a, b) || 1, nd = .52 - e; if (nd > 0) { const k = Math.min(nd, 7 * d) / e; n[0] += a * k; n[2] += b * k; } } l.p = push(n, .28, l); } l.v = l.vT = Math.max(.35, Math.min(w, Math.hypot(l.p[0] - p0[0], l.p[2] - p0[2]) / d + .5));
-  if (v < .4 && dist(c, h) > .8 && (q < .4 || !blk && dist(c, h) < 1.5 && q < .8)) { l.fgo = 0; l.vel = [0, 0]; if (l.w) l.w.mode = 'plant'; l.rest(0, { k: .4, yaw: yawTo(c, h) }); } }
+  // 追上來時按距離慢慢收步。主角停下來，老賴先把衝勢卸掉再轉身。
+  const y = yawTo(c, T), closing = !blk && v < .4 && dist(c, h) > .8;
+  const sp = clamp(q * 2.1 + v * lerp(.55, .30, ss(.85, 1.65, q)), .55, 5) * (closing ? lerp(.4, 1, ss(.3, 1.35, q)) : 1), g = fwd(y), U_ = l.vel ||= [0, 0], k = 1 - Math.exp(-d * 6); U_[0] += (g[0] * sp - U_[0]) * k; U_[1] += (g[2] * sp - U_[1]) * k; const w = Math.hypot(U_[0], U_[1]); if (w > .3) l.yaw += angD(l.yaw, Math.atan2(U_[0], U_[1]) / D) * (1 - Math.exp(-d * 8)); const p0 = l.p; { const n = [p0[0] + U_[0] * d, 0, p0[2] + U_[1] * d], a = n[0] - h[0], b = n[2] - h[2], e = Math.hypot(a, b) || 1, need = .84 - e; if (need > 0) { const k = Math.min(need, 4.2 * d) / e; n[0] += a * k; n[2] += b * k; } const wp = l.w && l.w.mode === 'plant' && l.w.p; if (wp) { const a = wp[0] - h[0], b = wp[2] - h[2], e = Math.hypot(a, b) || 1, nd = .52 - e; if (nd > 0) { const k = Math.min(nd, 7 * d) / e; n[0] += a * k; n[2] += b * k; } } l.p = push(n, .28, l); } l.v = l.vT = Math.max(.35, Math.min(w, Math.hypot(l.p[0] - p0[0], l.p[2] - p0[2]) / d + .5));
+  if (v < .4 && dist(c, h) > .8 && (q < .35 || !blk && w < 1.2 && dist(c, h) < 1.5 && q < .8)) {
+    l.fgo = 0; l.vel = [0, 0]; if (l.w) l.w.mode = 'plant';
+    const turn = angD(l.yaw, yawTo(l.p, h));
+    l.rest(0, { k: .34 + Math.abs(turn) / 425, step: turn < 0 ? 'R' : 'L', yaw: l.yaw + turn });
+  }
+}
 const stopFollow = () => { const l = P.lai; if (l?.fgo) { l.fgo = 0; l.vel = [0, 0]; if (l.w) l.w.mode = 'plant'; if (!l.idling) l.rest(0, { k: .3 }); } if (l?.fo) { stop(l.fo); l.fo = null; if (!l.idling) l.rest(0, { k: .3 }); } };
 // 兩個人都拍得到的側面全身：先看清楚誰跟誰在說話，再切近
 const side2 = (a, b) => { const p = pel(a), q = pel(b), y = yawTo(p, q), d = dist(p, q), D_ = clamp((d + 1.05) / (2 * Math.tan(23 * D) * Math.min(.7, innerWidth / innerHeight)), 3.6, 6.4), m = [(p[0] + q[0]) / 2, 0, (p[2] + q[2]) / 2], g = groundH(m[0], m[2]), oth = E.L.filter(x => x.on && x !== a && x !== b); let bs = null, bv = 1e9; for (const s of [1, -1]) for (const t of [0, 16, -16]) { const r = rgt(y + t), c = [m[0] + r[0] * s * D_, g + 1.30, m[2] + r[2] * s * D_]; let v = Math.abs(t) * .01; for (const z of [p, q]) for (const h of [.6, 1.25]) v += clear(c, [z[0], g + h, z[2]]) * .5 + bodies(c, [z[0], g + h, z[2]], oth, .12); if (inHouse(c[0], c[2], .1) || c[1] < groundH(c[0], c[2]) + .5) v += 9; if (v < bv) { bv = v; bs = c; } } if (bv > 1.1) return null; return u => ({ p: [bs[0], bs[1] - u * .02, bs[2]], t: [m[0], g + .80, m[2]], f: 46, foc: m, dof: .06, hand: .35 }); };
-const talkTo = (q, f, o = {}) => ({ p: () => pel(q), r: o.r || 1.8, t: o.t || '談', on: o.on, f: function* () { const b = P.boy, y0 = q.yaw, i0 = q.idle; yield* turnTo(b, yawTo(pel(b), pel(q)), .3); q.look = b; b.look = q; if (o.turn !== 0) q.rest(0, { yaw: yawTo(pel(q), pel(b)), idle: o.idle || 'n_talk1', k: .5 }); TK = { q, b, n: 0 }; cut(side2(b, q) || two(b, q, { s: o.s || 1 }), { k: 0 }); try { yield* f(q, b); } finally { TK = null; } b.look = null; q.look = null; if (o.turn !== 0) { q.rest(0, { yaw: y0, idle: i0, k: .6 }); } } });
+const talkTo = (q, f, o = {}) => ({ p: () => pel(q), r: o.r || 1.8, t: o.t || '談', on: o.on, f: function* () {
+  const b = P.boy, y0 = q.yaw, i0 = q.idle, station = q.spot || q === P.chief, origin = [...q.p];
+  let turned = false;
+  // 井桶還在手裡時先答話，放回井上才鬆手。何嫂把抹布翻回檯面才轉身。
+  const greet = function* () {
+    if (o.turn === 0) return;
+    if (q.spot?.well) yield () => WELL.canRelease();
+    if (i0 === 'n_wipe') yield () => !q.ps?.ragUp;
+    const y = yawTo(pel(q), pel(b)), turn = angD(q.yaw, y);
+    if (station) q.breakWork = true;
+    q.rest(0, { yaw: y, idle: o.idle || 'n_talk1', k: .36 + Math.abs(turn) / 420, step: turn < 0 ? 'R' : 'L' });
+    turned = true;
+  };
+  yield* turnTo(b, yawTo(pel(b), pel(q)), .3);
+  q.look = b; b.look = q;
+  const task = run(greet());
+  TK = { q, b, n: 0 }; cut(side2(b, q) || two(b, q, { s: o.s || 1 }), { k: 0 });
+  try { yield* f(q, b); } finally {
+    stop(task); TK = null; b.look = null; q.look = null; q.breakWork = false;
+    if (turned) {
+      const turn = angD(q.yaw, y0);
+      q.rest(0, { yaw: y0, idle: i0, k: .43 + Math.abs(turn) / 420, step: turn < 0 ? 'R' : 'L' });
+      // 用固定工位接回動作，避免每次轉身都把骨盆偏移累加到腳下。
+      if (station) { q.p = q.O.p = origin; q.bl.s = q.r.grab(q.O); }
+    }
+  }
+} });
 const face = (p, k, s = 8) => p.C.face.set(k, 1, s);
 // ================= 開場：先看到那一掌快要落下來，然後回到十年前 =================
 // 阿土的水桶：立著、被踢翻、收起來
@@ -208,7 +241,14 @@ export function* s1() {
     talkTo(P.man, function* (q, a) { if (!once.m) { once.m = 1; yield* say('阿土', '喲，大俠起床啦？'); yield* say('阿土', '來來來，朝我這打一掌，我站著不動。'); const r = yield* H.choose(['不打', '會痛喔']); if (r === 0) yield* say('阿土', '哈哈，練十年，打都不敢打！'); else { yield* say('阿土', '哎喲，我好怕喔！'); face(a, 'bored'); } } else yield* say('阿土', '別擋著井，我要打水。竹子能打出水來嗎？'); }),
     talkTo(P.chief, function* (q, a) { yield* say(CH, '阿掌啊，賣完竹子早點回來，別在外頭多嘴。'); if (!once.c) { once.c = 1; yield* say(ME, '我不多嘴。'); yield* say(CH, '……跟你爹長得越來越像。'); face(a, 'huh'); yield* say(CH, '沒事，去吧。'); } }),
     talkTo(P.old, function* () { yield* say(OLD, '……'); yield* say('', '沒見過的老人。捧著茶，像在等茶涼。'); }, { turn: 0, s: -1 }),
-    { ...talkTo(P.he, function* () { end = 1; }, { idle: 'n_talk2', r: 4.4 }), hold: 1 }];
+    { ...talkTo(P.he, function* (q, a) {
+      // 接著就是茶棚的戲，放下抹布後直接迎客，不要同一格又回頭擦桌。
+      H.mode('cine');
+      for (let t = 0; q.m?.n === 'n_wipe' && q.ps?.ragUp && t < 1.6; t += E.rd) yield;
+      const y = yawTo(pel(q), pel(a));
+      q.rest(0, { idle: 'n_talk2', k: .58, yaw: y, step: angD(q.yaw, y) < 0 ? 'R' : 'L' });
+      end = 1;
+    }, { turn: 0, r: 4.4 }), hold: 1 }];
   let turn = 0; yield* roam(() => end, { way: () => { const q = pel(P.he); return [q[0], q[1] + 1.15, q[2], '茶']; }, stop: p => { BND.keep(p); if (p.p[2] > -13.2) { p.p[2] = -13.2; if (!turn) { turn = 1; H.hint('先去茶棚，何嫂在等竹子'); run((function* () { yield 3; H.hint(''); yield 4; turn = 0; })()); } } }, drv: { run: 2.7, w: [.85, 1.35] } }); yield* teahouse(); }
 
 // ================= 砍竹子、挑去賣 =================
@@ -263,7 +303,15 @@ function* holdFill(t, T, each) { const D8 = document.body.dataset, rg = $('#skr'
 /** 說書人攤開的江湖圖 */
 function* jianghu() {
   const m = document.createElement('div'); m.id = 'jh'; m.innerHTML = `<i style="background-image:url(${art_('map')})"></i>`; $('#ui').prepend(m); const im = new Image(); im.src = art_('map'); yield Promise.race([im.decode().catch(() => 0), new Promise(q => setTimeout(q, 5000))]); m.className = 'on a'; H.mode('talk'); yield { r: .7 }; const go = c => { m.className = 'on ' + c; };
-  yield* say('說書的', '後來天下分了六門。少林守著北邊的山，武當守著南邊的水。'); go('b'); yield* say('說書的', '峨嵋、崑崙、崆峒、丐幫，各有各的規矩，各有各的仇。'); go('c'); yield* say('說書的', '六門的人，都在找那一掌。找了三十年，沒人找到。'); yield* say('說書的', '有人說，那一掌寫在一張紙上。紙，撕成了兩半。'); go('d'); yield* say('說書的', '竹腳村？……這張圖上，沒有。'); m.className = ''; H.sayEnd(); setTimeout(() => m.remove(), 700); }
+  yield* say('說書的', '後來天下分了六門。少林守著北邊的山，武當守著南邊的水。'); go('b'); yield* say('說書的', '峨嵋、崑崙、崆峒、丐幫，各有各的規矩，各有各的仇。'); go('c'); yield* say('說書的', '六門的人，都在找那一掌。找了三十年，沒人找到。'); // 說到紙，切出江湖圖，讓觀眾見到聽書人的眼神。
+  m.className='';
+  P.boy.look=P.old;
+  cut(near(P.boy,{a:22,d:1.32}),{k:0});
+  face(P.boy,'huh');
+  yield* say('說書的', '有人說，那一掌寫在一張紙上。紙，撕成了兩半。');
+  go('d');
+  yield* say('說書的', '竹腳村？……這張圖上，沒有。');
+  m.className = ''; H.sayEnd(); setTimeout(() => m.remove(), 700); }
 /** 山賊壓到桌前：老人喝茶，腳動了一寸 */
 function* bully(st) {
   const b = P.boy, h = P.he, o = P.old, l = P.lai, m = P.man; H.sayEnd(); H.hint(''); H.mode('cine'); const t1 = (yield mkFoe('t1', 't1')).pw, t2 = (yield mkFoe('t2', 't2')).pw, g = surfH(st[0] - 4.2, st[2] - 1), A = (x, y, z) => [st[0] + x, g + y, st[2] + z], L = (x, z) => [st[0] + x, 0, st[2] + z], sh = (p, t, f, o_ = {}) => cut(u => ({ p: A(p[0] + (o_.m?.[0] || 0) * u, p[1] + (o_.m?.[1] || 0) * u, p[2] + (o_.m?.[2] || 0) * u), t: A(t[0], t[1], t[2]), f: fitF(f), foc: o_.foc ? o_.foc() : A(t[0], t[1], t[2]), dof: o_.dof ?? .14, hand: o_.hand ?? .5, kl: o_.kl }), { k: 0 }), op = pel(o), m0 = m && m.on ? [[...m.p], m.yaw, m.idle, m.lol] : null, tea = x => { if (o.ps) o.ps.t = Math.ceil((o.ps.t + 3) / 11.5) * 11.5 - 3 + x; };
@@ -289,8 +337,56 @@ function* bully(st) {
   // 爬起來就跑，刀也不要了
   sh([-6.1, 1.35, -3.3], [-5.05, .78, .6], 54, { dof: .04, foc: () => pel(t1) }); run(walk(t2, st[0] - 6.3, st[2] + 8.6, 2.6, { max: 5, ghost: 1, end: 0 })); { const u = t1.rise(ST.RISE); t1.play(u.n, { t: u.t, to: u.te, mir: u.mir, O: u.O, k: .34, rate: 1.9, end: q => q.rest(0) }); } yield 1.25; t1.rest(0, { k: .2 }); H.mode('talk'); yield* say('瘦猴', '我、我自己沒站穩！'); H.sayEnd(); H.mode('cine'); sh([-5.0, 1.25, -1.9], [-5.5, .95, 4.5], 46, { dof: .03, foc: () => pel(t1) }); const ru = run(walk(t1, st[0] - 5.6, st[2] + 9.2, 4.6, { max: 4, run: 1, ghost: 1, end: 0 })); yield 1.5; H.mode('talk'); yield* say('瘦猴', '今天……算你們走運！'); H.sayEnd(); stop(ru); for (const t of [t1, t2]) { t.show(false); t.ghost = false; } arm(null);
   h.look = b; face(h, 'meh', 6); cut(near(h, { a: -24, d: 1.8 }), { k: 0 }); H.mode('talk'); yield* say(HE, '刀不要了？正好，我缺一把切菜的。'); E.sc.remove(dq); l.rest(0, { yaw: yawTo(pel(l), pel(b)), k: .4 }); l.look = b; face(l, 'grin', 6); cut(near(l, { a: 22 }), { k: 0 }); yield* say(LAI, '怕什麼！我剛剛正要出手！'); H.sayEnd(); H.mode('cine'); b.look = o; face(b, 'huh', 9); yield* caps(['大家都說，是他自己沒站穩。', 2.2]); cut(near(b, { a: 14, d: 1.6, in: .05 }), { k: 0 }); yield* caps(saw ? ['只有阿掌看見了。', 2.2] : ['阿掌好像看見了什麼。他說不上來。', 2.6]); H.black(1, .5); yield { r: .6 }; l.show(false); h.look = null; FU.back(); if (m) m.take(null); if (m0) { m.put(m0[0], m0[1]); m.idle = m0[2]; m.lol = m0[3]; m.rest(1); } o.rest(1); }
+// 聽到「半張紙」，左手先隔著衣襟按住它。右手還得扶竹子。
+import { arm as poseArm, grab as poseGrip } from './poses.js';
+function* paperBeat(b,h,o) {
+  const gaze=b.look, pose=b.ovr, back=b.lbT;
+  let reach=0;
+  b.lbT=0;
+  b.ovr=(T,p)=>{
+    pose?.(T,p);
+    const q=p.zone('chest'), local=v=>qr(p.r.Q[p.r.ix.spine3],v), u=local([.045,-.063,.023]);
+    const target=poseGrip(p,'L',add(q,u),local([-.23,.06,-1]),local([.74,-1,-.28]),7,0,.067,.023);
+    const v=poseArm(p,'L',target);
+    const m=(a,z)=>a.map((x,i)=>lerp(x,z[i]??x,reach));
+    T.hL=[{t:0,v:m(T.hL[0].v,v)}];
+    T.fL=[{t:0,v:m(T.fL[0].v,[.41,.115,.135,.18,.24,.03])}];
+  };
+  try {
+    face(b,'awe');
+    b.look=()=>add(b.zone('chest'),mul(fwd(b.bodyYaw()),.38));
+    const side=fwd(b.bodyYaw()+22);
+    cut(u=>{
+      const head=b.bone('head'), chest=b.zone('chest'), x=ss(.10,1.05,u);
+      const at=mix3(head,chest,.31+.53*x);
+      return {p:add(at,mul(side,1.26-.12*x)),t:at,f:40,foc:chest,dof:.16};
+    },{k:0});
+    for(let a=0;a<.86&&!E.ff;a+=E.rd) {
+      reach=ss(.14,.78,a);
+      yield {r:0};
+    }
+    snd.play('cloth',.36,{rate:.76});
+    E.mark?.('半張紙',1);
+    yield* say('', '他摸了摸胸口。那半張紙，還在。');
+    // 老人先移開視線，讓玩家自己讀出他聽懂了什麼。
+    H.sayEnd();
+    o.look=b;
+    cut(near(o,{a:18,d:1.52}),{k:0});
+    for(let a=0;a<.81&&!E.ff;a+=E.rd) {
+      reach=1-ss(.04,.69,a); if(a>.34)o.look=null;
+      yield {r:0};
+    }
+    b.look=h; face(b,'awkward');
+    cut(near(b,{a:26,d:1.6}),{k:0});
+    yield* say('', '……天下撕成兩半的紙，多得很。');
+  } finally {
+    b.ovr=pose;b.look=gaze;b.lbT=back;o.look=null;
+  }
+}
 function* teahouse() {
-  const b = P.boy, h = P.he, o = P.old, l = P.lai; const st = X(...VZ.stall); H.mode('talk'); b.look = h; h.look = b; h.idle = 'n_talk2'; { const q = pel(h); yield .3; b.put([q[0] - 2.35, 0, q[2] + .75], yawTo([q[0] - 2.35, 0, q[2] + .75], q)); } h.rest(0, { yaw: yawTo(pel(h), pel(b)), k: .4 }); cut(near(b, { a: 26 }), { k: 0 }); face(b, 'awe'); if (!S.fl.tale) { yield* tale(); h.idle = 'n_talk2'; h.rest(1); H.mode('talk'); H.black(0, .6); b.look = h; h.look = b; cut(near(o, { a: 26, d: 1.7 }), { k: 0 }); yield { r: 1.0 }; yield* say(OLD, '……'); yield* jianghu(); cut(near(b, { a: 26 }), { k: 0 }); face(b, 'awe'); yield { r: .4 }; yield* say('', '他摸了摸胸口。那半張紙，還在。'); face(b, 'awkward'); yield* say('', '……天下撕成兩半的紙，多得很。'); } yield* say('', '他站在棚子外面聽，忘了把竹子放下。'); cut(two(b, h), { k: 0 }); yield* say(HE, '又站著聽。進來坐啊。'); face(b, 'awkward'); yield* say(ME, '站著就好。……竹子。'); if (BND.on) { H.mode('cine'); H.black(1, .2); yield { r: .25 }; bundleOff([st[0] - 6.6, 0, st[2] + 3.0, 20]); b.rest(1); H.black(0, .25); snd.play('tock2', .7); H.mode('talk'); } yield* say(HE, '算你十二文。'); cut(near(b, { a: 20, d: 1.6 }), { k: 0 }); yield* say(ME, '說好八文。'); cut(two(b, h), { k: 0 }); yield* say(HE, '八文是別人的價。拿著。'); S.money = Math.max(S.money, 12); H.sayEnd(); H.mode('cine'); b.take('bun'); b.play('l_eat', { k: .3, rate: 1.1, loop: 0 }); cut(near(b, { a: 20, d: 1.75 }), { k: 0 }); face(b, 'content'); yield* caps(['剛出籠的饅頭。皮留到最後才吃。', 2.6]); b.take(null); S.items.bun = Math.max(2, S.items.bun); b.rest(0, { k: .4 });
+  const b = P.boy, h = P.he, o = P.old, l = P.lai; const st = X(...VZ.stall); H.mode('talk'); b.look = h; h.look = b; h.idle = 'n_talk2'; { const q = pel(h); yield .3; b.put([q[0] - 2.35, 0, q[2] + .75], yawTo([q[0] - 2.35, 0, q[2] + .75], q)); } h.rest(0, { yaw: yawTo(pel(h), pel(b)), k: .4 }); cut(near(b, { a: 26 }), { k: 0 }); face(b, 'awe'); if (!S.fl.tale) { yield* tale(); h.idle = 'n_talk2'; h.rest(1); H.mode('talk'); H.black(0, .6); b.look = h; h.look = b; cut(near(o, { a: 26, d: 1.7 }), { k: 0 }); yield { r: 1.0 }; yield* say(OLD, '……'); yield* jianghu();
+    if(!E.ff)yield* paperBeat(b,h,o);
+  } yield* say('', '他站在棚子外面聽，忘了把竹子放下。'); cut(two(b, h), { k: 0 }); yield* say(HE, '又站著聽。進來坐啊。'); face(b, 'awkward'); yield* say(ME, '站著就好。……竹子。'); if (BND.on) { H.mode('cine'); H.black(1, .2); yield { r: .25 }; bundleOff([st[0] - 6.6, 0, st[2] + 3.0, 20]); b.rest(1); H.black(0, .25); snd.play('tock2', .7); H.mode('talk'); } yield* say(HE, '算你十二文。'); cut(near(b, { a: 20, d: 1.6 }), { k: 0 }); yield* say(ME, '說好八文。'); cut(two(b, h), { k: 0 }); yield* say(HE, '八文是別人的價。拿著。'); S.money = Math.max(S.money, 12); H.sayEnd(); H.mode('cine'); b.take('bun'); b.play('l_eat', { k: .3, rate: 1.1, loop: 0 }); cut(near(b, { a: 20, d: 1.75 }), { k: 0 }); face(b, 'content'); yield* caps(['剛出籠的饅頭。皮留到最後才吃。', 2.6]); b.take(null); S.items.bun = Math.max(2, S.items.bun); b.rest(0, { k: .4 });
   l.show(true).put(X(.6, -21.5), 175); l.take('pole', { mode: 'shoulder' }).load(1); l.idle = 'l_guard2'; cut(wide([st[0] - 7.0, 1.12, st[2] + 1.9], [st[0] - 4.75, .98, st[2] + 4.7], 52), { k: 0 }); const lw = run(walk(l, X(1.2, -26.2)[0], -26.2, 1.35, { yaw: 160 })); H.mode('talk'); yield* say(LAI, '讓讓，讓讓！天下第一挑夫來了！'); stop(lw); l.put(X(1.2, -26.2), 160); l.w.mode = 'plant'; { const c = l.p, f = fwd(150), r = rgt(150); l.load('down', [[c[0] - f[0] * .62 + r[0] * .48, 0, c[2] - f[2] * .62 + r[2] * .48], [c[0] - f[0] * .74 - r[0] * .30, 0, c[2] - f[2] * .74 - r[2] * .30]]); } l.w.sm = 0; l.rest(1); l.look = b; b.look = l; b.rest(0, { yaw: yawTo(pel(b), pel(l)) - 14, k: .5, step: 'L' }); cut(nearO(l, { a: -26, d: 2.15 }), { k: 0 }); face(l, 'grin'); yield* say(LAI, '何嫂，茶！大碗的！昨天路上三個山賊，被我這根扁擔——'); cut(near(l, { a: 20 }), { k: 0 }); l.play('l_brag', { k: .4, loop: 0, to: 4, end: q => q.rest(0) }); yield* say(LAI, '一棍，全跪了！'); cut(near(h, { a: -24, d: 1.8 }), { k: 0 }); yield* say(HE, '上回你說是五個。'); cut(near(l, { a: 20 }), { k: 0 }); face(l, 'awkward'); yield* say(LAI, '……那兩個跑得快。'); l.rest(0, { k: .3 }); cut(near(l, { a: -24 }), { k: 0 }); face(l, 'smirk'); yield* say(LAI, '你就是打竹子那個？聽說你練一掌，練了十年？'); cut(near(b, { a: 22 }), { k: 0 }); face(b, 'calm'); yield* say(ME, '十年三個月。'); cut(near(l, { a: -24 }), { k: 0 }); face(l, 'laugh'); yield* say(LAI, '哈哈哈！我這扁擔挑了二十年，也沒挑成大俠啊！'); yield* say('', '棚子裡的人都笑了。他也沒回嘴。');
   // 刀拖在地上的聲音：笑聲停了
   yield* bully(st); b.look = null; b.lookW = undefined;
@@ -333,7 +429,18 @@ export function* s3() {
   FU.tidy(); MOOD.noon(); hideAll('boy', 'he', 'lai', 'chief', 'man', 'woman'); folk(); P.old?.show(false); const b = P.boy, l = P.lai, h = P.he; b.show(true); b.pre = b.palm = null; b.idle = 'b_idle'; b.lbT = 0; b.look = null; const f1 = yield mkFoe('t1', 't1'), f2 = yield mkFoe('t2', 't2'); const t1 = f1.pw, t2 = f2.pw; for (const t of [t1, t2]) { t.show(true); t.ghost = false; t.lookW = 1; t.fxA = null; t.rate = 1; } t1.take('dao'); t2.take('dao', f2.d.wo); const st = X(...VZ.stall); t2.put([st[0] - 7.0, 0, st[2] + 1.0], 105); t1.put([st[0] - 7.5, 0, st[2] + 2.6], 115); seat(t2, 'f_hip'); seat(t1, 'f_guard2'); h.put([st[0] - 5.25, 0, st[2] + .35], -75); seat(h, 'n_plead'); l.show(true).put([st[0] + 1.0, 0, st[2] - 2.6], 320); l.take('pole', { mode: 'plant' }); seat(l, 'l_guard2'); l.look = t2; P.man.show(true).put([st[0] - 9.6, 0, st[2] - 5.7], 25); seat(P.man, 'n_talk3'); P.man.look = t2; b.put(X(.2, -37.5), 0); t2.look = h; t1.look = h; h.look = t2; face(t2, 'sneer'); face(t1, 'smirk'); H.mode('cine'); cut(two(h, t2), { k: 0 }); bgm('fight', { v: .3 }); H.black(0, .5); yield 1; H.mode('talk'); yield* say('壯漢', '這個月，三石變五石。'); cut(near(h, { a: 40, d: 1.9 }), { k: 0 }); yield* say(HE, '五石？村裡就沒米下鍋了！'); cut(near(t1, { a: -20 }), { k: 0 }); yield* say('瘦猴', '那就喝茶啊，你不是賣茶的嗎？'); cut(near(h, { a: 40, d: 1.7 }), { k: 0 }); yield* say(HE, '沒有。打死我也沒有。'); cut(near(t2, { a: 16 }), { k: 0 }); face(t2, 'glare'); yield* say('壯漢', '……你說什麼？'); H.sayEnd(); H.mode('cine');
   { const D_ = [st[0] - 6.45, 0, st[2] - .85], q = pel(b), v = norm([q[0] - D_[0], 0, q[2] - D_[2]]); b.put([D_[0] + v[0] * 4.0, 0, D_[2] + v[2] * 4.0], yawTo([v[0], 0, v[2]], [0, 0, 0])); } cut(wide([st[0] - 9.2, 1.35, st[2] + 2.4], [st[0] - 6.7, 1.1, st[2] - .8], 54), { k: 0 }); yield* walk(b, st[0] - 6.45, st[2] - .85, 2.6, { max: 5 }); b.look = t2; t2.look = b; t1.look = b; yield* turnTo(b, yawTo(pel(b), pel(t2)), .3); H.mode('talk'); cut(two(t2, b), { k: 0 }); face(b, 'calm'); yield* say(ME, '她說沒有。'); cut(near(t1, { a: 22 }), { k: 0 }); face(t1, 'cackle'); yield* say('瘦猴', '哈！二哥，這就是那個打竹子的！'); cut(near(t2, { a: -16 }), { k: 0 }); face(t2, 'laugh'); yield* say('壯漢', '練十年那個？來啊，打我一掌！'); cut(near(b, { a: 14, d: 1.4 }), { k: 0 }); face(b, 'worry'); yield* say('', '他看著自己的手。這隻手，沒打過人。'); H.sayEnd(); H.mode('cine');
   // 他沒還手，先被踹倒
-  { const M = ST.SABER.kick, dir = yawTo(pel(t2), pel(b)), al = ST.align(t2, M, b.zone('belly'), dir, 0); { const p0 = pel(b), r_ = rgt(dir), f_ = fwd(dir); cut(() => { const q = pel(b), g = groundH(q[0], q[2]), e = clamp((q[0] - p0[0]) * f_[0] + (q[2] - p0[2]) * f_[2], 0, 4); return { p: [p0[0] + f_[0] * e * 1.05 + r_[0] * 3.3, g + 1.0, p0[2] + f_[2] * e * 1.05 + r_[2] * 3.3], t: [p0[0] + f_[0] * (e + Math.min(.42, e * .4)), g + .92 - Math.min(.3, e * .16), p0[2] + f_[2] * (e + Math.min(.42, e * .4))], f: 56, foc: q, hand: .5, dof: .1 }; }, { k: 0 }); } t2.play(M.n, { O: al.O, t: .35, k: .18, rate: 1.3 }); yield (M.tc - .35) / 1.3; snd.play('pak2', 1); shake(.02, .3); buzz(50); H.flash(); b.play('r_fly', { yaw: dir + 180, t: .06, to: 1.6, k: .06 }); face(b, 'ouch'); yield .55; const q = pel(b); puff(q[0], q[2], 12, .28); snd.play('thump', 1); S.hurt = [.16, .22, 0, .25]; b.C.hurt.value = [...S.hurt]; yield .8; t2.rest(0, { k: .4 }); } H.mode('talk'); cut(near(P.man, { a: 20 }), { k: 0 }); P.man.look = b; yield* say('阿土', '哈哈……練十年，一腳就倒！'); cut(near(l, { a: 20 }), { k: 0 }); face(l, 'wince'); yield* say(LAI, '喂，躺著，別起來啊……'); H.sayEnd(); H.mode('cine'); cut(lowOf(b), { k: 0 }); b.play('r_up1', { t: .5, to: 2.8, k: .3, rate: 1.2, end: p => p.rest(0, { k: .4, yaw: yawTo(pel(b), pel(t2)) }) }); face(b, 'stern'); yield 2.1; H.mode('talk'); cut(near(b, { a: 12, d: 1.35 }), { k: 0 }); yield* say(ME, '……會痛喔。'); cut(near(t2, { a: -16 }), { k: 0 }); face(t2, 'cackle'); yield* say('壯漢', '哈哈哈哈！他說會痛！'); H.sayEnd(); H.mode('cine');
+  { const M = ST.SABER.kick, dir = yawTo(pel(t2), pel(b)), al = ST.align(t2, M, b.zone('belly'), dir, 0); { const p0 = pel(b), r_ = rgt(dir), f_ = fwd(dir); cut(() => { const q = pel(b), g = groundH(q[0], q[2]), e = clamp((q[0] - p0[0]) * f_[0] + (q[2] - p0[2]) * f_[2], 0, 4); return { p: [p0[0] + f_[0] * e * 1.05 + r_[0] * 3.3, g + 1.0, p0[2] + f_[2] * e * 1.05 + r_[2] * 3.3], t: [p0[0] + f_[0] * (e + Math.min(.42, e * .4)), g + .92 - Math.min(.3, e * .16), p0[2] + f_[2] * (e + Math.min(.42, e * .4))], f: 56, foc: q, hand: .5, dof: .1 }; }, { k: 0 }); } t2.play(M.n, { O: al.O, t: .35, k: .18, rate: 1.3, to:M.tc });
+    ST.aimKick(t2,M,al,b.zone('belly'));
+    yield ()=>t2.m?.n!==M.n || t2.m.t>=M.tc-.001;
+    snd.play('pak2', 1); shake(.016, .16); buzz(50);
+    E.mark?.('茶棚蹬腹',1);
+    yield {r:.06};
+    if (t2.m?.n===M.n)t2.m.to=M.te;
+    b.play('r_fly', { yaw: dir + 180, t: .06, to: 1.6, k: .06 }); face(b, 'ouch');
+    yield ()=>b.m?.n!=='r_fly' || b.m.t>=1.40 || (b.m.t>.30 && ['spine3','uarmL','uarmR'].some(n=>{
+      const q=b.bone(n);return q[1]-surfH(q[0],q[2])<.195;
+    }));
+    const q = pel(b); puff(q[0], q[2], 12, .28); snd.play('thump', 1); S.hurt = [.16, .22, 0, .25]; b.C.hurt.value = [...S.hurt]; yield .8; t2.rest(0, { k: .4 }); } H.mode('talk'); cut(near(P.man, { a: 20 }), { k: 0 }); P.man.look = b; yield* say('阿土', '哈哈……練十年，一腳就倒！'); cut(near(l, { a: 20 }), { k: 0 }); face(l, 'wince'); yield* say(LAI, '喂，躺著，別起來啊……'); H.sayEnd(); H.mode('cine'); cut(lowOf(b), { k: 0 }); b.play('r_up1', { t: .5, to: 2.8, k: .3, rate: 1.2, end: p => p.rest(0, { k: .4, yaw: yawTo(pel(b), pel(t2)) }) }); face(b, 'stern'); yield 2.1; H.mode('talk'); cut(near(b, { a: 12, d: 1.35 }), { k: 0 }); yield* say(ME, '……會痛喔。'); cut(near(t2, { a: -16 }), { k: 0 }); face(t2, 'cackle'); yield* say('壯漢', '哈哈哈哈！他說會痛！'); H.sayEnd(); H.mode('cine');
   // 嫌礙事，一腳把桌子踢開：整排桌凳飛進茶棚
   { const a = ARE(), M = 'f_kicktable'; h.put([st[0] + 1.3, 0, st[2] + 2.0], -90); seat(h, 'n_talk4'); t2.look = null; t2.put([st[0] - 6.0, 0, st[2] + 1.05], 90); cut(wide([st[0] - 8.5, .50, st[2] - .75], [st[0] - 3.7, .98, st[2] + 1.10], 61), { k: 0 }); yield* walk(t2, st[0] - 5.02, st[2] + 1.05, 1.7, { near: .15, max: 1.2, ghost: 1 }); t2.play(M, { yaw: 90, t: .82, k: .22, to: 2.2, rate: 1.15 }); face(t2, 'snarl'); yield (1.27 - .82) / 1.15; snd.play('kick', .9); snd.play('tock2', 1, { rate: .6 }); shake(.03, .35); buzz(60); run(FU.toss(a.c, a.r, a.av)); slow(.45, 40); yield { r: .55 }; slow(1, 6); yield .8; t2.rest(0, { k: .4, yaw: yawTo(pel(t2), pel(b)) }); t2.look = b; cut(near(h, { a: 26, d: 1.9 }), { k: 0 }); face(h, 'dread'); yield { r: .8 }; } l.idle = 'l_scared'; l.rest(0, { k: .4 }); l.w.mode = 'plant'; bgm('fight'); const hero = mkHero(b), laiU = mkLai(l); S.hp = S.hpM; const tut = { a: 0, d: 0, z: 0 }; snd.play('clang', .5, { rate: .7 }); const AR = ARE(); let join = 0;
   const r = yield* battle({ U: [hero, f1, f2], c: AR.c, r: AR.r - .8, first: 'boy', easy: 1, hurtMax: .4, slow: 1.12, tut: (k, BB, mv, at) => tutor(tut, k, BB, mv, at), mid: function* (BB, u) { if (u.hero && !tut.q) { tut.q = 1; H.mode('cine'); H.battle(null); BB.on = 1; const t = f1.hitN ? t1 : t2; yield .3; cut(near(P.man, { a: 20 }), { k: 0 }); bgm(null); yield { r: 1.3 }; cut(near(h, { a: 30, d: 1.9 }), { k: 0 }); yield { r: .9 }; cut(near(b, { a: 16, d: 1.4 }), { k: 0 }); yield* caps(['沒有人笑了。', 2.2]); bgm('fight'); H.battle(BB); } if (!join && (S.hits >= 3 || f1.hp <= 0 || f2.hp <= 0)) { join = 1; yield* laiJoin(BB, laiU, f1.hp > 0 ? f1 : f2); } } }); if (r === 'lose') { return yield* lose(s3); } yield* win(BB_(), { money: 18, items: [['bun', '饅頭三個']] }, () => { S.items.bun += 3; });
@@ -385,11 +492,115 @@ export function* s9() {
   const r = yield* battle({ U: [hero, f], c: [c[0], 109.6], r: 6.6, hurtMax: .9, flat: 1, noGasp: 1, mid: function* (BB, u) { if (u === hero) { n++; if (n === 2) { H.mode('cine'); cut(near(h, { a: 20, d: 1.7 }), { k: 0 }); face(h, 'beg'); H.word('別打了！走啊！別管我！', h.head(), 'say'); yield 1.8; face(h, 'dread'); H.mode('fight'); } } if (n >= 5 || S.hp < S.hpM * .3 && n >= 3) return 'break'; } }); B.quit = null; S.hp = Math.max(1, S.hp); ROCK.splice(ROCK.indexOf(HK), 1);
   yield* fallen(f); }
 /** 打不動 → 被打到站不起來 → 自己想通 → 只剩一顆掌 → 踩著刀背上去 → 黑 → 草書 */
+// 三次擊倒沿同一側拍。第一下看距離，第二下壓低看蹬腿，第三下跟著阿掌栽倒。
+function* defeatBeat(b, t, i, side) {
+  const [id, z, rn, hu] = [
+    ['bash','belly','r_fly',.6], ['kick','belly','r_belly',.8], ['bash','chest','r_spin',1]
+  ][i];
+  const mv = ST.SABER[id], reaction = ST.REACT[['fly','belly','spin'][i]];
+  const dir = yawTo(pel(t),pel(b)), f = fwd(dir), r = rgt(dir);
+  const line = (q,off,depth,h) => [q[0]+r[0]*side*off+f[0]*depth,h,q[2]+r[2]*side*off+f[2]*depth];
+  let recoil = 0, low = 0;
+  cut((u,dt)=>{
+    const q=pel(b), a=pel(t), g=groundH(q[0],q[2]);
+    const focus=mix3(q,a, (i===1?.51:.42)*(1-recoil));
+    focus[1] = lerp(g+(i===1?.93:1.08), Math.max(q[1]+.13,g+.37), recoil);
+    const offset = [3.42,3.94,3.24][i] + (i===0?.56:0)*recoil;
+    return {p:line(focus,offset,[-.48,.35,-.85][i],g+[.92,.49,1.25][i]-.52*low),
+      t:focus, f:[56,55,53][i]+recoil*3, foc:q, foc2:a, hand:.26};
+  }, {k:0});
+  b.lbT=0;
+  b.rest(0,{idle:'h_guard',yaw:yawTo(pel(b),pel(t)),k:.23});
+  const target=()=>ST.align(t,mv,b.zone(z),yawTo(pel(t),pel(b)),id==='kick'?-.012:-.065);
+  if (i) {
+    const first=target();
+    yield* walk(t,first.s[0],first.s[2],i===1?2.15:2.85,{near:.14,end:0,max:1.6,ghost:1});
+  }
+  // 距離在蓄勢中補好。用動作本身的時間停在接觸格，不用倒數猜腳何時碰到人。
+  const a=target(), start=Math.max(mv.t0,mv.tc-(i===1?.73:.54));
+  const clip=CL.rootAt(t.r,mv.n,start), off=rotY(a.O.yaw,clip), from=pel(t);
+  const dx=from[0]-a.O.p[0]-off[0], dz=from[2]-a.O.p[2]-off[2];
+  a.O.p[0]+=dx; a.O.p[2]+=dz;
+  t.play(mv.n,{O:a.O,t:start,k:.14,rate:i===1?1.14:1.26,to:mv.tc,
+    slide:time=>{const k=ss(start,mv.tc-.13,time);return [-dx*k,-dz*k];}});
+  // 一手收刀避開迎面那條腿，空手分別按腹與推胸。接觸後留在原地，不追著飛出去的人。
+  if (id==='kick') {
+    // 右腳以鞋底前緣蹬入，阿掌屈膝後的落點比直立時低。收腿時把右腳撤回身側。
+    ST.aimKick(t,mv,a,add(b.zone(z),[0,-.055,0]));
+    t.m.withdraw=true;
+  }
+  let fixed=null;
+  t.pre=p=>{
+    const m=p.m;
+    if(m?.n!==mv.n)return;
+    const x=m.t-mv.tc;
+    if(p.w)p.w.drag=ss(start,start+.24,m.t)*(1-ss(.32,.79,x));
+    if(id==='kick')return;
+    const w=ss(-.26,-.02,x)*(1-ss(.018,.20,x));
+    p.palm=w>0?ST.palmFx(p,z,fixed||b.zone(z),dir,w,'L'):null;
+  };
+  yield ()=>t.m?.n!==mv.n || t.m.t>=mv.tc-.125;
+  snd.play(i===1?'cloth2':'fw1',.72,{rate:i===1?.9:1.08});
+  yield ()=>t.m?.n!==mv.n || t.m.t>=mv.tc-.001;
+  fixed=b.zone(z);
+  const contact = id==='kick'?t.bone('toeR'):t.palmAt('L');
+  E.mark?.('交手'+i,1);
+  face(b,'pain'); b.lbT=0;
+  snd.play(i===1?'pak2':'pak3',1,{rate:i===2?.86:1}); buzz([43,29,63][i]);
+  shake([.017,.012,.023][i],.13);
+  gust({p:contact,d:f,v:12,r:.26,w:.22,life:.18,rad:.38});
+  // 暫頓仍有軀幹反應；鏡頭和鞋底不跟著跳。
+  const hold=[.075,.062,.10][i];
+  for(let e=0;e<hold;e+=E.rd) {
+    const k=ss(0,hold,e+E.rd);
+    b.fxA={bend:mul(i===1?[5,6,4]:[-3,-3,1],k),hd:[0,(i===1?5:-7)*k,0]};
+    yield {r:0};
+  }
+  b.fxA=null;
+  if (t.m?.n===mv.n) { t.m.to=mv.te; t.m.rate=i===1?1.16:1; }
+  b.play(rn,{yaw:dir+180,t:reaction.t0,to:reaction.te,k:.105});
+  S.hurt ||= [0,0,0,0];
+  S.hurt=[Math.max(S.hurt[0],hu),Math.max(S.hurt[1],hu),hu*.9,Math.max(S.hurt[3],hu*.9)];
+  b.C.hurt.value=[...S.hurt];
+  let landed=false;
+  for(let elapsed=0;elapsed<reaction.te-reaction.t0+.25;elapsed+=E.d) {
+    const age=(b.m?.n===rn?b.m.t-reaction.t0:elapsed);
+    recoil=ss(.045,i===0?.29:.40,age);
+    low=i===2?ss(.55,1.38,age):0;
+    const bones=i===1?['shinL','shinR']:['spine3','pelvis','uarmL','uarmR'];
+    for(const k of bones) {
+      if(landed || age<.25)break;
+      const p=b.bone(k), height=p[1]-surfH(p[0],p[2]);
+      if(height>(i===1?.105:.195))continue;
+      landed=true;
+      E.mark?.('著地'+i,1);
+      puff(p[0],p[2],i===1?7:15,.34,[f[0],f[2]],.64,.43);
+      snd.play('thump',i===1?.75:1.06,{rate:i===1?1.14:.82});
+      shake(i===1?.009:.019,.19);buzz(i===1?14:34);
+    }
+    if (age>=reaction.te-reaction.t0-.001)break;
+    yield;
+  }
+  t.pre=null; t.palm=null; if(t.w)t.w.drag=0;
+  t.rest(0,{k:.4,yaw:yawTo(pel(t),pel(b))});
+  yield [ .32,.23,.40 ][i];
+}
+
 export function* fallen(f) {
   E.canSkip = 0; H.ffEnd(); const b = P.boy, h = P.he, t = f.pw; H.mode('cine'); H.battle(null); G.pause = 0; const C = X(0, 109.6); for (const p of [b, t]) { p.pre = null; p.palm = null; p.fxA = null; p.rate = 1; p.lookW = 1; } b.down = 0; slow(1, 9); b.lbT = 0; b.look = t; t.look = b;
-  yield* H.fadeTo(() => { b.put(X(.1, 108.6), 0); t.put(X(0, 110.9), 180); seat(t, 'f_hip'); cut(wide([C[0] + 2.9, 1.1, 109.4], [C[0], 1.15, 109.9], 50), { k: 0 }); }, .3); bgm('boss', { v: .5 }); { const M = ST.PALM.step; b.x = { fL: 'rel', fR: 'open' }; b.lbT = 1; const A = ST.alignPalm(b, M, t, 'chest', 0); b.play(M.n, { O: A.O, t: .22, k: .2 }); face(b, 'fierce'); b.pre = pw => { const m = pw.m; if (!m || m.n !== M.n) { pw.pre = null; pw.palm = null; return; } const x = m.t - M.tc, w = x < 0 ? ss(-.13, 0, x) : 1; pw.palm = w > 0 ? ST.palmFx(pw, 'chest', t.zone('chest'), 0, w) : null; }; yield () => !b.m || b.m.n !== M.n || b.m.t >= M.tc; b.rate = 0; snd.play('pak2', 1); snd.play('steel', .5, { rate: .5 }); shake(.02, .3); const cq = t.zone('chest'); ring(0, cq, .012, .7, .4); cut(() => ({ p: [cq[0] + .95, cq[1] + .04, cq[2] - .25], t: [cq[0], cq[1] + .05, cq[2] - .08], f: 46, foc: cq }), { k: 0 }); yield { r: .9 }; cut(near(t, { a: 16, d: 1.3, h: 1.25, th: -.06 }), { k: 0 }); face(t, 'smug'); H.mode('talk'); yield* say('大當家', '就這樣？'); H.sayEnd(); H.mode('cine'); b.pre = null; b.palm = null; b.rate = 1; }
+  yield* H.fadeTo(() => { b.put(X(.1, 108.6), 0); t.put(X(0, 110.9), 180); seat(t, 'f_hip'); cut(wide([C[0] + 2.9, 1.1, 109.4], [C[0], 1.15, 109.9], 50), { k: 0 }); }, .3); bgm('boss', { v: .5 }); { const M = ST.PALM.step; b.x = { fL: 'rel', fR: 'open' }; b.lbT = 1; const A = ST.alignPalm(b, M, t, 'chest', 0); b.play(M.n, { O: A.O, t: .22, k: .2, to: M.tc }); b.m.strike=M; face(b, 'fierce'); b.pre = pw => { const m = pw.m; if (!m || m.n !== M.n) { pw.pre = null; pw.palm = null; return; } const x = m.t - M.tc, w = x < 0 ? ss(-.13, 0, x) : 1; pw.palm = w > 0 ? ST.palmFx(pw, 'chest', t.zone('chest'), 0, w) : null; }; yield () => !b.m || b.m.n !== M.n || b.m.t >= M.tc; b.rate = 0; snd.play('pak2', 1); snd.play('steel', .5, { rate: .5 }); shake(.02, .3); const cq = t.zone('chest'); ring(0, cq, .012, .7, .4); cut(() => ({ p: [cq[0] + .95, cq[1] + .04, cq[2] - .25], t: [cq[0], cq[1] + .05, cq[2] - .08], f: 46, foc: cq }), { k: 0 }); yield { r: .9 }; cut(near(t, { a: 16, d: 1.3, h: 1.25, th: -.06 }), { k: 0 }); face(t, 'smug'); H.mode('talk'); yield* say('大當家', '就這樣？'); H.sayEnd(); H.mode('cine'); b.pre = null; b.palm = null; b.rate = 1;
+    // 抽回落空的勁，雙腳重新站穩，大當家才跨入。
+    b.rest(0,{yaw:yawTo(pel(b),pel(t)),idle:'b_idle',k:.30});
+    yield .31;
+  }
   // 一次、兩次、三次：每次都站起來
-  const beat = [['bash', 'chest', 'r_fly', .6], ['kick', 'belly', 'r_belly', .8], ['bash', 'chest', 'r_spin', 1]]; for (let i = 0; i < 3; i++) { const [id, z, rn, hu] = beat[i], M = ST.SABER[id], dir = yawTo(pel(t), pel(b)), al = ST.align(t, M, b.zone(z), dir, 0); { const c0 = pel(b), sx = [1, -1].map(k => k * (i % 2 ? -1 : 1)).sort((u, v) => clear([c0[0] + u * 3.3, 1.1, c0[2] - .6], c0) - clear([c0[0] + v * 3.3, 1.1, c0[2] - .6], c0))[0], cp = [c0[0] + sx * 3.3, groundH(c0[0] + sx * 3.3, c0[2] - .6) + 1.05, c0[2] - .6]; cut(() => { const q = pel(b), e = pel(t); return { p: cp, t: [q[0] + clamp((e[0] - q[0]) * .3, -.42, .42), groundH(q[0], q[2]) + 1.0, q[2] + clamp((e[2] - q[2]) * .3, -.42, .42)], f: 58, foc: q, foc2: e }; }, { k: 0 }); if (i) yield* walk(t, al.s[0], al.s[2], 2.6, { near: .2, end: 0, max: 1.6, ghost: 1 }); } const a2 = ST.align(t, M, b.zone(z), yawTo(pel(t), pel(b)), 0), ts = Math.max(M.t0, M.tc - .5); t.play(M.n, { O: a2.O, t: ts, k: .14, rate: 1.25 }); yield (M.tc - ts) / 1.25; snd.play('pak3', 1); shake(.03, .4); buzz(80); H.flash(); face(b, 'pain'); b.lbT = 0; const R0 = Object.values(ST.REACT).find(q => q.n === rn); b.play(rn, { yaw: dir + 180, t: R0.t0, to: R0.te, k: .06 }); S.hurt = [Math.max(S.hurt[0], hu), Math.max(S.hurt[1], hu), hu * .9, Math.max(S.hurt[3], hu * .9)]; b.C.hurt.value = [...S.hurt]; yield .6; const q = pel(b); puff(q[0], q[2], 14, .3, [0, -1]); snd.play('thump', 1.1); yield 1.0; t.rest(0, { k: .4, yaw: yawTo(pel(t), pel(b)) }); if (i < 2) { H.hint('按<em>掌</em>，站起來'); yield* wantPalm({ skip: 0, nag: k => { H.word(['起來啊。', '就這樣？', '起來啊……'][k % 3], t.head(), 'say'); E.voice?.bark('大當家', ['起來啊。', '就這樣？', '起來啊……'][k % 3]); } }); H.hint(''); const g = ST.GETUP[R0.fall || 1]; face(b, 'strain'); cut(() => { const q = pel(b), y = yawTo(q, pel(t)), v = fwd(y + 34); const hy = b.bone('head')[1]; return { p: [q[0] + v[0] * 2.05, groundH(q[0], q[2]) + .62, q[2] + v[2] * 2.05], t: [q[0], Math.max(groundH(q[0], q[2]) + .45, hy - .28), q[2]], f: 52, foc: q }; }, { k: 0 }); b.play(g[0], { t: g[1], to: g[2], k: .35, rate: 1.3 - i * .3 }); snd.play('breath', .7); yield (g[2] - g[1]) / (1.3 - i * .3); b.rest(0, { yaw: yawTo(pel(b), pel(t)), idle: 'b_idle', k: .4 }); face(b, 'glare'); yield .3; } }
+  const axis=fwd(yawTo(pel(t),pel(b))+90), b0=pel(b);
+  const sight=s=>clear(add(b0,mul(axis,3*s)),b0);
+  const side=sight(1)<sight(-1)?1:-1;
+  for (let i=0;i<3;i++) {
+    yield* defeatBeat(b,t,i,side);
+    const R0=ST.REACT[i===0?'fly':'belly'];
+    if (i < 2) { H.hint('按<em>掌</em>，站起來'); yield* wantPalm({ skip: 0, nag: k => { H.word(['起來啊。', '就這樣？', '起來啊……'][k % 3], t.head(), 'say'); E.voice?.bark('大當家', ['起來啊。', '就這樣？', '起來啊……'][k % 3]); } }); H.hint(''); const g = ST.GETUP[R0.fall || 1]; face(b, 'strain'); cut(() => { const q = pel(b), y = yawTo(q, pel(t)), v = fwd(y + 34); const hy = b.bone('head')[1]; return { p: [q[0] + v[0] * 2.05, groundH(q[0], q[2]) + .62, q[2] + v[2] * 2.05], t: [q[0], Math.max(groundH(q[0], q[2]) + .45, hy - .28), q[2]], f: 52, foc: q }; }, { k: 0 }); b.play(g[0], { t: g[1], to: g[2], k: .35, rate: 1.3 - i * .3 }); snd.play('breath', .7); yield (g[2] - g[1]) / (1.3 - i * .3); b.rest(0, { yaw: yawTo(pel(b), pel(t)), idle: 'b_idle', k: .4 }); face(b, 'glare'); yield .3; } }
   // 趴在地上：跟開場同一刻
   yield* H.fadeTo(() => { for (const p of [b, t]) { p.ghost = false; p.look = null; } H.black(1, 0); }, .25); bgm(null); yield* floor(b, t, '練十年，還是那一招。'); H.mode('talk'); cut(near(h, { a: 20, d: 1.45 }), { k: 0 }); face(h, 'weep'); yield* say(HE, '你走啊……我就多給你四文錢，你來這裡做什麼啊！'); face(h, 'dread'); H.sayEnd(); H.mode('cine'); cut(floorCam(b, { d: .86, h: .28, a: 24, th: .02, m: .03, f: 40, in: .03, kl: 1.3 }), { k: 0 }); snd.play('heart', .7); yield { r: 1.2 }; face(b, 'calm'); snd.play('heart', .7); yield* caps(['我每次……都站在哪裡打？', 3.0]); snd.play('heart', .9); face(b, 'awe'); cut(near(t, { a: 14, d: 1.5, h: 1.3, th: -.05 }), { k: 0 }); yield* caps(['胸口。他等的，就是胸口。', 2.8]); cut(() => { const q = pel(t), g = groundH(q[0], q[2]); return { p: [q[0] + .4, g + .5, q[2] - 2.0], t: [q[0], g + 2.3, q[2]], f: 56, foc: q }; }, { k: 0 }); snd.play('heart', 1); yield* caps(['十年，從來沒站在那裡打過。', 2.8]);
   // 站起來。按鈕一顆一顆熄掉

@@ -52,3 +52,23 @@ python3 -m http.server 8000
 
 - [100STYLE](https://www.ianxmason.com/100style/)（Ian Mason 等，2022，CC BY 4.0），有改過：重新對到遊戲的骨架、剪接、調整手臂
 - [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu/)
+
+## 動作版的本機檢查
+
+已經打包好的遊戲可用根目錄的 `index.html`、`game.js` 和 `assets/` 架設。上方的 GitHub Pages 是原本的公開網址，這個分支的修改要用本機檔案查看。
+
+在專案根目錄重建並驗證動作，使用 Node.js 20 以上版本。
+
+```sh
+cd dev
+npm ci
+npm test
+./node_modules/.bin/esbuild js/game.js --bundle --minify --format=iife --target=es2020 --outfile=../game.js
+cp web/game.html ../index.html
+cd ..
+python3 -m http.server 8000
+```
+
+`npm test` 以遊戲的骨架、關節限制和動作片段做數值檢查。涵蓋急停回身、走跑銜接、模擬石階、說書末掌和壯漢與大當家的蹬腿。衣物、頭髮、刀刃與遮擋仍要看實際畫面。
+
+也能在根目錄執行 `python3 dev/tools/single-page.py`，把遊戲與素材打包成單一 HTML。需支援 WebGL 2 和 DecompressionStream 的瀏覽器。單檔載入時的記憶體需求較大，手機建議使用靜態伺服器版本。

@@ -102,32 +102,122 @@ export function* tale() {
     // ---------- 最後：三十六個人一起上。一掌 ----------
     if (!out() && (window.TP === undefined || window.TP > 6)) { yield* palm(o, q, F, C); yield* epi(o, C); }
   } finally {
-    QT.off(); tell(''); H.sayEnd(); slow(1, 99); G.inkH = 0; G.inkP = 0; K.U_ink(0); IS.leave(); lay(F); for (const f of F) { f.ghost = false; f.fxA = null; f.O.p[1] = 0; } o.lbT = 0; o.ghost = false; document.body.classList.remove('tale'); for (let i = 0; i < 3; i++) U.uSun.value[i] = sun0[i]; for (const [p, v] of on) p.show(v); [G.sunC, G.fog, G.dim, G.look, G.kl] = md; U.uSunC.value = [...md[0]]; o.look = null; }
+    QT.off(); tell(''); H.sayEnd(); slow(1, 99); G.inkH = 0; G.inkP = 0; K.U_ink(0); IS.leave(); lay(F); for (const f of F) { stop(f.go_); f.go_=null; f.ghost = false; f.fxA = null; f.O.p[1] = 0; } o.lbT = 0; o.ghost = false; document.body.classList.remove('tale'); for (let i = 0; i < 3; i++) U.uSun.value[i] = sun0[i]; for (const [p, v] of on) p.show(v); [G.sunC, G.fog, G.dim, G.look, G.kl] = md; U.uSunC.value = [...md[0]]; o.look = null; }
   S.fl.tale = 1; K.folk(); if (BN) K.bundleOn('plant');
   function guardRest(L, at) { L.forEach((k, i) => guard(q[k], at[i][0], at[i][1], yawTo(A(...at[i]), A(0, 0)))); }
 }
 const near2 = f => u => { const h = f.bone('head'), y = f.bodyYaw() - 40, v = fwd(y); return { p: [h[0] + v[0] * (1.0 - u * .03), h[1] - .10, h[2] + v[2] * (1.0 - u * .03)], t: [h[0], h[1] - .17, h[2]], f: 48, foc: h, hand: 1.0, raw: 1 }; };
 /** 一掌：聚氣 → 靜 → 拔起來 → 拍下去 → 地裂到山、山崩 → 掌印 */
+// 先讓左右兩把刀包抄，持棍的和寨主落在後排。保留手臂和刀尖的餘量。
+function closeIn(o, F) {
+  const center=A(0,0);
+  const lanes=[[0,1.84,1.56],[.23,1.94,1.35],[.39,2.58,1.08],[.17,2.09,1.37],[.56,3.06,1.10]];
+  F.forEach((p,i)=>{
+    const [wait,stopAt,pace]=lanes[i], v=norm(sub(p.p,center));
+    p.look=o;
+    p.go_=run((function* () {
+      if(wait) yield wait;
+      if(out())return;
+      const q=add(center,mul(v,stopAt));
+      yield* walk(p,q[0],q[2],pace,{near:.085,ghost:1,max:2.6,idle:p.gd});
+    })());
+  });
+}
+
+// 前排兩刀在掌落前剛好出手。人越遠，越晚被掌風捲到。
+function closeBlades(q) {
+  for(const [p,id,delay] of [[q.t1,'chop',0],[q.t3,'diag',.14]]) {
+    const mv=MV(id), yaw=yawTo(pel(p),A(0,0));
+    stop(p.go_);
+    p.go_=run((function* () {
+      if(delay)yield delay;
+      if(out())return;
+      const t=Math.max(mv.t0,mv.tc-.88+delay);
+      p.play(mv.n,{yaw,t,k:.16,to:mv.tc-.135,rate:.97});
+      yield until(p,mv.n,mv.tc-.37);
+      if(out()||p.m?.n!==mv.n)return;
+      snd.play('fw1',.68);
+      const trail=IS.trace(()=>p.tip(.79),.23,{life:.26,row:1});
+      try {yield until(p,mv.n,mv.tc-.14);} finally {IS.lift(trail);}
+    })());
+  }
+}
+
+function* ripple(f,i) {
+  const pos=pel(f),range=Math.hypot(pos[0]-IS.O[0],pos[2]-IS.O[2]);
+  yield .026+Math.max(0,range-1.45)/6.8;
+  if(out())return;
+  const y=yawTo(A(0,0),pos),dir=fwd(y),side=i%2?1:-1;
+  const foot=f.bone('foot'+(side>0?'L':'R'));
+  IS.splat([foot[0],.012,foot[2]],.92,{g:1,T:8});
+  IS.burst([foot[0],.075,foot[2]],5,.20,2.8,{T:.55,sm:1,d:dir});
+  f.C.face.set('shock',1,20);
+  snd.play(i<2?'pak2':'cloth2',i<2?.72:.5,{rate:.93+.055*i});
+  try {
+    for(let t=0;t<.105;t+=E.d) {
+      if(out())return;
+      const k=ss(0,.10,t);
+      f.fxA={bend:[-3*k,-5*k,-4*k],sp:[side*k*9,0,side*k*5],rp:[0,-.05*k,0]};
+      yield;
+    }
+  } finally {f.fxA=null;}
+  const time=[1.10,1.24,1.05,1.18,1.03][i];
+  yield hurl(f,i===2||i===3?'r_spin':'r_fly',y+180,y+side*6,
+    [5.4,6.6,4.7,5.1,5.7][i],[1.7,2.35,1.23,1.55,1.3][i],time,
+    {t:i===2||i===3?.4:.08,to:1.8,rate:1.1});
+  if(!out()) f.show(false);
+}
+
 function* palm(o, q, F, C) {
   const Sx = E.gfx.P.inkS.value; for (const c of F) c.O.p[1] = 0; lay(F); o.take(null); o.put(A(0, 0), 0); o.idle = 'i_back'; o.rest(1); C.cu.uK.value.set(1, 0, 0, 1); [['t1', -2.7, 2.2], ['t3', 2.6, 2.5], ['g1', -3.4, -1.0], ['t2', 3.2, -1.2], ['f3', .3, 4.4]].forEach(([k, x, z]) => { const p = q[k]; if (k === 'f3') p.take('dao', WO.f); guard(p, x, z, yawTo(A(x, z), A(0, 0))); p.C.face.set('yell', 1, 30); });
-  yield* wipe(() => shotOf([.3, 9.5, -8.5], [0, .6, 2.4], 54, { m: [0, -.25, .12], foc: A(0, 0, 1), hand: .2 })); let d = tell('剩下的，一起上。'); snd.play('gust', .7, { rate: .7 }); run((function* () { for (let t = 0; t < 6; t += E.d) { C.cu.uK.value.z = ss(0, 4, t) * 1.3; yield; } })()); F.forEach(f => { const a = f.p, v = norm([A(0, 0)[0] - a[0], 0, A(0, 0)[2] - a[2]]); f.go_ = run(walk(f, a[0] + v[0] * .9, a[2] + v[2] * .9, .7, { max: 4, ghost: 1, r: .01 })); }); yield { r: d + .5 }; if (out()) return;
+  yield* wipe(() => shotOf([.3, 9.5, -8.5], [0, .6, 2.4], 54, { m: [0, -.25, .12], foc: A(0, 0, 1), hand: .2 })); let d = tell('剩下的，一起上。'); snd.play('gust', .7, { rate: .7 }); run((function* () { for (let t = 0; t < 6; t += E.d) { C.cu.uK.value.z = ss(0, 4, t) * 1.3; yield; } })()); closeIn(o,F); yield { r: d + .5 }; if (out()) return;
   // 聚氣：墨往他腳下流，天暗下來，石頭在抖，只剩他是白的
   o.play('o_final', { O: { p: A(0, 0), yaw: 0 }, yaw: 0, t: 0, k: .3, rate: 1 }); o.C.face.set('focus', 1, 60); K.bgm(null); snd.play('wind', .8, { rate: .6 }); cut(u => { const a = (-34 + u * 7) * D; return { p: A(Math.sin(a) * 3.3, Math.cos(a) * 3.3, .50 + u * .02), t: A(0, 0, 1.10 + u * .01), f: 50, foc: A(0, 0, 1.2), hand: .3 + Math.min(1.5, u * .3), raw: 1 }; }, { k: 0 }); tell('他嘆了一口氣，出了一掌。'); run((function* () { yield { r: 2.4 }; tell(''); })());
-  let hb = 0; const near = C.near; yield* K.hold('按住，聚氣', 2.6, k => { if (o.m?.n === 'o_final') { o.m.rate = 0; o.m.t = lerp(.30, 1.20, ss(0, .8, k)); } IS.U_.uDk.value = k * .92; Sx.z = k; IS.U_.uWv.value.w = k; G.inkW = k; hb += E.rd; near.forEach((m, i) => { if (!m.tree) m.u.uZ.value.w = Math.abs(Math.sin(hb * (19 + i * 3))) * .10 * k * k; }); C.fort.forEach((m, i) => { m.u.uR.value = Math.sin(hb * 31 + i * 2) * .006 * k * k; }); if (hb > .12) { hb -= 0; } if (Math.random() < k * .30) { const a = R() * 6.28, r = 1 + R() * 3; IS.splat(A(Math.sin(a) * r, Math.cos(a) * r, .1), .05 + R() * .12, { T: 1.2, v: [0, 1.2 + R() * 2 * k, 0] }); } shake(.004 + .014 * k * k, .12); });
-  if (out()) return; IS.birds(); snd.play('squawk', .25, { rate: 1.5 }); G.shk = null; slow(.02, 99); snd.play('heart', 1.2); buzz(20); yield { r: .85 };   // 一拍，什麼聲音都沒有
+  let hb = 0; const near = C.near; yield* K.hold('按住，聚氣', 2.6, k => { if (o.m?.n === 'o_final') { o.m.rate = 0; o.m.t = lerp(.30, 1.20, ss(0, .8, k)); } IS.U_.uDk.value = k * .92; Sx.z = k; IS.U_.uWv.value.w = k; G.inkW = k; hb += E.rd; near.forEach((m, i) => { if (!m.tree) m.u.uZ.value.w = Math.abs(Math.sin(hb * (19 + i * 3))) * .10 * k * k; }); C.fort.forEach((m, i) => { m.u.uR.value = Math.sin(hb * 31 + i * 2) * .006 * k * k; }); if (R() < k * Math.min(.85,9*E.rd)) { const a = R() * 6.28, r = 1 + R() * 3; IS.splat(A(Math.sin(a) * r, Math.cos(a) * r, .1), .05 + R() * .12, { T: 1.2, v: [0, 1.2 + R() * 2 * k, 0] }); } shake(.004 + .014 * k * k, .12); });
+  if (out()) return; IS.birds(); snd.play('squawk', .25, { rate: 1.5 }); G.shk = null; slow(.02, 99); snd.play('heart', 1.2); buzz(20); yield { r: .47 };
+  if(out())return;
+  // 掌還沒舉，先看腳底吃重。收回聲音，讓下個鏡頭由蹬地起。
+  shotOf([-.98,.21,-1.54],[.01,.36,.08],46,{foc:A(0,0,.34),hand:0,orb:0});
+  yield {r:.33};
+  if(out())return;
+  closeBlades(q);
   // 拔起來：人在紅日頭前面
-  slow(1, 99); if (o.m) { o.m.t = 1.30; o.m.rate = 1; } IS.sun(-6, 31, .19); shotOf([.50, .30, -3.7], [-.05, 1.95, .6], 60, { m: [0, 0, .1], n: [0, .2, 0], foc: A(0, 0, 1.6) }); yield until(o, 'o_final', 1.46); snd.play('whoosh2', 1.2, { rate: .7 }); IS.splat(A(0, 0, .012), 2.4, { g: 1, T: 90 }); IS.burst(A(0, 0, .1), 10, .5, 4, { T: 1, sm: 1 }); yield until(o, 'o_final', 1.76); slow(.07, 80); const s1 = IS.trace(() => o.palmAt('R'), 1.0, { row: 0, life: .9 }); yield { r: .75 }; slow(1, 60);
-  cut(u => ({ p: A(-.9, 1.9, .24), t: A(-.04, .5, .62), f: 60, foc: A(0, .6, .4), hand: 0, raw: 1 }), { k: 0 }); yield until(o, 'o_final', 2.06); IS.lift(s1);
+  slow(1, 99); if (o.m) { o.m.t = 1.30; o.m.rate = 1; } IS.sun(-6, 31, .19); shotOf([.50, .30, -3.7], [-.05, 1.95, .6], 60, { m: [0, 0, .1], n: [0, .2, 0], foc: A(0, 0, 1.6) }); yield until(o, 'o_final', 1.46);
+  if(out())return;
+  snd.play('step',1,{rate:.72});
+  for(const side of 'LR') {
+    const foot=o.bone('foot'+side);
+    IS.burst([foot[0],.034,foot[2]],4,.14,1.7,{T:.6,sm:1});
+  }
+  snd.play('whoosh2', 1.2, { rate: .7 }); IS.splat(A(0, 0, .012), 2.4, { g: 1, T: 90 }); IS.burst(A(0, 0, .1), 10, .5, 4, { T: 1, sm: 1 }); yield until(o, 'o_final', 1.76); slow(.07, 80); const s1 = IS.trace(() => o.palmAt('R'), 1.0, { row: 0, life: .9 }); yield { r: .48 }; slow(1, 60);
+  cut(u => ({ p: A(-.9, 1.9, .24), t: A(-.04, .5, .62), f: 60, foc: A(0, .6, .4), hand: 0, raw: 1 }), { k: 0 }); yield until(o,'o_final',2.02);
+  // 掌貼地才斷筆。慢手機也會跨過接觸格，留一個安全上限。
+  while(!out() && o.m?.n==='o_final' && o.m.t<2.19 && o.palmAt()[1]>.032)yield;
+  IS.lift(s1);
+  if(out())return;
+  const hand=o.palmAt();
+  E.mark?.('掌落',1);
+  IS.splat([hand[0],.014,hand[2]],.62,{g:1,T:12});
+  IS.burst([hand[0],.05,hand[2]],10,.18,3.8,{T:.52,sm:1});
   // 到地
-  snd.play('pak2', 1.4, { rate: .8 }); buzz(200); Sx.y = 1; IS.U_.uPr.value = 1; slow(.001, 999); yield { r: .24 }; Sx.y = 0; yield { r: .05 }; Sx.y = 1; yield { r: .07 }; Sx.y = 0; Sx.z = .35; IS.U_.uWv.value.w = 0; IS.U_.uDk.value = .30; snd.play('boom', 1.5, { rate: .55 }); snd.play('thump', 1.5, { rate: .45 }); snd.play('crack2', 1.3, { rate: .6 }); snd.play('gust', 1.4, { rate: .5 }); G.inkW = 1; IS.sun(); IS.quake();
-  for (const f of F) { stop(f.go_); const p = pel(f), y = yawTo(A(0, 0), p); run((function* () { yield Math.hypot(p[0] - IS.O[0], p[2] - IS.O[2]) / 24; hurl(f, 'r_fly', y + 180, y, 9 + R() * 3, 3.4 + R() * 1.4, 1.3, { t: .10, to: 1.6 }); yield 1.35; f.show(false); })()); }
-  slow(.55, 60); cut(u => ({ p: A(1.25 + u * .1, -3.6 - u * .25, 1.9 + u * .55), t: A(0, 6, 1.9 + u * .35), f: 62, foc: A(0, 0, 1), hand: 0, raw: 1 }), { k: 0 }); shake(.16, 1.7); buzz(300); yield { r: .5 }; slow(.8, 6); yield { r: 1.15 };
+  snd.play('pak2', 1.4, { rate: .8 }); buzz(65); IS.U_.uPr.value = 1; slow(.035, 90); yield {r:.115};
+  Sx.y=0; Sx.z = .35; IS.U_.uWv.value.w = 0; IS.U_.uDk.value = .30; snd.play('boom', 1.5, { rate: .55 }); snd.play('thump', 1.5, { rate: .45 }); snd.play('crack2', 1.3, { rate: .6 }); snd.play('gust', 1.4, { rate: .5 }); G.inkW = 1; IS.sun(); IS.quake();
+  F.forEach((f,i)=>{stop(f.go_); f.go_=run(ripple(f,i));});
+  slow(.46,60);
+  cut(u=>({p:A(.48,-5.85-u*.7,.48+u*.74),t:A(0,1.1,1.04+u*.54),f:62,foc:A(0,0,1),hand:0,raw:1}),{k:0});
+  shake(.034,.26); buzz(67);
+  yield {r:.68}; if(out())return;
+  // 從低處抬到山脊，讓第一排先翻、後排才拔地。空出中間給裂縫。
+  slow(.86,8);
+  cut(u=>({p:A(.76,-6.8-u*1.15,4.8+u*1.70),t:A(0,2.8+u*3.6,.60+u*.24),f:58,foc:A(0,2,1),hand:0,raw:1}),{k:0});
+  name('震','一掌定山');
+  yield {r:1.43};
   if (out()) return; // 跟著裂縫衝向主峰
   slow(1, 30); snd.play('crack', 1.2, { rate: .5 }); snd.play('scrape', 1, { rate: .5 }); const t0 = IS.U_.uQ.value, v0 = Math.max(0, IS.MT + .02 - t0); cut(u => { const k = ss(0, 1, clamp(u / Math.max(.7, v0 + .15))), z = lerp(14.5, 52, k); return { p: A(Math.sin(u * 3) * .5, z, 3.6 + k * 2.0), t: A(0, z + 22, lerp(3.5, 30, k * k)), f: 66, foc: A(0, z + 9, 1), hand: 1, raw: 1, roll: Math.sin(u * 5) * 2.5 }; }, { k: 0 }); shake(.10, 1.2); yield () => out() || IS.U_.uQ.value > IS.MT + .06;
   // 主峰從中間裂開，垮下來
   snd.play('crack2', 1.5, { rate: .45 }); snd.play('boom', 1.4, { rate: .45 }); shake(.22, 3.2); buzz(400); cut(u => ({ p: A(-1 + u * .6, 46 - u * 1.4, 5.2), t: A(0, 108, 41 - u * 5.0), f: 60, foc: A(0, 60, 5), hand: 1.2, raw: 1 }), { k: 0 }); slow(.75, 20); yield 1.0; snd.play('boom', 1.5, { rate: .5 }); snd.play('scrape', 1.1, { rate: .4 }); yield 1.1; snd.play('boom', 1.2, { rate: .4 }); snd.play('thump', 1.4, { rate: .4 }); yield 1.1; G.shk = null; }
 /** 尾聲：從天上看，一個掌印，中間站著一個人 */
 function* epi(o, C) {
-  const Sx = E.gfx.P.inkS.value; if (!out()) { yield* wipe(() => { IS.U_.uDk.value = .12; Sx.z = 0; Sx.y = 0; slow(1, 99); G.shk = null; if (o.m?.n === 'o_final') { o.m.rate = 1; o.m.t = Math.max(o.m.t, 3.6); } cut(u => ({ p: A(.01, 2.15, 17 + Math.min(11, u * 3.4)), t: A(0, 2.4, 0), f: 54, foc: A(0, 0, 1), hand: .1, raw: 1 }), { k: 0 }); }, .5, .7); snd.play('wind', .5, { rate: .5 }); yield { r: 4.0 }; }
+  const Sx = E.gfx.P.inkS.value; if (!out()) { yield* wipe(() => { IS.U_.uDk.value = .12; Sx.z = 0; Sx.y = 0; slow(1, 99); G.shk = null; if (o.m?.n === 'o_final') { o.m.rate = 1; o.m.t = Math.max(o.m.t, 3.6); } cut(u => ({ p: A(.01, 2.15, 17 + Math.min(11, u * 3.4)), t: A(0, 2.4, 0), f: 54, foc: A(0, 0, 1), hand: .1, raw: 1 }), { k: 0 }); }, .5, .7); snd.play('wind', .5, { rate: .5 }); yield { r: 2.85 }; }
   if (!out()) { o.put(A(0, 0), 0); o.idle = 'i_back'; o.rest(1); o.C.face.set('sigh', 1, 20); cut(u => ({ p: A(-.95, 3.1 - u * .05, 1.02), t: A(.06, 0, 1.42), f: 38, foc: A(0, 0, 1.4), hand: .3, raw: 1 }), { k: 0 }); const d = tell('……那大俠一掌拍下去，整座山，都靜了！'); yield { r: d + .8 }; tell(''); }
   H.black(1, .6); yield { r: .7 }; }

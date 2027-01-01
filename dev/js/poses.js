@@ -46,17 +46,22 @@ Object.assign(ARM, {
   /** 擦桌子（家政阿姨教的 S 擦法）：左手撐著檯邊，右手整個手掌壓著折好的抹布，從最遠的地方一長條一長條擦回來，
    *  每一條壓著上一條的一點邊；最後沿著檯邊把碎屑收掉，抬起來翻個面再擦一遍。人跟著手走：伸得遠就彎下去，擦到面前就直起來 */
   wipe: (t, w, p) => { const o = p.spot; if (!o) return ARM.hang(t); const NR = 4, TR = 1.12, T1 = NR * TR, T2 = 1.0, T3 = 1.5, T4 = .9, q = t % (T1 + T2 + T3 + T4), x0 = o.far, dx = o.far - o.near, lf = s => lerp(-.25, -.03, clamp(s / NR)), rr = s => lerp(.27, .36, clamp(s / NR)), rt = .36; let x, z, h = 0, tilt = 0, fl_ = 0;
-    if (q < T1) { const s = q / TR, z_ = .5 + .5 * Math.cos(Math.PI * s); x = x0 - dx * clamp((s + .92 * S_(2 * Math.PI * s) / (2 * Math.PI)) / NR); z = lerp(lf(s), rr(s), z_); } else if (q < T1 + T2) { const u = sm((q - T1) / T2); x = o.near; z = lerp(rt, .04, 0) - (rt - .02) * S_(u * Math.PI) * .9 + .05 * u; } else if (q < T1 + T2 + T3) { const u = (q - T1 - T2) / T3, l = S_(clamp(u) * Math.PI); x = lerp(o.near, o.near + .10, sm(u)); z = lerp(rt + .05, .16, sm(u * 1.3)); h = .105 * Math.pow(l, .7); fl_ = sm(clamp((u - .15) / .35)) * (1 - sm(clamp((u - .62) / .30))); tilt = fl_; } else { const u = sm((q - T1 - T2 - T3) / T4); x = lerp(o.near + .10, x0, u); z = lerp(.16, rr(0), u); h = .045 * S_(u * Math.PI); }
-    const c = [o.c[0] + x, o.c[1] + h, o.c[2] + z], re = clamp((x - o.near) / dx), sd = clamp((z - .06) / .30, -1, 1), pr = h > .01 ? 0 : 1; const R = grab(p, 'R', [c[0] - .004, c[1] + .013, c[2]], [.10 * tilt, -1, -.45 * tilt], [-.45, -.62, .75], -10 + 26 * tilt, lerp(8, -6, .5 + .5 * sd), .066, .027), L = at([o.l[0], o.l[1] + .045, o.l[2]], [0, -1, 0, -.8, -.7, -.5, -14, 0]); o.rag?.(c, a_(sd, q), tilt, p); const le = lerp(17, 43, re) + 2 * pr;
+    if (q < T1) { const s = q / TR, z_ = .5 + .5 * Math.cos(Math.PI * s); x = x0 - dx * clamp((s + .92 * S_(2 * Math.PI * s) / (2 * Math.PI)) / NR); z = lerp(lf(s), rr(s), z_); } else if (q < T1 + T2) { const u = sm((q - T1) / T2); x = o.near; z = lerp(rt, .04, 0) - (rt - .02) * S_(u * Math.PI) * .9 + .05 * u; } else if (q < T1 + T2 + T3) { const u = (q - T1 - T2) / T3, l = S_(clamp(u) * Math.PI); x = lerp(o.near, o.near + .10, sm(u)); z = lerp(rt + .05, .16, sm(u * 1.3)); h = .105 * l * l; fl_ = sm(clamp((u - .15) / .35)) * (1 - sm(clamp((u - .62) / .30))); tilt = fl_; } else { const u = sm((q - T1 - T2 - T3) / T4); x = lerp(o.near + .10, x0, u); z = lerp(.16, rr(0), u); h = .045 * S_(u * Math.PI); }
+    const c = [o.c[0] + x, o.c[1] + h, o.c[2] + z], re = clamp((x - o.near) / dx), sd = clamp((z - .06) / .30, -1, 1), pr = 1 - ss(0, .026, h); const R = grab(p, 'R', [c[0] - .004, c[1] + .013, c[2]], [.10 * tilt, -1, -.45 * tilt], [-.45, -.62, .75], -10 + 26 * tilt, lerp(8, -6, .5 + .5 * sd), .066, .027), L = at([o.l[0], o.l[1] + .045, o.l[2]], [0, -1, 0, -.8, -.7, -.5, -14, 0]); if (p.ps) p.ps.ragUp = h > .002; o.rag?.(c, a_(sd, t), tilt, p); const le = lerp(17, 43, re) + 2 * pr;
     return { R: [R], L: [L], fR: tilt > .02 ? [.10 + .5 * tilt, .10 + .6 * tilt, .12 + .6 * tilt, .14 + .6 * tilt, .16 + .6 * tilt, .03] : [.10, .10, .12, .14, .16, .03], fL: [.14, .16, .18, .22, .26, .04], lean: 0, rt: 90, body: (T, k) => { const M = (n, f) => { const v = [...T[n][0].v], u = f(v); T[n] = [{ t: 0, v: v.map((e, i) => lerp(e, u[i] ?? e, k)) }]; }; M('root', v => [v[0] - .035 * sd, v[1] - .012 * re, v[2] + .010 + .030 * re, v[3], v[4] + le * .28, v[5]]); M('spine', v => [v[0] - 7 * sd - 4 * re, 6 + le * .74 + S_(t * 1.35) * .5, v[2] + 3 * sd]); M('head', v => [v[0] - 9 * sd, -2 - le * .10, v[2]]); } }; },
   /** 晾衣服：左手捏著布邊，右手整個手掌貼著布由上往下抹平，換個地方再抹一次；然後捏住另一邊往外拉兩下，放下手看一看 */
   line: (t, w, p) => { const o = p.spot; if (!o) return ARM.hang(t); const q = t % 12.4, n = [0, -.06, -1], sz = (x, h) => .05 * S_(((x - o.c[0]) / .85 + .5) * 6 + (1.89 - h) / 1.05 * 3);
-    const st = (a, x0, x1) => { const u = (q - a) / 3.2, d = u < .58 ? sm(u / .58) : 1 - sm((u - .58) / .42), off = u < .58 ? 0 : S_((u - .58) / .42 * Math.PI) * .09, h = lerp(1.44, 1.08, d), x = o.c[0] + lerp(x0, x1, d); return { g: [x, o.c[1] + h, o.c[2] + Math.max(0, sz(x, h)) + .036 + .022 * d + off], d, c: u < .58 ? 1 : 0 }; };
-    const pal = s => grab(p, 'R', s.g, n, [.5, -1, .35], -30, 0, .066, .030), top = (x, e) => pal({ g: [o.c[0] + x, o.c[1] + 1.44, o.c[2] + Math.max(0, sz(o.c[0] + x, 1.44)) + .036 + e] }), pin = k => at([o.c[0] + .300 + .018 * k, o.c[1] + 1.27 - .012 * k, o.c[2] + .186], [...n, .5, -1, .35, -20, 0]), A = q < 3.2 ? st(0, .0, .05) : st(3.2, .13, .20), PI_ = [.6, .62, .5, .5, .55, 0]; let R, kR = 0, fR = OPN, d = A.d, L_ = 0;
-    if (q < 6.4) { R = [pal(A)]; } else if (q < 10) { const u = q - 6.4, tug = Math.max(0, S_((u - .9) * 2 * Math.PI / 1.1)) * (u > .9 && u < 3.1 ? 1 : 0), k = sm(clamp(u / .8)); R = [top(.13, .05 * k), pin(tug)]; kR = clamp(u / .8); fR = fing(OPN, PI_, k); d = .35; L_ = 4 * tug; } else { const u = q - 10, k = clamp(u / .8) - clamp((u - 1.5) / .9); const md = [.34, -.30, .62, -.3, -.6, -.5, .6, -1, .1, 0, 0]; R = u < 1.5 ? [pin(0), md, P_.SIDE] : [top(0, .03), md, P_.SIDE]; kR = k * 2; fR = fing(u < 1.5 ? PI_ : OPN, REL, sm(k)); d = .1; L_ = -3; }
+    // 回手時已經往下一條布移，手掌離開布面再貼上，腰和頭跟著起伏。
+    const st = (a, x0, x1, next) => {
+      const u = (q - a) / 3.2, back = ss(.58, 1, u), d = ss(0, .58, u) - back;
+      const x = o.c[0] + lerp(x0, x1, d) + (next - x0) * back, h = lerp(1.44, 1.08, d);
+      return { g: [x, o.c[1] + h, o.c[2] + Math.max(0, sz(x, h)) + .036 + .022 * d + .09 * S_(back * Math.PI)], d };
+    };
+    const pal = s => grab(p, 'R', s.g, n, [.5, -1, .35], -30, 0, .066, .030), top = (x, e) => pal({ g: [o.c[0] + x, o.c[1] + 1.44, o.c[2] + Math.max(0, sz(o.c[0] + x, 1.44)) + .036 + e] }), pin = k => at([o.c[0] + .300 + .018 * k, o.c[1] + 1.27 - .012 * k, o.c[2] + .186], [...n, .5, -1, .35, -20, 0]), A = q < 3.2 ? st(0, 0, .05, .13) : st(3.2, .13, .20, .13), PI_ = [.6, .62, .5, .5, .55, 0]; let R, kR = 0, fR = OPN, d = A.d, L_ = 0;
+    if (q < 6.4) { R = [pal(A)]; } else if (q < 10) { const u = q - 6.4, tug = Math.sin(Math.PI * clamp((u - .9) / 2.2) * 2) ** 2, k = ss(0, .8, u); R = [top(.13, .05 * k), pin(tug)]; kR = k; fR = fing(OPN, PI_, k); d = .35 * k; L_ = 4 * tug; } else { const u = q - 10, drop = ss(0, .8, u), reach = ss(1.5, 2.4, u), k = drop - reach; const md = [.34, -.30, .62, -.3, -.6, -.5, .6, -1, .1, 0, 0]; R = u < 1.5 ? [pin(0), md, P_.SIDE] : [top(0, .03 * k), md, P_.SIDE]; kR = k * 2; fR = fing(u < 1.5 ? PI_ : OPN, REL, sm(k)); d = .35 - .25 * drop - .1 * reach; L_ = -3 * k; }
     const L = at([o.c[0] - .30 + .006 * S_(t * 1.7), o.c[1] + 1.27, o.c[2] + .186], [...n, -.5, -1, .35, -20, 0]); return { R, kR, L: [L], fR, fL: PI_, lean: 0, rt: 24, body: (T, k) => { const M = (n, f) => { const v = [...T[n][0].v], u = f(v); T[n] = [{ t: 0, v: v.map((e, i) => lerp(e, u[i] ?? e, k)) }]; }; M('root', v => [v[0] - .012 - .004 * L_, v[1] - .016 * d, v[2], v[3], v[4], v[5]]); M('spine', v => [v[0] - 3 * d, v[1] + 1 + 9 * d, v[2] + L_ * .5]); M('head', v => [v[0] - 6, v[1] + lerp(-6, 9, d), v[2]]); } }; },
   /** 村長在自家門口：背著手慢慢看來看去，重心換一換腳；隔一陣子抽一隻手出來捋鬍子 */
-  elder: (t, w, p) => { const q = t % 14, k = clamp((q - 6.2) / .8) + clamp((q - 7.0) / .8) - clamp((q - 11.6) / .8) - clamp((q - 12.4) / .9), b = P_.BD.slice(); b.abs = 1; { const c = (q - 7.8) % 1.9, u = c < 1.15 ? sm(c / 1.15) : 1 - sm((c - 1.15) / .75), m = q > 7.8 && q < 11.6 ? 1 : 0; b[1] -= u * .100 * m; b[2] += (u * .012 + (c > 1.15 ? S_((c - 1.15) / .75 * Math.PI) * .028 : 0)) * m; } const B_ = [.5, .55, .6, .62, .64, 0], BD_ = [.30, .42, .46, .50, .56, 0], i = Math.min(1, Math.floor(k)), sh = S_(t * .45), lk = p.look ? 0 : S_(t * .33) + .5 * S_(t * .71 + 1);
+  elder: (t, w, p) => { const q = t % 14, k = clamp((q - 6.2) / .8) + clamp((q - 7.0) / .8) - clamp((q - 11.6) / .8) - clamp((q - 12.4) / .9), b = P_.BD.slice(); b.abs = 1; { const c = (q - 7.8) % 1.9, u = c < 1.15 ? sm(c / 1.15) : 1 - sm((c - 1.15) / .75), m = q > 7.8 && q < 11.6 ? 1 : 0; b[1] -= u * .100 * m; b[2] += (u * .012 + (c > 1.15 ? S_((c - 1.15) / .75 * Math.PI) * .028 : 0)) * m; } const B_ = [.5, .55, .6, .62, .64, 0], BD_ = [.30, .42, .46, .50, .56, 0], i = Math.min(1, Math.floor(k)), sh = S_(t * .45), lk = (1 - (p.ps?.notice || 0)) * (S_(t * .33) + .5 * S_(t * .71 + 1));
     return { R: [bk(P_.BACKR, t, p), P_.SIDE, b], kR: k, L: [bk(P_.BACKL, t, p)], fR: i ? fing(REL, BD_, sm(k - 1)) : fing(B_, REL, sm(k)), fL: REL, lean: 2, rt: 14, body: (T, K) => { const M = (n, f) => { const v = [...T[n][0].v], u = f(v); T[n] = [{ t: 0, v: v.map((e, i) => lerp(e, u[i] ?? e, K)) }]; }; M('root', v => [v[0] + .022 * sh, v[1] - .004 * sh * sh, v[2], v[3] + 2 * sh, v[4], v[5] - 1.2 * sh]); M('spine', v => [v[0] + 5 * lk, v[1], v[2] + 1.5 * sh]); M('head', v => [v[0] + 15 * lk, v[1] + 1.5 * S_(t * .5), v[2]]); } }; },
   /** 拉井繩：兩隻手輪流往下拉 */
   rope: (t, w, p) => { const o = p.spot; if (!o) return ARM.hang(t); const P = 1.5, hd = ph => { const q = ((t / P + ph) % 1), dn = q < .56 ? q / .56 : 1 - (q - .56) / .44, k = lerp(.70, .96, sm(dn)), lift = q < .56 ? 0 : S_((q - .56) / .44 * Math.PI) * .045, c = mix3(o.a, o.b, k); return { c: [c[0], c[1] + lift, c[2] + lift * .5], q }; }, A = hd(0), B = hd(.5), mk = (c, s) => at([c[0] + s * .015, c[1] + .015, c[2] + .085], [s * -1, -.2, 0, s * .45, -1, .45, 0, 0]); p.pull = S_((t / P) * 4 * Math.PI) * .5 + .5; const op = q => fing(HLD, [.35, .40, .42, .44, .48, .1], q > .58 && q < .92 ? 1 : 0); return { R: [mk(A.c, 1)], L: [mk(B.c, -1)], fR: op(A.q), fL: op(B.q), lean: 7 + 5 * p.pull }; },
@@ -90,10 +95,46 @@ const FOLK = new Set(['he', 'chief', 'man', 'woman', 'master', 'kid']);
 const TEA = window.TEA_ = { f: .175, u: .005 }, EAT = ['eat', 'b_idle'];
 export const act = p => { const m = p.m; if (p.rc && m && m.n === 'j_heave' && m.t > .42) return p.rc.a ||= [p.rc.k, 0]; if (m && m.n === 'l_eat' && p.w && p.w.k === 'bun' && !p.tied) return EAT; if (!m || !m.idle && m.n !== 'o_hook' || p.ovr || p.tied) return null; if (p.lol) return null; if (p.w && p.w.k === 'bowl') return ['tea', m.n === 'n_sit' || m.n === 'o_hook' ? 0 : 'b_idle']; const k = p.C.key; if (k === 'lai' && m.n === 'l_guard2' && !p.w) return null; if (k === 'chief' && m.n === 'n_talk4') { const f = p.C.face; return f && (f.tk > 0 || f.lv) ? null : ACT['chief:n_talk4']; } return ACT[k + ':' + m.n] || (FOLK.has(k) ? ACT['*:' + m.n] : null); };
 export const vmix = (A, B, k) => { const o = A.map((v, i) => lerp(v, B[i], k)); for (const i of [3, 6, 9]) { const l = Math.hypot(o[i], o[i + 1], o[i + 2]) || 1; o[i] /= l; o[i + 1] /= l; o[i + 2] /= l; } return o; };
+// 路過短暫抬頭，在身邊停留也會回去忙。各人察覺的距離、反應時間和手勢停頓不同。
+const chores = {
+  elder: [4.6, .20, 1.78, .20], wipe: [4.2, .12, 1.14, .58],
+  line: [3.6, .16, 1.32, .50], well: [3.0, .24, .92, .22]
+};
+function glance(p, z, job, d) {
+  const boy = ENG.pw.boy, config = chores[job];
+  if (!config || !boy?.on || d < 0 || p.look || document.body.dataset.m !== 'roam') {
+    z.visit = z.away = 0; const k = d < 0 ? 0 : Math.exp(-d * 7); z.notice = (z.notice || 0) * k; z.turn = (z.turn || 0) * k;
+    return 1;
+  }
+  const [range, wait, hold, slow] = config, a = p.p, b = boy.pelvis();
+  const x = b[0] - a[0], y = b[2] - a[2], dist = Math.hypot(x, y);
+  const yaw = ((Math.atan2(x, y) / D - p.yaw + 540) % 360) - 180;
+  const see = dist < range + (z.visit ? .4 : 0) && Math.abs(yaw) < 95;
+  z.away = see ? 0 : (z.away || 0) + d;
+  z.visit = see ? (z.visit || 0) + d : z.away > .7 ? 0 : z.visit;
+  const watch = see && z.visit > wait && z.visit < wait + hold;
+  const a1 = 1 - Math.exp(-d * (watch ? 8 : 5));
+  z.notice = lerp(z.notice || 0, +watch, a1);
+  z.turn = lerp(z.turn || 0, watch ? clamp(yaw * .68, -36, 36) : 0, a1);
+  return 1 - slow * z.notice;
+}
 /** 套到這一格的動作上 */
 export function apply(p, T, d, a) {
-  const z = p.ps ||= { w: 0, t: Math.random() * 20, k: 0 }, f = p.C.face, tk = f && (f.tk > 0 || f.lv) ? 1 : 0, D_ = Math.max(0, d); z.t += D_; if (!a && z.w < .001) { z.V = null; return; }
+  const z = p.ps ||= { w: 0, t: Math.random() * 20, k: 0 }, f = p.C.face, tk = f && (f.tk > 0 || f.lv) ? 1 : 0, D_ = Math.max(0, d); const job = a && a[0];
+  if (chores[job]) {
+    const pace = glance(p, z, job, d);
+    // 原地說話時工作鐘暫停，轉回來要等手重新碰到物件。
+    if (!p.breakWork) z.t += D_ * pace * (p.bl ? ss(.65, 1, p.bl.t / p.bl.T) : 1);
+  } else if (!p.breakWork) z.t += D_;
+  if (!a && z.w < .001) { z.V = null; return; }
   z.k += clamp(tk - z.k, -D_ * 1.8, D_ * 2.6); if (a) { const o = ARM[a[0]](z.t, sm(clamp(z.k)), p), V = z.V || {}, N = {}, rt = z.a === a[0] ? lerp(7, o.rt || 7, sm(clamp(((z.at || 0) - .25) / .55))) : 7; for (const s of 'RL') { const L = o[s]; if (!L) { N[s] = null; continue; } const V_ = L.map(q => arm(p, s, q)), k = clamp(o['k' + s] || 0, 0, L.length - 1), i = Math.min(L.length - 2, Math.floor(k)); let v = L.length < 2 ? V_[0] : vmix(V_[i], V_[i + 1], k - i); if (V[s] && d >= 0 && z.a !== undefined) v = vmix(V[s], v, 1 - Math.exp(-D_ * rt)); N[s] = v; N['f' + s] = V['f' + s] ? fing(V['f' + s], o['f' + s] || REL, 1 - Math.exp(-D_ * 9)) : o['f' + s] || REL; } N.lean = lerp(V.lean ?? (o.lean || 0), o.lean || 0, 1 - Math.exp(-D_ * 4)); N.x = o; if (z.a !== a[0]) { z.at = 0; z.a = a[0]; } z.at = (z.at || 0) + D_; z.V = N; }
   z.w = d < 0 ? (a ? 1 : 0) : clamp(z.w + (a ? D_ * 3 : -D_ * 3.5)); const k = sm(z.w), V = z.V; if (!V || k <= 0) return;
   for (const s of 'RL') { if (!V[s]) continue; T['h' + s] = [{ t: 0, v: vmix(T['h' + s][0].v.slice(0, 13).concat(T['h' + s][0].v.length < 13 ? [0] : []), V[s], k) }]; T['f' + s] = [{ t: 0, v: T['f' + s][0].v.map((x, i) => lerp(x, V['f' + s][i], k)) }]; }
-  const le = (V.lean || 0) * k; if (le) { const v = [...T.spine[0].v], h = [...T.head[0].v]; v[1] += le; h[1] -= le * .8; T.spine = [{ t: 0, v }]; T.head = [{ t: 0, v: h }]; } if (V.x.body) V.x.body(T, k, p); }
+  const le = (V.lean || 0) * k; if (le) { const v = [...T.spine[0].v], h = [...T.head[0].v]; v[1] += le; h[1] -= le * .8; T.spine = [{ t: 0, v }]; T.head = [{ t: 0, v: h }]; } if (V.x.body) V.x.body(T, k, p);
+  if (chores[job] && z.notice > .001) {
+    const h = T.head[0].v.slice(), sp = T.spine[0].v;
+    h[0] += k * z.turn;
+    h[1] += k * z.notice * (clamp(-sp[1] * .75, -30, 5) - h[1]);
+    T.head = [{ t: 0, v: h }];
+  }
+}

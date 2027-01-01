@@ -1,5 +1,5 @@
 // 真人動作：每段 54 個數字一格（骨盆 6、脊椎 3、頭 3、鎖骨 4、左右手各 12、左右腳各 7），線性取樣後當成「單一鍵」的軌道
-import { get } from './net.js'; import { clamp, lerp } from './m.js';
+import { get } from './net.js'; import { clamp, lerp, ss } from './m.js';
 const KS = [['root', 6], ['spine', 3], ['head', 3], ['clav', 4], ['hL', 12], ['hR', 12], ['ftL', 7], ['ftR', 7]], NC = 54, LEG = .9037, ARM = .5290 + .0; export const CL = {};
 export async function loadClips(base) { const j = await get(base + 'mo.json'); for (const k in j) { const c = j[k], b = atob(c.d), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); const q = new Uint16Array(u.buffer), a = new Float32Array(q.length); for (let i = 0; i < q.length; i++) a[i] = c.lo[i % NC] + q[i] * c.st[i % NC]; CL[k] = { ...c, k, a, n: q.length / NC, d: null }; } return CL; }
 const F0 = { rel: [.26, .28, .32, .38, .42, .10], fist: [.90, .93, .97, .98, .98, 0], half: [.4, .55, .62, .66, .70, .05], open: [.2, .10, .10, .12, .16, .2], grip: [.62, .76, .86, .92, .95, 0] };
@@ -27,6 +27,32 @@ const gear = (set, v) => { const a = set.a ?? 1.9, b = set.b ?? 2.5, m = clamp((
 export function loco(r, set, ph, v, x = {}) {
   const kl = legK(r), [A, Z, m] = gear(set, v), one = (n, o) => { const c = CL[n]; sample(c, ph * c.n / c.fps, o); return strd(n, v / (c.v * kl)); };
   let s = 1; if (m <= 0) s = one(A, B1); else if (m >= 1) s = one(Z, B1); else { const s1 = one(A, B1), s2 = one(Z, B2), e = m * m * (3 - 2 * m); for (let i = 0; i < NC; i++) B1[i] = lerp(B1[i], B2[i], e); s = lerp(s1, s2, e); }
-  { const T = tracks(B1, kl, s, { ry: ryOf(r), ...x }), w = lerp(.034, .020, m); T.ftL[0].v[0] += w; T.ftR[0].v[0] -= w; return T; } }   // 步寬：兩腳不要踩成一條線
+  const T = tracks(B1, kl, s, { ry: ryOf(r), ...x });
+  // 第二段混合的起點仍是跑步，不能突然套用走路步寬。
+  const w = A === set.walk ? lerp(.034, .020, m) : .020;
+  if (set.walk === 'w_boy') {
+    // 阿掌的原步態會抬下巴，跑步又偏向一邊看。保留步伐裡的轉肩，目光收回前方。
+    const walk = 1 - ss(set.a ?? 1.9, set.b ?? 2.7, v), run = (1 - walk) * (1 - ss(4.3, 5.2, v));
+    // 後腳跟先提，前腳掌繼續承重。騰出的腳再越過支撐腳。
+    for (const side of ['ftL', 'ftR']) {
+      const foot = T[side][0].v, u = side === 'ftL' ? ph : (ph + .5) % 1;
+      foot[4] += 19 * walk * ss(.2, .47, u) * (1 - ss(.47, .6, u));
+      foot[1] += .029 * kl * walk * ss(.61, .78, u) * (1 - ss(.82, .98, u));
+    }
+    const h = T.head[0].v, sp = T.spine[0].v;
+    sp[1] += 1.6 * walk;
+    h[0] += walk - 5 * run;
+    h[1] += 5.8 * walk;
+    h[2] -= 1.2 * walk;
+    // 慢走的手肘收在身側，不隨胸口抬高。保留原本手指及手腕的旋轉。
+    for (const side of ['hL', 'hR']) {
+      const hand = T[side][0].v, a = side === 'hL' ? .04 : .02;
+      hand[1] -= (hand[1] + .45 * kl) * .34 * walk;
+      hand[2] -= (hand[2] - a * kl) * .29 * walk;
+    }
+  }
+  T.ftL[0].v[0] += w; T.ftR[0].v[0] -= w;
+  return T;
+}
 /** 每秒走幾個週期：踩地的腳跟地面同速 */
 export function cadence(r, set, v) { const kl = legK(r), [A, Z, m] = gear(set, v), one = n => { const c = CL[n], q = v / (c.v * kl); return q / strd(n, q) * c.fps / c.n; }, e = m * m * (3 - 2 * m); return m <= 0 ? one(A) : m >= 1 ? one(Z) : lerp(one(A), one(Z), e); }
