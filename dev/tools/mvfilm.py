@@ -1,7 +1,7 @@
 """把招式一格一格拍下來（含收拳的另一隻手）：python3 mvfilm.py 誰 out 角度 格數 lb 名稱[:t0:t1] ..."""
 import sys; from shot import *
 async def main():
-    who,outp,ang,N,lb=sys.argv[1],sys.argv[2],float(sys.argv[3]),int(sys.argv[4]),int(sys.argv[5]); st='3' if who in('t1','t2') else '8' if who in('f2','t3','g2') else '9' if who in('f3','he') else '7'
+    who,outp,ang,N,lb=sys.argv[1],sys.argv[2],float(sys.argv[3]),int(sys.argv[4]),int(sys.argv[5]); st='5' if who in ('g1',) else '3' if who in('t1','t2') else '8' if who in('f2','t3','g2') else '9' if who in('f3','he') else '7'
     async with B(f'game.html?test=1&st={st}&pr=1',w=int(__import__("os").environ.get("W","230")),h=int(__import__("os").environ.get("H","300"))) as b:
         await b.ev("()=>{ E.auto=()=>{}; document.querySelector('#ui').style.display='none'; MOOD_?.(); }".replace("MOOD_?.();","")); L=[]
         for m in sys.argv[6:]:

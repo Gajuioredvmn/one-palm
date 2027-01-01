@@ -2,7 +2,8 @@
 import sys,pickle,numpy as np
 from PIL import Image
 out=sys.argv[1]; c=np.array(list(map(float,sys.argv[2:5]))); sz=float(sys.argv[5]); A=list(map(float,sys.argv[6].split(',')))
-d=pickle.load(open('b/master_5.pkl','rb')); w=d['parts'][0]; P=w['P']-c; T=w['T']; uv=w['uv']; b=np.asarray(Image.open('web/assets/master_wb.webp').convert('RGB'),float); H,W=b.shape[:2]; N=460; R=[]
+import os
+d=pickle.load(open(os.environ.get('PKL','b/master_5.pkl'),'rb')); w=d['parts'][int(os.environ.get('PT','0'))]; print([(p['name'],len(p['P'])) for p in d['parts']]); P=w['P']-c; T=w['T']; uv=w['uv']; b=np.asarray(Image.open(os.environ.get('TX','web/assets/master_wb.webp')).convert('RGB'),float); H,W=b.shape[:2]; N=460; R=[]
 for a in A:
     a=np.radians(a); r=np.array([np.cos(a),0,-np.sin(a)]); f=np.array([np.sin(a),0,np.cos(a)]); X=(P@r/sz*.5+.5)*N; Y=(.5-P[:,1]/sz*.5)*N; Z=P@f
     I=np.zeros((N,N,3)); ZB=np.full((N,N),-9.)

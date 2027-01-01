@@ -1,0 +1,2 @@
+import { load } from './opt.mjs'; import { sub, dot, cross, norm } from './js/m.js';
+for (const w of ['hero', 'foe']) { const r = load(w), j = k => r.jp[r.ix[k]]; for (const s of 'LR') { const h = r.h[s], t = s === 'R' ? cross(h.f, h.n) : cross(h.n, h.f), loc = p => { const d = sub(p, j('hand' + s)); return [dot(d, h.f), dot(d, h.n), dot(d, t)].map(x => x.toFixed(3)).join(' '); }; for (const k of ['f11', 'f12', 'f13', 'f21', 'f22', 'f23', 'f31', 'f51']) console.log(w, k + s, loc(j(k + s))); } }

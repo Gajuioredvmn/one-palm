@@ -4,7 +4,7 @@ import os,json,time,asyncio,sys; from shot import *
 from play import AUTOJS
 from PIL import ImageDraw,ImageFont
 F=ImageFont.truetype('/home/claude/fonts/wk.ttf',14); D=os.environ.get('FD','/tmp/fs'); os.makedirs(D,exist_ok=True)
-RUN="""async(q)=>{ const im=[]; if(q.js) await (new (Object.getPrototypeOf(async function(){}).constructor)(q.js))(); const dt=q.dt||1/60, N=Math.max(1,Math.round((q.gap||.1)/dt)); let t=0; const ea=q.each?new Function('t',q.each):null, cf=typeof q.cam==='string'&&q.cam!=='game'?new Function('t','return '+q.cam):null;
+RUN="""async(q)=>{ const im=[]; if(q.js) await (new (Object.getPrototypeOf(async function(){}).constructor)(q.js))(); const dt=q.dt||1/60, N=Math.max(1,Math.round(((q.gapjs?(0,eval)(q.gapjs):q.gap)||.1)/dt)); let t=0; const ea=q.each?new Function('t',q.each):null, cf=typeof q.cam==='string'&&q.cam!=='game'?new Function('t','return '+q.cam):null;
  if(q.cam&&q.cam!=='game'){ const vv=()=>{ const a=cf?cf(t):q.cam; return {p:[a[0],a[1],a[2]],t:[a[3],a[4],a[5]],f:a[6]||50,dof:0}; }; G.view=vv; G.vo={k:0}; G.camS=null; G.cutT=0; E.nor=1; tick(1/2000); }
  for(let k=0;k<(q.n??1);k++){ if(k||q.pre){ const M=k?N:Math.round(q.pre/dt); E.nor=1; for(let i=0;i<M;i++){ if(ea) ea(t); tick(dt); t+=dt; if(i%6===0) await new Promise(r=>setTimeout(r,0)); if(E.err) return {im,e:String(E.err.stack).slice(0,900)}; } }
   E.nor=0; tick(1/2000); E.nor=1; im.push([t.toFixed(2),q.ui?await window.SHOT_():document.querySelector('#c').toDataURL('image/jpeg',.9)]); }

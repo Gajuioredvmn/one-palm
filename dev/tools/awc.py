@@ -1,0 +1,13 @@
+"""量每個人前臂在手腕前面那一段的膚色，寫進 {人}.json extra.awc"""
+import os,sys,json; os.environ.setdefault("WEB","/home/claude/wx/web3"); from shot import *
+from play import AUTOJS
+JS="""async(who)=>{ const p=E.pw[who]; if(!p) return null; const C=p.C,G=C.geos.wear,H=C.geos.hand; if(!G||!H||C.geos.skin) return 'x'; const r=C.rig, L=C.M; const img=src=>new Promise(q=>{ const i=new Image(); i.onload=()=>{ const c=document.createElement('canvas'); c.width=i.width; c.height=i.height; const x=c.getContext('2d'); x.drawImage(i,0,0); q([x.getImageData(0,0,i.width,i.height).data,i.width,i.height]); }; i.src=src; }); const [b,W,Hh]=await img('assets/'+(who==='old'?'master':who)+'_wb.webp'),[n,W2,H2]=await img('assets/'+(who==='old'?'master':who)+'_wn.webp'); const P=G.attributes.position.array, U=(G.attributes.uv).array, us=G.attributes.uv.normalized? (G.attributes.uv.array instanceof Uint16Array?65535:1):1, S=[]; const HP=H.attributes.position.array; const hs=C.skn.value, ws=C.wt.value;
+ for(const s of 'LR'){ const A=r.jp[r.ix['larm'+s]],B=r.jp[r.ix['hand'+s]],Ln=Math.hypot(B[0]-A[0],B[1]-A[1],B[2]-A[2]),u=[0,1,2].map(i=>(B[i]-A[i])/Ln),sg=Math.sign(B[0]),T=(Q,i)=>{ const v=[Q[i*3]-A[0],Q[i*3+1]-A[1],Q[i*3+2]-A[2]],t=v[0]*u[0]+v[1]*u[1]+v[2]*u[2]; return [t,Math.sqrt(Math.max(0,v[0]*v[0]+v[1]*v[1]+v[2]*v[2]-t*t))]; }; let t0=9; for(let i=0;i<HP.length/3;i++) if(Math.sign(HP[i*3])===sg) t0=Math.min(t0,T(HP,i)[0]); for(let i=0;i<P.length/3;i++){ if(Math.sign(P[i*3])!==sg) continue; const [t,rr]=T(P,i); if(t<t0-.045||t>t0+.004||rr>.045) continue; const x=Math.min(W2-1,Math.max(0,Math.floor((U[i*2]/us%1)*W2))),y=Math.min(H2-1,Math.max(0,Math.floor((U[i*2+1]/us%1)*H2))); if(n[(y*W2+x)*4+2]<230) continue; const x1=Math.floor((U[i*2]/us%1)*W),y1=Math.floor((U[i*2+1]/us%1)*Hh),k=(y1*W+x1)*4; S.push([b[k],b[k+1],b[k+2]]); } }
+ if(S.length<6) return [who,S.length,'少',us]; const m=[0,1,2].map(j=>{ const a=S.map(q=>q[j]).sort((x,y)=>x-y); return a[a.length>>1]; }); const lin=m.map(x=>Math.pow(x/255,2.2)),sk=hs.w>.5?[hs.x*.88,hs.y*.94,hs.z*.89]:[ws.x,ws.y,ws.z]; return [who,S.length,m,lin.map((x,i)=>+(x*sk[i]).toFixed(4)),us]; }"""
+async def main():
+    async with B("game.html?test=1&st=1&pr=.3",w=200,h=300) as b:
+        await b.ev(AUTOJS); await b.ev("async()=>{ E.nor=1; for(let i=0;i<60;i++) tick(1/30); await need(4); await need(0); }")
+        for w in ('he','man','woman','chief','old','kid'):
+            r=await b.ev(JS,w); print(r)
+            if isinstance(r,list) and isinstance(r[2],list): f='web/assets/'+({'old':'master'}.get(w,w))+'.json'; d=json.load(open(f)); d['extra']['awc']=r[3]; json.dump(d,open(f,'w'),separators=(',',':'),ensure_ascii=False)
+asyncio.run(main())

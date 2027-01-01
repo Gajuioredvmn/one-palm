@@ -1,0 +1,5 @@
+import { shapes, blendShape, formProfile } from './dl/whh/package/src/baker.js'; import { solveForm } from './dl/whh/package/src/game.js'; import { frames, rotation } from './dl/whh/package/src/game-rig.js'; import fs from 'fs';
+const o = { blend: .25, age: -.2, shape: { length: 1.05, girth: .95, palmWidth: .99, tendons: 1.35, joints: .35, knuckles: 1.0, veins: .30, foldDepth: 1.1, tipTaper: .93, trim: -.6, film: 0 }, color: '#c99272', print: 'W-0032' };
+const shape = { ...blendShape(shapes.standard, o.blend, o.age), ...o.shape }, profile = formProfile(shape, { print: o.print, skin: o.color }), t0 = Date.now(), d = solveForm({ profile, side: 'right' });
+console.log('solved', (Date.now() - t0) / 1000, 's', Object.keys(d), Object.keys(d.poses), d.targets, d.poseWeights); const out = { bones: d.bones, parents: d.parents, w: d.poseWeights, targets: d.targets };
+for (const k of Object.keys(d.poses)) out[k] = frames(d, k).map(m => m.toArray()); fs.writeFileSync('b/fistpose.json', JSON.stringify(out)); console.log('ok', out.bones.length);

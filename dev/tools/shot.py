@@ -2,7 +2,7 @@
 import asyncio,base64,io,sys,os,http.server,threading,functools
 from playwright.async_api import async_playwright
 from PIL import Image
-def serve(port,d='/home/claude/wx/web'):
+def serve(port,d=os.environ.get('WEB') or '/home/claude/wx/web3'):
     class H(http.server.SimpleHTTPRequestHandler):
         def log_message(s,*a): pass
         def end_headers(s): s.send_header('Cache-Control','no-store'); super().end_headers()
@@ -13,7 +13,7 @@ class B:
         for _ in range(60):
             try: serve(s.port); break
             except OSError: s.port+=1
-        s.pw=await async_playwright().start(); s.b=await s.pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox','--use-angle=swiftshader','--use-gl=angle','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--disable-dev-shm-usage']); s.p=await s.b.new_page(viewport=dict(width=s.w,height=s.h)); s.err=[]
+        s.pw=await async_playwright().start(); s.b=await s.pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox','--use-angle=swiftshader','--use-gl=angle','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--disable-dev-shm-usage']); s.p=await s.b.new_page(viewport=dict(width=s.w,height=s.h),device_scale_factor=float(os.environ.get('DSF','1'))); s.err=[]
         s.p.on('console',lambda m:(m.type in('error','warning') and 'GPU stall' not in m.text and 'swiftshader' not in m.text.lower()) and (s.err.append(m.text),print('CON',m.text[:1500]))); s.p.on('pageerror',lambda e:(s.err.append(str(e)),print('ERR',str(e)[:1500]))); await s.p.goto(f'http://127.0.0.1:{s.port}/{s.page}'); await s.p.wait_for_function('window.ready',timeout=60000); return s
     async def __aexit__(s,*a): await s.b.close(); await s.pw.stop()
     async def ev(s,js,*a): return await s.p.evaluate(js,*a)

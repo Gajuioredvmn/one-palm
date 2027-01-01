@@ -1,0 +1,1 @@
+cd /home/claude/wx; PRE="E.chT=3.2; let t0=0,ph=0; Object.defineProperty(B,'hu',{configurable:true,get(){ if(B.hold&&!ph) t0=G.rt; ph=B.hold; return B.hold?Math.min(1,(G.rt-t0)/.95):0; },set(){}});" WEB=/home/claude/wx/web3 W=300 H=620 COLS=${3:-13} STOP=1 HOLD=.6 timeout 280 python3 scenefilm.py 0 $1 ${4:-.45} r/s0.jpg $2 2>&1 | grep -v CON | head -1 | cut -c1-200

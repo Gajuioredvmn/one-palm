@@ -1,0 +1,1 @@
+cd /home/claude/wx; python3 graft.py > r/g1.log 2>&1 && python3 graft.py hands > r/g2.log 2>&1 && python3 pack.py b/boy_g.pkl boy > r/g3.log 2>&1; grep -h "Error\|line \|脖子\|腳踝\|手腕 縫\|KB\|皮膚點" r/g1.log r/g2.log r/g3.log

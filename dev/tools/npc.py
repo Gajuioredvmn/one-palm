@@ -1,8 +1,8 @@
 """不打鬥的人（村民、小時候的主角、老人）：整個模型換到遊戲骨架上。WHO=he python3 npc.py"""
 import os,pickle,json,sys; import numpy as np, glb, mh; from cc import vn; from PIL import Image; from scipy.sparse import coo_matrix; from scipy.spatial import cKDTree
-WHO=os.environ['WHO']; CF=dict(he=dict(s=.93),chief=dict(s=.94),man=dict(s=.97),woman=dict(s=.91),kid=dict(s=.70),master=dict(s=1.0))[WHO]
+WHO=os.environ['WHO']; SRC=os.environ.get('SRC',WHO); CF=dict(mey=dict(s=float(os.environ.get('S','.968'))),he=dict(s=.93),chief=dict(s=.94),man=dict(s=.97),woman=dict(s=.91),kid=dict(s=.70),master=dict(s=1.0))[WHO]
 b=mh.build([('macrodetails/asian-male-young',1),('macrodetails/universal-male-young-averagemuscle-averageweight',1)],1.75); IX=mh.NAMES.index; BJ=b['jp']; N_=len(mh.NAMES)
-Jm,acc,img=glb.load(f'mc/{WHO}_rig.glb'); pr=Jm['meshes'][0]['primitives'][0]; at=pr['attributes']; sk=Jm['skins'][0]; nm=[Jm['nodes'][j]['name'] for j in sk['joints']]; IB=acc(sk['inverseBindMatrices']).reshape(-1,4,4); mj={m:np.linalg.inv(IB[k].T)[:3,3] for k,m in enumerate(nm)}
+Jm,acc,img=glb.load(f'mc/{SRC}_rig.glb'); pr=Jm['meshes'][0]['primitives'][0]; at=pr['attributes']; sk=Jm['skins'][0]; nm=[Jm['nodes'][j]['name'] for j in sk['joints']]; IB=acc(sk['inverseBindMatrices']).reshape(-1,4,4); mj={m:np.linalg.inv(IB[k].T)[:3,3] for k,m in enumerate(nm)}
 P=acc(at['POSITION']).astype(float); UV=acc(at['TEXCOORD_0']).astype(float); T=acc(pr['indices']).reshape(-1,3).astype(int); ji=acc(at['JOINTS_0']).astype(int); jw=acc(at['WEIGHTS_0']).astype(float); MW=np.zeros((len(P),len(nm))); [np.add.at(MW,(np.arange(len(P)),ji[:,k]),jw[:,k]) for k in range(4)]; MW/=MW.sum(1,keepdims=True); M=nm.index
 print(WHO,'高',np.ptp(P[:,1]).round(3),nm)
 H=P[:,1].max(); K=mj['Hips'][1]/BJ[IX('pelvis')][1]; jp=np.zeros((N_,3))

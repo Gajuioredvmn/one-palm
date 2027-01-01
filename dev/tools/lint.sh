@@ -1,0 +1,1 @@
+rm -rf /tmp/lint/s; mkdir -p /tmp/lint/s; for f in /home/claude/wx/js/*.js; do case $f in *bak*|*/t_*|*/mkhand.js) ;; *) cp $f /tmp/lint/s/;; esac; done; cd /tmp/lint; npx eslint s 2>&1 | grep -v "^$\|sessionStorage\|PointerEvent\|'B' is not" | head -20

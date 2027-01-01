@@ -1,0 +1,3 @@
+cd /home/claude/wx; python3 masterhair.py && python3 pack.py b/master_5.pkl master 2>&1 | tail -1; bash re.sh >/tmp/re.log 2>&1; for i in $(seq 60); do grep -q 好了 r/fsrv.log && break; sleep 3; done; HAT=0 DD=.95 FV=24 HY=.02 SZ=600,800 COLS=4 timeout 300 python3 ptr.py p4 old 0,35,90,180 | tail -1;  HAT=${1:-0} DD=3.0 HY=-.72 FV=36 COLS=4 SZ=420,560 timeout 300 python3 ptr.py p5 old 20,100,180 | tail -1; python3 -c "
+from PIL import Image
+a=Image.open('/home/claude/wx/r/p4.jpg'); b=Image.open('/home/claude/wx/r/p5.jpg'); S=Image.new('RGB',(2400,1600)); S.paste(a,(0,0)); S.paste(b.resize((1800,800)),(0,800)); S.save('/home/claude/wx/r/p3.jpg')"

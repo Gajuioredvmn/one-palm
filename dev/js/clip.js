@@ -9,7 +9,7 @@ const YB = new Float32Array(NC), YD = new Float32Array(NC), B1 = new Float32Arra
 export function tracks(b, kl = 1, str = 1, x = {}) {
   if (x.mir) b = mirr(b); if (x.dn > .001) { const o = YD; o.set(b); o[1] = Math.max(.42, o[1] - x.dn); b = o; } if (x.yk !== undefined && x.yk !== 1) { const o = YB; o.set(b); const y0 = .93, up = Math.max(0, o[1] - y0), c = up * (1 - x.yk); o[1] -= c; o[41] = Math.max(0, o[41] - c); o[48] = Math.max(0, o[48] - c); b = o; } 
   const T = {}; let o = 0; for (const [k, n] of KS) { const v = new Array(k[0] === 'h' && k.length === 2 ? 13 : n); for (let i = 0; i < n; i++) v[i] = b[o + i]; o += n; if (k === 'hL' || k === 'hR') { v[12] = 0; const s = k === 'hL' ? 1 : -1; if (x.wide) v[0] += s * x.wide * clamp((-v[1] - .15) / .2); if (kl !== 1) { v[0] *= kl; v[1] *= kl; v[2] *= kl; } } if (k === 'root') { v[0] *= kl; v[1] = v[1] * kl + (x.ry || 0); v[2] *= kl * str; } if (k[0] === 'f') { v[0] *= kl; v[1] *= kl * lerp(1, str, .7); v[2] *= kl * str; } T[k] = [{ t: 0, v }]; }
-  T.fL = [{ t: 0, v: [...F0[x.fL || 'rel']] }]; T.fR = [{ t: 0, v: [...F0[x.fR || 'rel']] }]; return T; }
+  T.fL = [{ t: 0, v: [...(Array.isArray(x.fL) ? x.fL : F0[x.fL || 'rel'])] }]; T.fR = [{ t: 0, v: [...(Array.isArray(x.fR) ? x.fR : F0[x.fR || 'rel'])] }]; return T; }
 export const legK = r => r.kl ??= (r.jp[r.ix.thighL][1] - r.jp[r.ix.footL][1]) / LEG;
 /** 播一段：t 秒 */
 // 骨盆高度的差：每個人髖部的長相不一樣

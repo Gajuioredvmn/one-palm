@@ -4,11 +4,12 @@ export const angD = (a, b) => ((b - a + 180) % 360 + 360) % 360 - 180, fwd = y =
 const add4 = (a, b) => a ? a.map((x, i) => x + b[i]) : b;
 export const rotY = (y, v) => { const s = Math.sin(y * D), c = Math.cos(y * D); return [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c]; };
 // 另一隻手：握拳收在腰邊，拳心朝上、手肘往後（馬步收拳）
-const WAIST = [.202, -.185, .058, -.06, .04, 1, -.16, 1, -.04, .06, -.16, -1, 0], FISTL = [.7, .95, 1, 1, 1, .8];
+const WAIST = window.WAIST_ = [.206, -.190, -.050, -.05, .06, 1, -.16, 1, -.04, .06, -.16, -1, 0], FISTL = [.7, .95, 1, 1, 1, .8];
 const BACK = [.050, -.300, -.172, -.93, -.20, -.06, -.05, .1, -1, 1, -.1, -.55, 0];   // 左手背在後腰
 const OWN = [['pelvis', 'spine2', .112], ['spine2', 'spine3', .116], ['spine3', 'neck', .085], ['head', 'head', .092], ['thighL', 'shinL', .064], ['thighR', 'shinR', .064], ['shinL', 'footL', .046], ['shinR', 'footR', .046]];
 const BODY = [['pelvis', 'spine2', .135], ['spine2', 'spine3', .145], ['spine3', 'head', .10], ['head', 'head', .125], ['uarmL', 'larmL', .058], ['larmL', 'handL', .046], ['thighL', 'shinL', .085], ['thighR', 'shinR', .085], ['shinL', 'footL', .06], ['shinR', 'footR', .06], ['uarmR', 'uarmR', .07]], BODYP = BODY.filter(q => q[0] !== 'larmL' && q[0] !== 'uarmR' && q[0] !== 'uarmL');
 const PLT = [...OWN, ['neck', 'top', .108], ['uarmL', 'uarmR', .085], ['spine3', 'neck', .12]];
+const SHO = [-.23, .131, .338, .298, .913, .278, .929, -.212, -.3, -.602, -.784, .15];   // 刀背擱在右肩上
 const RUNF = [.62, .66, .72, .76, .78, .02];   // 跑步時手半握
 // 兩腳交叉的動作：哪一隻從前面過（事先每一段兩種都試過，挑不會互相穿的那一種）
 const LXS = { h_drunk: -1, h_turn: -1, h_spin: -1, k_roll: 1, h_droll: 1 }; if (typeof window !== 'undefined') window.LXS = LXS;
@@ -64,7 +65,9 @@ export class Pawn {
     this.solve(d); this.po = [d, wind];
   }
   // 全部人都擺好、互相讓開之後，才輪到衣服和表情
-  post() { const q = this.po; if (!q) return; this.po = null; if (this.on && this.C.group.visible) { alive(this, q[0]); this.C.face.step(q[0]); if (q[1]) this.clothStep(q[0], q[1]); } }
+  /** 飛石手：一顆石頭往上拋、接住 */
+  toss(d) { const m = this.m, on = this.C.key === 'g3' && !this.ovr && this.C.group.visible && m && (m.n === 'e_g3' || m.n === 'c_g3'), s = this.stn; if (!on) { if (s) s.visible = false; return; } const S = this.stn ||= (() => { const o = prop('stone', { r: .038 }); this.C.group.add(o); return o; })(); S.visible = true; const h = this.palmAt('R'), i = this.r.ix.handR, n = qr(this.r.Q[i], this.r.h.R.n), b = add(h, mul(n, .034)); this.sq_ = (this.sq_ || 0) + Math.max(0, d) * 7; let p = b; if (m.n === 'e_g3') { const u = (m.t % 1.5) / 1.5, a = .30, e = .86; if (u > a && u < e) { const k = (u - a) / (e - a), T = (e - a) * 1.5; this.s0_ ||= b; p = [lerp(this.s0_[0], b[0], k), lerp(this.s0_[1], b[1], k) + .5 * 9.8 * T * T * k * (1 - k) * .62, lerp(this.s0_[2], b[2], k)]; } else this.s0_ = b; } place(S, p, qa([.4, .8, .45], p === b ? .6 : this.sq_)); }
+  post() { const q = this.po; if (!q) return; this.po = null; if (this.C.key === 'g3') this.toss(q[0]); if (this.on && this.C.group.visible) { alive(this, q[0]); this.C.face.step(q[0]); if (q[1]) this.clothStep(q[0], q[1]); } }
   // 整個人平移（踩住的腳留在原地）
   shift(dx, dz) {
     const r = this.r, P = r.P, ix = r.ix, keep = {}; let need = 0; for (const s of 'LR') if (this.ft_?.[s].on) { const f = P[ix['foot' + s]], h = P[ix['thigh' + s]], mx = (r.h[s].la + r.h[s].lb) * .994, hz = Math.hypot(h[0] + dx - f[0], h[2] + dz - f[2]); if (hz > mx * .97) continue; const e = h[1] - f[1] - Math.sqrt(mx * mx - hz * hz); if (e > .14) continue; keep[s] = [...f]; need = Math.max(need, e); }
@@ -73,6 +76,7 @@ export class Pawn {
   clothStep(d, wind) { const g = this.pelvis(); this.C.cloth.step(d, wind, this.flr ?? surfH(g[0], g[2]), this.near === 0 ? 1 / 120 : 1 / 200); }
   solve(d) { this.dh_ = d;
     const r = this.r, m = this.m; let T, x = this.x; const pa = POSE.act(this), du = !pa && POSE.duo(this); if (m) { if (du) { const D_ = Math.max(0, d), f_ = this.C.face, tk = f_ && (f_.tk > 0 || f_.lv) ? 1 : 0; this.tg = clamp((this.tg || 0) + (tk ? D_ * 1.9 : -D_ * .9)); this.bt = (this.bt ?? Math.random() * 9) + D_; T = CL.clipT(r, du[0], this.bt % CL.dur(du[0]), { ...x, mir: false }); if (this.tg > .01) T = POSE.mixT(T, CL.clipT(r, du[1], this.bt % CL.dur(du[1]), { ...x, mir: false }), ss(0, 1, this.tg)); } else if (pa && pa[1]) { const n_ = pa[1]; this.bt = ((this.bt ?? Math.random() * 9) + Math.max(0, d)) % CL.dur(n_); T = CL.clipT(r, n_, this.bt, { ...x, mir: false }); } else T = CL.clipT(r, m.n, m.t, { ...x, mir: m.mir }); } else { this.ph += Math.max(0, d) * CL.cadence(r, this.set, Math.max(.35, this.v)); T = CL.loco(r, this.set, this.ph % 1, Math.max(.35, this.v), x); { const k = clamp((this.v - 1.7) / 1.2); if (k > 0) { const f = clamp((this.v - 4.2) / 1.2), LN = window.LN_ || [4.5, 3, 2, 7]; T.root[0].v[4] += k * (LN[0] + LN[1] * f); T.spine[0].v[1] += k * LN[2]; T.head[0].v[1] += k * (LN[3] + LN[1] * -.6 * f); }   /* 跑步：身體往前傾，眼睛看前面，下巴不要抬起來 */ if (k > 0) for (const h of ['fL', 'fR']) if (x[h] === 'rel') { const v = T[h][0].v; for (let i = 0; i < 6; i++) v[i] = lerp(v[i], RUNF[i], k); } } this.O = { p: this.p, yaw: this.yaw }; if (this.ln) { const v = T.root[0].v; v[4] += this.ln[0]; v[5] += this.ln[1]; } }
+    /* 刀扛在肩上走 */ if (!m && this.w && this.w.sho && this.w.k === 'dao') { const k = clamp((2.6 - this.v) / .6); if (k > 0) T.hR = [{ t: 0, v: [...T.hR[0].v.slice(0, 12).map((q, i) => lerp(q, SHO[i], k)), 0] }]; }
     if (this.pre) this.pre(this, d); const fx = { dt: d, ...(this.fxA || {}) }; if (!m) fx.dyk = 0; if (m && m.air) fx.air = 1 - m.air;
     // 左手背到後腰
     this.lb += clamp(this.lbT - this.lb, -Math.max(0, d) * 6, Math.max(0, d) * 5); if (d < 0) this.lb = this.lbT; if (this.lb > .001) { const v = T.hL[0].v, k = ss(0, 1, this.lb), W_ = this.back ? BACK : WAIST; T.hL = [{ t: 0, v: v.map((q, i) => lerp(q, W_[i], k)) }]; if (!this.back && T.fL) T.fL = [{ t: 0, v: T.fL[0].v.map((q, i) => lerp(q, FISTL[i], k)) }]; for (const i of [3, 6, 9]) { const l = Math.hypot(T.hL[0].v[i], T.hL[0].v[i + 1], T.hL[0].v[i + 2]) || 1; for (let j = 0; j < 3; j++) T.hL[0].v[i + j] /= l; } }

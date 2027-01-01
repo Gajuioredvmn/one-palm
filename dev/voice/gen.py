@@ -24,7 +24,7 @@ for n,o in enumerate(O):
     k=o['w']; R=ref(k); L=len(re.sub(r'[^\u4e00-\u9fff]','',o['say'])); best=None
     if k not in RP: a,s0=sf.read(R); RP[k]=pit(a,s0)
     for sd in (1,2,3):
-        w,sr,s=gen(m,f"({o['sty']}){o['say']}",seed=(sd+SO)*100+n,ref=R,steps=8,retry_badcase=False,max_len=max(60,int(L*7+45))); w=trim(w,sr); d=len(w)/sr; x=pit(w,sr); cps=L/max(.1,d); loud=any(q in o['sty'] for q in('喊','叫','吼','大笑','喝','哭')); pr=x/max(1,RP[k]) if x else 1; bad=(0 if .9<cps<8.5 else 2)+max(0,pr-(1.95 if loud else 1.42))+max(0,.62-pr)+(1 if np.abs(w).max()<.03 else 0)
+        w,sr,s=gen(m,f"({o['sty']}){o['say']}",seed=(sd+SO)*100+n,ref=R,steps=8,retry_badcase=False,max_len=max(60,int(L*7+45))); w=trim(w,sr); d=len(w)/sr; x=pit(w,sr); cps=L/max(.1,d); loud=any(q in o['sty'] for q in('喊','叫','吼','大笑','喝','哭')); pr=x/max(1,RP[k]) if x else 1; bad=(0 if .9<cps<8.5 else 2)+max(0,pr-(1.5 if k in ('瘦猴','說書的','壯漢') and loud else 1.28 if k in ('瘦猴','說書的','壯漢') else 1.95 if loud else 1.42))+max(0,.62-pr)+(1 if np.abs(w).max()<.03 else 0)
         if best is None or bad<best[0]: best=(bad,w,d,x)
         if bad==0: break
     slim(); sf.write(f,best[1],sr); tot+=best[2]; print(n,k,o['t'][:14],'%.1f秒 音高%.0f/%.0f 壞%.1f 試%d 花%.0f  累計%.0f秒/%.0f分'%(best[2],best[3],RP[k],best[0],sd,s,tot,(time.time()-T0)/60),flush=True)
