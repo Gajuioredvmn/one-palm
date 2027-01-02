@@ -39,10 +39,55 @@ export class Gfx {
           if(m0>.02){ float a0=dot(min(texture(tC,u+ex).rgb,vec3(2.)),w3),a1=dot(min(texture(tC,u-ex).rgb,vec3(2.)),w3),b0=dot(min(texture(tC,u+ey).rgb,vec3(2.)),w3),b1=dot(min(texture(tC,u-ey).rgb,vec3(2.)),w3); float lap=abs(lz(u+ex)+lz(u-ex)-2.*zc)+abs(lz(u+ey)+lz(u-ey)-2.*zc);
             float inn=max(smoothstep(.20,.80,(abs(a0-a1)+abs(b0-b1))/(a0+a1+b0+b1+.14)*2.2)*.75,smoothstep(.028,.10,lap)*.9)*mn; float lt=l0+(n1*.6+n2*.4-.5)*.16; kc=smoothstep(.56,.44,lt)*.13+smoothstep(.40,.27,lt)*.30+smoothstep(.24,.12,lt)*.47; kc=max(kc,inn*(.55+.6*n2)); }
           // ---- 立體：每一塊身體有自己的濃淡（受光留白、背光上墨、邊上留一點反光），塊跟塊之間有線、有壓在一起的暗 ----
-          float skn=0.; if(m0>.02){ ivec2 sz=textureSize(tM,0),ip=ivec2(u*vec2(sz)); vec4 g0=texelFetch(tM,ip,0); vec3 N0=oD(g0.ba),V0=normalize(vec3(cam-wP(u))); float id0=floor(g0.g*255.+.5); vec3 rt=normalize(cross(vec3(0.,1.,0.),V0)),upv=cross(V0,rt); float sd=dot(inkL.xyz,rt)<0.?-1.:1.; vec3 L0=normalize(rt*.62*sd+upv*.66+V0*.30);
+          float skn=0.,palm=0.,portrait=0.,bare=0.,lightInk=0.,rimInk=0.; if(m0>.02){ ivec2 sz=textureSize(tM,0),ip=ivec2(u*vec2(sz)); vec4 g0=texelFetch(tM,ip,0); vec3 N0=oD(g0.ba),V0=normalize(vec3(cam-wP(u))); float id0=floor(g0.g*255.+.5); vec3 rt=normalize(cross(vec3(0.,1.,0.),V0)),upv=cross(V0,rt); float sd=dot(inkL.xyz,rt)<0.?-1.:1.; vec3 L0=normalize(rt*.62*sd+upv*.66+V0*.30);
             float nz=(n1*.6+n2*.4-.5),nl=dot(N0,L0)+nz*.30,fr=1.-max(dot(N0,V0),0.); float w1=smoothstep(.46,.20,nl)*.17,w2=smoothstep(.14,-.12,nl)*.25,w3=smoothstep(-.26,-.62,nl)*.20; float ws=(w1+w2+w3)*(1.-.55*smoothstep(.60,.88,fr)*step(nl,.1)); float aoo=1.-texture(tA,u).r; ws+=smoothstep(.16,.62,aoo)*.34; float dk=smoothstep(.30,.75,kc); kc=mix(1.-(1.-kc)*(1.-ws),kc*(1.-.34*smoothstep(.20,.75,nl)),dk*step(ws,.18)); kc=max(kc,ws);
-            float wd=clamp(2.6/max(zc,.35),.75,2.4),ln=0.; for(int i=0;i<8;i++){ float a=float(i)*.7854; vec2 dd=vec2(cos(a),sin(a))*e1*wd*(.62+.75*n2); ivec2 iq=ivec2((u+dd)*vec2(sz)); vec4 g1=texelFetch(tM,iq,0); if(g1.r<.5) continue; float id1=floor(g1.g*255.+.5),nd=1.-dot(N0,oD(g1.ba)),dz=lz(u+dd)-zc,df=step(.5,abs(id1-id0)); float near=step(0.,dz); float ed=df*max(smoothstep(.10,.38,nd),smoothstep(.004,.014,abs(dz))); ed=max(ed,(1.-df)*max(smoothstep(.75,1.25,nd)*.55,smoothstep(.020,.045,abs(dz))*.9)); ln=max(ln,ed*mix(.45,1.,near)); } kc=max(kc,ln*(.74+.5*n2)); { float fl=floor(id0/64.),bp=mod(id0,64.); vec3 rs=texture(tC,u).rgb; float st=(rs.r-rs.b)/max(rs.r,.02); skn=fl>1.5?1.:fl>.5?smoothstep(.44,.60,st):0.; } }
-          vec3 pap=vec3(.930,.892,.795)*(.985+.03*fib),dkk=vec3(.060,.055,.060); vec3 pb=mix(dkk,pap,rw); pb=mix(pb,pap*(1.-.35*inkS.z),vg*.28); pb*=1.-vg*.10; vec3 pc=mix(mix(pap,vec3(.800,.640,.490)*(.97+.06*fib),skn*.42),dkk,clamp(kc,0.,.96)); vec3 r0=texture(tC,u).rgb; float rd=smoothstep(.40,.24,max(r0.g,r0.b)/max(r0.r,.001))*smoothstep(.012,.05,r0.r)*m0; pc=mix(pc,vec3(.62,.085,.045)*(.6+.8*l0),rd*.80);
+            // 手的遮罩來自手部網格。指節保留法線與皮膚紋理，不把同一根手指切成數段。
+            // skin 與 hand 共用 128 旗標。頭頸另讀原場景的眉眼、唇色和表情。
+            float bp=mod(id0,64.);
+            palm=step(127.5,id0)*step(19.5,bp);
+            bare=step(127.5,id0)*(1.-palm);
+            portrait=step(63.5,id0)*(1.-step(.5,abs(bp-4.)));
+            lightInk=dot(N0,L0);
+            rimInk=smoothstep(.55,.95,fr);
+            float wd=clamp(2.6/max(zc,.35),.75,2.4)*mix(1.,.47,palm),ln=0.; for(int i=0;i<8;i++){ float a=float(i)*.7854; vec2 dd=vec2(cos(a),sin(a))*e1*wd*(.62+.75*n2); ivec2 iq=ivec2((u+dd)*vec2(sz)); vec4 g1=texelFetch(tM,iq,0); if(g1.r<.5) continue; float id1=floor(g1.g*255.+.5),nd=1.-dot(N0,oD(g1.ba)),dz=lz(u+dd)-zc,df=step(.5,abs(id1-id0)); float near=step(0.,dz); float ed=df*max(smoothstep(.10,.38,nd),smoothstep(.004,.014,abs(dz)))*mix(1.,smoothstep(.002,.011,abs(dz)),palm); ed=max(ed,(1.-df)*max(smoothstep(.75,1.25,nd)*.55,smoothstep(.020,.045,abs(dz))*.9)); ln=max(ln,ed*mix(.45,1.,near)); } kc=max(kc,ln*(.74+.5*n2));
+            if(palm>.5){
+              float form=.34-.26*lightInk+.30*aoo+.18*(.52-l0);
+              float edge=.06*kc;
+              kc=clamp(form+edge+.32*ln-.075*rimInk+.038*(fib-.5),.045,.89);
+              ol*=.52;
+            } { float fl=floor(id0/64.); vec3 rs=texture(tC,u).rgb; float st=(rs.r-rs.b)/max(rs.r,.02); skn=fl>1.5?1.:fl>.5?smoothstep(.44,.60,st):0.; }
+            if(skn<.5 && bp<18. && bp!=4.){
+              float fold=.39-.32*lightInk+.32*aoo+.46*(.48-l0);
+              kc=mix(kc,clamp(max(fold,.80*ln),.025,.98),.54);
+              ol*=.78;
+            }
+          }
+          vec3 pap=vec3(.945,.912,.825)*(.985+.03*fib),dkk=vec3(.054,.052,.074);
+          vec3 pb=mix(dkk,pap,rw);
+          float mist=smoothstep(5.,29.,zc);
+          pb=mix(pb,pb*vec3(.87,.98,1.06)+vec3(.03,.046,.054),mist*.72);
+          pb=mix(pb,pap*(1.-.35*inkS.z),vg*.18); pb*=1.-vg*.09;
+          // 礦物色薄染。衣褶背光留花青，受光透紙，朱砂和原衣料色相仍可讀。
+          vec3 r0=texture(tC,u).rgb;
+          vec3 dye=clamp(c/max(dot(c,vec3(.30,.55,.15)),.08),.42,1.42);
+          float shade=clamp(.53-.47*lightInk,0.,1.);
+          vec3 cloth=mix(vec3(.97,.976,.92),vec3(.50,.69,.78),shade);
+          cloth*=mix(vec3(1.),dye,.48);
+          vec3 skin=mix(vec3(1.,.81,.62),vec3(.73,.39,.265),shade*.73);
+          vec3 wash=mix(cloth,skin,skn);
+          vec3 inkDark=mix(vec3(.044,.074,.117),vec3(.158,.076,.068),skn);
+          vec3 pc=mix(wash*(.96+.064*fib),inkDark,clamp(kc,0.,.98));
+          pc+=rimInk*(1.-kc)*vec3(.072,.059,.044);
+          float rd=(1.-smoothstep(.23,.53,max(r0.g,r0.b)/max(r0.r,.001)))*smoothstep(.012,.05,r0.r)*m0;
+          pc=mix(pc,vec3(.72,.123,.064)*(.62+.75*l0),rd*.83*(1.-max(palm,bare)));
+          if(max(portrait,bare)>.5){
+            // 保留眼白、瞳仁和口腔的明暗。斗笠、鬍鬚仍走原來的墨染。
+            vec3 pigment=pow(clamp(c,0.,1.),vec3(.53));
+            vec3 faceColor=mix(vec3(dot(pigment,w3)),pigment,.80);
+            faceColor=faceColor*vec3(1.04,1.,.97)+vec3(.026,.019,.018);
+            pc=mix(faceColor,pc,.14);
+            ol*=.67;
+          }
           vec3 pp=mix(pb,pc,m0); pp=mix(pp,dkk,clamp(ol*(.80+.5*n2),0.,1.)); if(inkS.y>.003){ float k=clamp(dot(pp/pap,vec3(.3,.5,.2)),0.,1.); k=smoothstep(.12,.80,k); vec3 iv=mix(pap*1.04,vec3(.040,.036,.042),k); float r2=smoothstep(.20,.42,pp.r-pp.g); iv=mix(iv,vec3(.78,.14,.07),r2); pp=mix(pp,iv,inkS.y); }
           if(ink.w>2.001){ float rv=clamp(3.-ink.w,0.,1.); float bd=floor(q.y*4.+(n1-.5)*.35),jj=h(vec2(bd,2.3)); float x=mod(bd,2.)<.5?q.x:1.-q.x; float e=x*.42+(3.-bd)*.13+jj*.05+(fib-.5)*.16+(n2-.5)*.05; pp=mix(pap,pp,1.-smoothstep(rv*1.28-.20,rv*1.28-.06,e)); } c=mix(c,pp,ink.x); }
         else if(ink.x>.003&&ink.w>1.5){ // 水墨：人用濃墨和輪廓線，地面留白只有淡墨

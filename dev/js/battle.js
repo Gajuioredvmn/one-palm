@@ -94,10 +94,14 @@ E.sepAll = d => {
 const trail = (u, T, mv, z) => run((function* () { const p = u.pw; let a = T.pw.zone(z); u.nt = 0; while (p.m && p.m.n === mv.n && p.m.t < mv.tc - .08 && !u.nt) { yield; if (u.nt || !p.m || p.m.n !== mv.n || p.m.t >= mv.tc - .08) break; const b = T.pw.zone(z), x = b[0] - a[0], y = b[2] - a[2], l = Math.hypot(x, y); if (l > .001 && l < .35) { const k = Math.min(1, E.d * 1.6 / l); slide(u, x * k, y * k); } a = b; } })());
 // 刀背的碰撞線比外衣窄，留衣料厚度。拳腳仍用原動捕容差。
 const hitMargin=(p,mv)=>p.w?.k==='dao' && !mv.sh && !mv.foot ? .038 : .12;
-const reach = (u, T, mv) => { const p = u.pw, w = p.w, S_ = segs(T), L = [...S_.T, ...S_.L], P = mv.foot ? [[p.bone('shin' + mv.foot), p.bone('toe' + mv.foot), .03]] : mv.sh ? [[p.bone('uarmL'), p.bone('uarmL'), .07], [p.bone('uarmR'), p.bone('uarmR'), .07]] : w && w.p ? [[w.k === 'pole' ? p.tip(-1) : p.tip(.2), p.tipE ? p.tipE() : p.tip(1), .012]] : [[p.bone('hand' + (mv.hand || 'R')), p.palmAt(mv.hand || 'R'), .03]];
+const reach = (u, T, mv, contact) => { const p = u.pw, w = p.w, S_ = segs(T), L = [...S_.T, ...S_.L], P = mv.foot ? [[p.bone('shin' + mv.foot), p.bone('toe' + mv.foot), .03]] : mv.sh ? [[p.bone('uarmL'), p.bone('uarmL'), .07], [p.bone('uarmR'), p.bone('uarmR'), .07]] : w && w.p ? [[w.k === 'pole' ? p.tip(-1) : p.tip(.2), p.tipE ? p.tipE() : p.tip(1), .012]] : [[p.bone('hand' + (mv.hand || 'R')), p.palmAt(mv.hand || 'R'), .03]];
   let gap = Infinity;
-  for (const [a, b, R] of P) for (const [c, d, Q] of L)
-    gap = Math.min(gap, ss2(a, b, c, d)[0] - R - Q);
+  for (const [a, b, R] of P) for (const [c, d, Q] of L) {
+    const [distance,edge]=ss2(a,b,c,d);
+    if(distance-R-Q>=gap) continue;
+    gap=distance-R-Q;
+    if(contact) contact.point=edge;
+  }
   return Math.max(0, gap);
 };
 // 動手前等旁邊的人讓開（最多等一下下）
@@ -389,23 +393,30 @@ function* backOff(u, T) { const p = u.pw, P = Pp(u); if (p.k==='old') { settle(u
 function* impact(u, T, zone, z, dir, q, mv, o = {}) {
   const p = u.pw, t = T.pw, d = fwd(dir), good = q >= 1.3 && !!++B.sc.hit, C = t.C, s = ST.POSE[zone] ? norm(ST.POSE[zone](d).n) : d; let dmg = (u.atk * 1.55 + 5) * q * (T.st.open ? 1.45 : 1) * (zone === 'back' ? 1.35 : 1) * (T.st.back ? 1.25 : 1) * (u.hero && u.st.fire ? 1.7 : 1) - T.def * .9; if (u.hero) u.st.fire = 0; const ef = u.hero && !B.o.tale && !o.sky ? effect(T.d, zone === 'ribL' || zone === 'ribR' ? 'rib' : zone.startsWith('shol') ? 'shol' : zone === 'back' ? '' : zone) : 0; dmg *= ef > 0 ? 1.42 : ef < 0 ? .66 : 1; dmg *= (.94 + RF() * .12) * edge() * (o.k || 1) * (o.brk ? .85 : 1) * (u.hero ? deft(z) * (B.o.tale ? 1 : ripe(u.mvk)) : 1); T.st.back = 0; const iron = T.d?.iron && !T.st.open && !o.sky; if (iron) dmg *= .14; dmg = Math.max(iron ? 1 : 4, Math.round(dmg)); const kill = T.hp - dmg <= 0 && !(T.d?.iron); const lv = kill || good ? 3 : q >= .9 ? 2 : 1;
   if (u.hero && T.side==='f') ringside(u,T,lv);
-  E.mark?.('打到 ' + zone + ' ' + mv.n, 2); const TP = [0, .056, .094, .17][lv], DP = [0, .016, .026, .038][lv] * (iron ? .25 : 1), c0 = t.zone(zone); G.hitP = c0; p.rate = 0; t.rate = 0; slow(.18, 60); const pre = p.pre; let k = 0, el = 0; const bone = p.k!=='old' && kill && good && zone === 'chest' && !T.boss; if (u.hero && !o.sky && !iron) impactShot(p,t,dir,zone,lv); else pressCam(p,t,c0,dir,lv,zone);
+  E.mark?.('打到 ' + zone + ' ' + mv.n, 2); const TP = [0, .081, .115, .157][lv], DP = [0, .016, .026, .038][lv] * (iron ? .25 : 1), c0 = t.zone(zone); G.hitP = c0; p.rate = 0; t.rate = 0; slow(.18, 60); const pre = p.pre; let k = 0, el = 0; const bone = p.k!=='old' && kill && good && zone === 'chest' && !T.boss; if (u.hero && !o.sky && !iron) impactShot(p,t,dir,zone,lv); else pressCam(p,t,c0,dir,lv,zone);
   snd.play('pak' + lv, [0, .95, 1.1, 1.2][lv], { wet: .5 }); snd.play('thump', .4 + .1 * lv, { rate: [0,1.14,.96,.81][lv], at:.022 }); if (iron) { snd.play('tok3', .9, { rate: .8 }); snd.play('steel', .3, { rate: .55 }); spark(c0, mul(d, -1), 14); } shake([0, .005, .009, .016][lv], .13); buzz(10 + lv * 9); if (kill && good && !bone) ink(.032, c0); for (let i = 0; i < 6 + lv * 3; i++) { const a = R() * 6.283; dust(c0, [Math.cos(a) * 1.7 - d[0] * .6, Math.sin(a) * 1.7, -d[2] * .6], .035 + R() * .05, .3, .32, { gr: 2.2, dr: 5 }); }
-  t.C.face.set(iron ? 'grit' : 'pain', 1, 55); const bend = zone === 'belly' ? [4, 8, 9] : zone === 'chest' ? [-2,-4,-5] : zone === 'back' ? [10, -4, -8] : zone.startsWith('rib') ? [9,zone==='ribR'?12:-12,6] : [-5,4,-5], hd = zone === 'face' ? [34, 0, 14] : zone === 'chin' ? [0, -38, 0] : zone.startsWith('shol') ? [0, 14, -16] : [0, 18, 0];
+  t.C.face.set(iron ? 'grit' : 'braceHit', 1, 48); const bend = zone === 'belly' ? [4, 8, 9] : zone === 'chest' ? [-2,-5,-6] : zone === 'back' ? [10, -4, -8] : zone.startsWith('rib') ? [9,zone==='ribR'?12:-12,6] : [-5,4,-5], hd = zone === 'face' ? [34, 0, 14] : zone === 'chin' ? [0, -38, 0] : zone.startsWith('shol') ? [0, 14, -16] : [0, 18, 0];
   p.pre = pw => { const cc = add(t.zone(zone), mul(s, DP * k * .9)); pw.palm = ST.palmFx(pw, zone, cc, dir, 1); pw.palm.rp = [0, -.02 * k, 0]; }; if (bone) { C.bn ||= bones(C); }
   const can = u.hero && good && !kill && !iron && !T.down && !o.sky && !o.free && !B.o.flat && (o.ch || 0) < 2 && S.qi > 0 && !(B.o.easy && S.hits < 4); let ch = 0; const TC = can ? Math.max(TP, .46) : TP; if (can) { B.inp = null; H.counter(1, '追'); }
   u.stk=1;
   while (el<TC) { el+=E.rd; k = 1 - Math.exp(-el / .032); const u_ = Math.min(1, el / TP); if (can && !ch && (B.inp === 'c' || E.auto && E.autoCounter && el > .14)) { ch = 1; H.counter(0); if (el > .16) break; } const neck=ss(.015,TP,el), weight=ss(.03,TP+.09,el), breath=ss(.15,.44,el);
-    if (el-E.rd<TP*.74 && el>=TP*.74 && !iron) t.C.face.set(zone==='belly'?'gasp':'pain',1,24);
+    if (el-E.rd<TP*.74 && el>=TP*.74 && !iron) t.C.face.set(zone==='belly'?'gasp':'expel',1,17);
     const load=(.55+.15*lv)*(iron?.14:1);
-    t.fxA = { bend: mul(bend, load*(k-.3*breath)), hd: mul(hd, load*neck), rp: [0,-.045*weight*load,-.035*weight*load] }; dent(C, t.zone(zone), s, DP * k); if (bone) xray(C, el / TP, c0); if (lv === 3 && u_ > .55 && !o.th) { o.th = 1; snd.play('pierce', .5); } yield { r: 0 }; }
+    // 肩先吃力，胸背與下盤稍後才跟上。肋掌帶轉身，腹掌收腹，胸掌仰身。
+    const side=zone.endsWith('L')?1:zone.endsWith('R')?-1:0;
+    const snap=load*k*(1-.55*breath);
+    t.fxA = { bend:mul(bend,load*(k-.3*breath)), hd:mul(hd,load*neck),
+      sp:[side*11*snap,0,-side*7*snap],
+      cl:(zone==='belly'?[4,9,4,9]:side?[6,side*7,6,-side*7]:[5,-6,5,-6]).map(v=>v*snap),
+      rp:[0,-.052*weight*load,-.036*weight*load] }; dent(C, t.zone(zone), s, DP * k); if (bone) xray(C, el / TP, c0); if (lv === 3 && u_ > .55 && !o.th) { o.th = 1; snd.play('pierce', .5); } yield { r: 0 }; }
   u.stk = 0; if (can) { H.counter(0); B.inp = null; } if (bone) xray(C, -1); p.rate = t.rate = 1; slow(lv === 3 ? .42 : lv === 2 ? .7 : .9, 40); if (lv > 1 && !(kill && foes().length <= 1)) run((function* () { yield { r: lv === 3 ? .62 : .34 }; if (G.tsT < .95) slow(1, 5); })()); p.pre = (pw) => { const m = pw.m; if (!m || m.n !== mv.n) { pw.pre = null; pw.palm = null; return; } const w = 1 - ss(.025, .235, m.t - mv.tc); pw.palm = w > .01 ? ST.palmFx(pw, zone, add(c0, mul(d, .05 + (m.t - mv.tc) * .4)), dir, w) : null; };
-  const recoil=t.fxA; run((function* () { for (let a = 0; a < .16; a += E.d) { dent(C, t.zone(zone), s, DP * (1 - a / .16)); const q_ = 1 - a / .16; if (t.fxA) t.fxA = { bend: mul(recoil.bend, q_), hd: mul(recoil.hd, q_), rp:mul(recoil.rp,q_) }; yield; } dent(C, null); t.fxA = null; })()); if (lv===3 && !iron) {
+  releaseLoad(t,.16,w=>dent(C,w?t.zone(zone):null,s,DP*w));
+  if (lv===3 && !iron) {
     // 掌風由接觸點透到背後，腳下的土沿受力方向掠走。
     const q=t.pelvis();
     puff(q[0],q[2],11,.28,[d[0]*2.3,d[2]*2.3],.39,.32);
     chips([q[0],surfH(q[0],q[2])+.05,q[2]],6,mul(d,2),[[.21,.17,.11],[.11,.09,.065]],.62);
-    gust({ p: sub(c0, mul(d, .1)), d, v: 22, r: .45, w: .35, life: .3, rad: .6 }); snd.play('boom', .5, { rate: 1.2 }); G.blur = { t: 0, T: .3, a: .05, p: c0 }; } if (u.hero && !B.o.tale && !o.sky) proof(u, T, d, c0, rank(u.mvk));
+    gust({ p: sub(c0, mul(d, .1)), d, v: 22, r: .45, w: .35, life: .3, rad: .6 }); snd.play('boom', .5, { rate: 1.2 }); G.blur = { t: 0, T: .095, a: .012, p: c0 }; } if (u.hero && !B.o.tale && !o.sky) proof(u, T, d, c0, rank(u.mvk));
   // 傷害、狀態、熟練
   if (u.hero && T.d?.awe && !T.hitN && !kill && !B.o.tale) run((function* () { yield .9; if (T.hp > 0) H.word(pick(T.d.awe), t.head(), 'say'); })()); T.hitN = (T.hitN || 0) + 1; hurt(T, dmg, iron ? '鐵布衫' : ef > 0 ? '要害' : ef < 0 ? '皮厚' : good ? '透勁' : zone === 'back' ? '背後' : '', ef > 0 ? 'wk ' : ef < 0 ? 'hd ' : ''); if (ef && note(T.kind, z)) { if (ef > 0) H.toast('看穿' + T.n, `怕打${ZN_(z)}：${WKT[T.kind] || ''}`); else tip('hd', `${T.n}的${ZN_(z)}<em>皮厚</em>，打了不痛。每個人怕的地方不一樣，換個地方試`, () => 0); H.know?.(T); } if (ef > 0 && !kill) { T.av += 1000 / T.spd * .30; posture(T, 14); } S.bond = clamp(S.bond + (good ? 14 : 8), 0, 100); if (T.st.open) T.st.open = 0; if (u.hero && !B.o.tale) { ripen(u.mvk, good ? 2 : 1); const g = gain(z); for (const k_ of g) H.toast('那一掌又順了一點', PNAME[k_]); }
   if (iron) { t.play('r_flinch', { yaw: dir + 180, t: .06, to: .5, k: .06, end: () => settle(T) }); p.C.face.set('surprise', 1, 10); p.play('h_hurt2', { k: .1, t: .05, to: 1.5 }); posture(T, 9 + q * 8); yield { r: .30 }; slow(1, 8); wallCam(p, t, dir); yield .75; if (!T.down) free(T); return; }
@@ -542,7 +553,7 @@ function storyForm(u) {
     B.o.clashed=true;
     if (u.kind==='g1') return [['p_jab','side'],['p_smash','pup']];
     if (u.kind==='f3') return [['chop','pup'],['spin','duck'],['diag','pin']];
-    return u.kind==='t3'?STORY_FORMS[6].seq:[['stab','side'],['diag','pup']];
+    return u.kind==='t3'?[['backhand','pin'],['low','jump'],['wrap','back']]:[['stab','side'],['diag','pup']];
   }
   const spec = STORY_FORMS[S.st];
   if (!B.o.tut || !spec || spec.kind !== u.kind || u.st.didSpar || H.hinting()) return null;
@@ -553,6 +564,8 @@ function storyForm(u) {
 function* spar(u, T, sequence) {
   const p = u.pw, t = T.pw, n = u.boss || u.d.lv >= 3 ? 4 : 3, L = window.SEQ_ || sequence || form(u.kind, n); hold(u); hold(T); u.at = T; if (T.down) yield* getUp(T); hold(T); if (!t.idling) settle(T); t.look = p; p.look = t; t.lbT = 1; room(u, T); let dir = yawTo(Pp(u), Pp(T)), sd = 1, ok = 0; if (Math.abs(angD(t.bodyYaw(), dir + 180)) > 20) { t.rest(0, { yaw: dir + 180, k: .35, step: 'L' }); } H.foeAct(u, '連招'); if (!B.o.tale) H.word(pick(['看你接得住幾招！', '接招！', '別眨眼！']), p.head(), 'say'); p.C.face.set(u.d.drunk ? 'cackle' : 'snarl', 1, 20); foeCam(p, t, dir, T, ST.move(L[0][0])); E.mark?.('套招 ' + L.map(x => x[0]).join(' '), 1);
   for (let i = 0; i < L.length; i++) { const [id, rs] = L[i], mv0 = ST.move(id); if (u.hp <= 0 || T.hp <= 0) return; const cont = i && L[i - 1][0].slice(0, 4) === 'x_tr' && id.slice(0, 4) === 'x_tr', z = mv0.z === 'sholL' || mv0.z === 'ribL' ? 'chest' : mv0.z, ev = EV[rs] || rs === 'side', recover = i && L[i-1][1] === 'jump', lead = i ? Math.min(mv0.tc - mv0.t0, recover ? .94 : .77) : Math.min(mv0.tc - mv0.t0, 1.0), mv = { ...mv0, t0: mv0.tc - lead }; dir = yawTo(Pp(u), Pp(T)); let al = alignTo(p, mv, t, z, dir); if (!i) { yield* approach(p, al.s, al.yaw0, { v: 3.6, keep: .31 }); yield wide(u, T); dir = yawTo(Pp(u), Pp(T)); al = alignTo(p, mv, t, z, dir); } // 翻身落地時刀手跟進半步，距離在起刀前決定，揮出後不追人。
+    const bridge=t.k==='old' && id==='wrap' && rs==='back';
+    if(bridge) al=ST.align(p,mv,t.zone('chest'),dir,.058);
     if (recover && rs === 'pup' && mv.n === 'f_diag') {
       al = ST.align(p, mv, t.zone(z), dir, .104);
     }
@@ -572,6 +585,26 @@ function* spar(u, T, sequence) {
     if (!hit) { yield () => !p.m || p.m.n !== mv.n || p.m.t >= mv.tc; if (!p.m || p.m.n !== mv.n) return; if (reach(u,T,mv)>hitMargin(p,mv)) { yield* miss(T,p,mv,dir); return; } yield* sparHit(u, T, mv, z, dir); return; }
     const a = Math.max(.10, left()); if (!ev && p.m?.n === mv.n) p.m.to = tc; if (ev) { u.nt=1;
       slip(t,dn || EV[rs],dir,a);
+      if(bridge) {
+        const m=t.m, attack=p.m;
+        m.bridge=true; m.evade.plant=.78;
+        yield ()=>t.m!==m || p.m!==attack || left()<=.082;
+        if(t.m===m && p.m===attack) {
+          const side=mul(rgt(dir),sd), forward=fwd(dir);
+          const cam=h=>add(mad(h,side,1.24),mul(forward,-.24));
+          const h=t.zone('face');
+          // 場邊若有人擋鏡，保留原雙人景。
+          if(!bodies(cam(h),h,B.U.filter(v=>v.pw!==p&&v.pw!==t&&v.pw.on).map(v=>v.pw),.09)) {
+            cut(()=>{
+              const face=t.zone('face'), q=mad(face,forward,-.08);
+              q[1]+=.09;
+              const eye=cam(q); eye[1]-=.105;
+              return {p:eye,t:q,f:47,foc:face,foc2:p.tipE(),dof:.075,raw:1};
+            },{k:0});
+            slow(.22,70);
+          }
+        }
+      }
     } else { u.nt = 1; parry(T, p, mv, a, null, rs, ld); }
     yield () => !p.m || p.m.n !== mv.n || p.m.t >= tc; const c = ev ? limb(p, mv)[0] : guardPoint(p, t, mv); ok++; B.sc.def++; posture(u, 10); S.bond = Math.min(100, S.bond + 2);
     if (ev) { yield* passBlade(t,p,c,dir,true); }
@@ -666,23 +699,48 @@ function* slash(u, T, id, nth) {
 export function guardPose(T, a, mv) { const t = T.pw; let k = 0; t.pre = (pw, d) => { k = Math.min(1, k + d / .085); const c = a.w && a.w.k === 'pole' ? a.tip((mv.e || 1) * .78) : a.w && !mv.foot && !mv.sh ? a.tip(.55) : add(pw.zone('chest'), mul(fwd(pw.bodyYaw()), .30)); const h = pw.bone('spine3'), dd = sub(c, h), l = len(dd), q = l > .62 ? add(h, mul(dd, .62 / l)) : c, f = fwd(pw.bodyYaw()), r = rgt(pw.bodyYaw()); pw.palm = { R: { w: ss(0, 1, k), c: q, n: norm([f[0] * .7 + r[0] * .5, .1, f[2] * .7 + r[2] * .5]), f: norm([f[0] * .2, 1, f[2] * .2]), e: [-r[0] * .8, -.6, -r[2] * .8] } }; }; }
 const DODGE = { chop: ['h_dleft', 'h_dright'], diag: ['h_dback', 'h_dleft'], backhand: ['h_dduck', 'h_dlean'], spin: ['h_dduck', 'h_dback', 'h_dlean'], drag: ['h_dback', 'h_dright'], feint: ['h_dleft', 'h_dright'], stag: ['h_dback', 'h_dlean'], low: ['h_djump'], kick: ['h_dback', 'h_dright'], bash: ['h_dleft', 'h_droll'], dslash1: ['h_dback', 'h_dlean'], dslash2: ['h_dleft', 'h_dright'], dthrust: ['h_dright', 'h_dleft'], dfall: ['h_djump'] }, DT = { h_dleft: [.05, 1.3], h_dright: [.05, 1.3], h_dback: [.05, 1.25], h_dduck: [.05, 1.3], h_dlean: [.06, 1.35], h_droll: [.42, 2.2], h_djump: [.05, 1.28] };
 // 命中和掠過共用同一把刀的時間線。命中先斷勢，再交回原受擊動作。
+function releaseLoad(t,duration,relax) {
+  const load=t.fxA;
+  if(!load) return;
+  run((function*(){
+    let last=load;
+    for(let a=0;a<duration && t.fxA===last;a+=E.d) {
+      const k=1-ss(0,duration,a);
+      const next={};
+      for(const key in load) next[key]=load[key].map(v=>v*k);
+      t.fxA=last=next;
+      relax?.(k);
+      yield;
+    }
+    if(t.fxA===last) t.fxA=null;
+    if(!t.fxA) relax?.(0);
+  })());
+}
 function* takeCut(u,T,mv,z,dir) {
   const p=u.pw,t=T.pw, high=z==='face'||z==='chin', low=mv.low||z==='belly'||z==='leg';
-  const sign=(dot(sub(p.bone('handR'),t.pelvis()),rgt(dir))>0?1:-1);
+  const contact={};
+  reach(u,T,mv,contact);
+  const at=contact.point || t.zone(z);
+  const sign=dot(sub(at,t.pelvis()),rgt(dir))>0?1:-1;
   const oldRate=p.rate,oldT=t.rate;
   t.lbT=0;
-  t.C.face.set('pain',1,52);
-  if(T.hero) impactShot(p,t,dir,z,mv.only||mv.dmg>=1.1?3:2);
+  t.C.face.set('braceHit',1,64);
+  if(T.hero) impactShot(p,t,dir,z,mv.only||mv.dmg>=1.1?3:2,at);
   p.rate=t.rate=0;
   try {
-    for(let a=0;a<.105;a+=E.rd) {
+    for(let a=0;a<(mv.only||mv.dmg>=1.1?.13:.098);a+=E.rd) {
       const shoulder=ss(0,.055,a+E.rd),neck=ss(.018,.095,a+E.rd),hip=ss(.045,.115,a+E.rd);
-      t.fxA={sp:mul([sign*10,low?19:high?-8:7,sign*8],shoulder),
+      t.fxA={sp:mul([sign*13,low?19:high?-8:7,sign*9],shoulder),
+        cl:(sign>0?[2,3,9,-8]:[9,-8,2,3]).map(v=>v*shoulder),
         hd:mul([sign*8,high?-11:10,-sign*5],neck),rp:[0,-.048*hip,-.035*hip]};
       yield {r:0};
     }
-  } finally { p.rate=oldRate; t.rate=oldT; t.fxA=null; }
-  t.C.face.set(low?'gasp':'pain',1,19);
+  } finally {
+    p.rate=oldRate; t.rate=oldT;
+    // 避免受擊片段首幀抹去上一幀的收肩與屈膝。
+    releaseLoad(t,.14);
+  }
+  t.C.face.set(low?'gasp':'expel',1,16);
   // 挨刀後先在傷處收緊，再張眼重拾對手。只跟隨這一次受擊片段。
   const owner=B.o;
   run((function*(){
@@ -720,8 +778,12 @@ function* passBlade(t,p,c,dir,close) {
   gust({p:[...c],d:fwd(dir),v:6,r:.5,w:.3,life:.25,rad:.8});
   if(!m?.evade) return;
   p.C.face.set('surprise',.83,10);
-  if(close) { slow(.48,36); yield {r:.16}; slow(1,12); }
+  if(m.bridge) {
+    slow(.19,50); yield {r:.29}; slow(.84,24);
+    pairShot(p,t,dir,{height:.73,aim:.99,fov:51,angle:23,room:.41,side:B.sd,paired:true,mv:ST.move('wrap')});
+  } else if(close) { slow(.48,36); yield {r:.16}; slow(1,12); }
   yield () => t.m!==m || m.t>=m.evade.plant;
+  if(m.bridge) slow(1,14);
   if(t.m!==m) return;
   if(m.evade.side||m.evade.jump) {
     const q=t.pelvis();
@@ -859,33 +921,43 @@ function followShot(view,opts={},duration=.34) {
 }
 
 // 先看接觸與表情，等膝腰開始卸力才退至雙人景。
-function impactShot(p,t,dir,z,lv) {
+function impactShot(p,t,dir,z,lv,edge) {
   const side=screenSide(p,t,dir), r=rgt(dir), f=fwd(dir), leg=z==='leg';
   const asp=Math.min(1,innerWidth/innerHeight), old=t.k==='old';
+  const high=z==='face'||z==='chin'||z==='head', gut=z==='belly'||z.startsWith('rib');
+  const pitch=leg?.19:high?.56:gut?.36:.45;
   const origin=t.pelvis(), g=groundH(origin[0],origin[2]);
   let aim, eye;
   const shot=(time,dt)=>{
     const a=p.pelvis(), b=t.pelvis(), face=t.head(), hit=t.zone(z);
-    const wide=ss(.29,.92,time), shock=ss(0,.095,time)*(1-ss(.095,.35,time));
-    const axis=(old?45:52)*D*(1-wide*.63);
+    // 先看真正的刀口或掌根，再順著受力方向抬到臉，最後才退到看清跌步的位置。
+    const wide=ss(edge?.43:.39,lv===3?1.07:.95,time), shock=ss(0,.078,time)*(1-ss(.078,.28,time));
+    const wince=ss(.065,.29,time)*(1-ss(.32,.59,time));
+    const axis=((edge?29:gut?47:49)+wince*9)*D*(1-wide*.63);
     const v=add(mul(r,side*Math.cos(axis)),mul(f,-Math.sin(axis)));
-    const near=mix3(hit,face,leg?.19:.46);
+    const contact=edge?mix3(edge,hit,ss(.02,.23,time)):hit;
+    const near=mix3(contact,face,pitch+(leg?.08:.26)*wince);
     const duo=mix3(a,b,.57);
     duo[1]=Math.max(g+.68,(face[1]+g)*.5+.16);
     const q=mix3(near,duo,wide);
+    // 給被打偏的頭留空間，讓敵人的眼睛、嘴角與掌根在直幅裡同時可見。
+    if(!edge) {
+      const lead=(1-wide)*(.022+.048*wince);
+      q[0]+=f[0]*lead; q[2]+=f[2]*lead;
+    }
     // 大幅擊飛後只跟受擊者，避免為容納兩人一路倒車到寨外。
     const span=dist(a,b), together=1-ss(2.25,4.2,span);
     const back=Math.max(2.7,(lerp(1.5,span,together)*.56+.42)/(.47*asp));
     q[0]=lerp(q[0],b[0],wide*(1-together));
     q[2]=lerp(q[2],b[2],wide*(1-together));
-    const range=lerp(Math.max(1.52,(leg?1.03:.85)/asp)-shock*.095,back,wide);
+    const range=lerp(Math.max(1.28,(leg?1.03:gut?.80:high?.58:.70)/asp)-shock*.065,back,wide);
     const c=mad(q,v,range);
-    c[1]=lerp(Math.max(g+.36,near[1]-(old?.21:.04)),g+.86,wide);
-    const k=1-Math.exp(-dt*16);
+    c[1]=lerp(Math.max(g+.36,near[1]-(old?.21:high?.035:.09)+.07*wince),g+.86,wide);
+    const k=1-Math.exp(-dt*19);
     aim=aim?mix3(aim,q,k):q; eye=eye?mix3(eye,c,k):c;
     return {p:eye,t:aim,f:lerp(43,53,wide),foc:face,foc2:hit,dof:.1,hand:.06};
   };
-  if(old || lv===3) cut(shot,{k:0,impact:t});
+  if(edge || lv===3 || B.o.tale) cut(shot,{k:0,impact:t});
   else followShot(shot,{k:26,impact:t},.14);
 }
 function screenSide(p, t, dir) {

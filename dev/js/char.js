@@ -3,9 +3,27 @@ import { get } from './net.js'; import * as THREE from 'three';
 import { U, COMMON, LIT, SKINV, SHEETV } from './glsl.js';
 // 遮罩：r 有沒有人、g 身體哪一塊、ba 表面朝哪（水墨的輪廓和濃淡靠它）
 const OCT = 'vec2 oc_(vec3 n){ n/=abs(n.x)+abs(n.y)+abs(n.z); vec2 e=n.z>=0.?n.xy:(1.-abs(n.yx))*vec2(n.x>=0.?1.:-1.,n.y>=0.?1.:-1.); return e*.5+.5; } vec4 mk_(vec3 n,vec3 p,float id){ n=normalize(n); if(dot(n,cameraPosition-p)<0.) n=-n; return vec4(1.,id/255.,oc_(n)); }';
+const TANGENT = `mat3 cotan(vec3 N,vec3 p,vec2 uv){ vec3 dp1=dFdx(p),dp2=dFdy(p); vec2 du1=dFdx(uv),du2=dFdy(uv); vec3 a=cross(dp2,N),b=cross(N,dp1); vec3 T=a*du1.x+b*du2.x,B=a*du1.y+b*du2.y; float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20)); return mat3(T*m,B*m,N); }`;
 function depOf(vs, dfs, pid, fl = 0) { const nrm = /out vec3 [^;]*\bvN\b/.test(vs) && /out vec3 [^;]*\bvP\b/.test(vs), i = vs.lastIndexOf('gl_Position='), sk = vs.includes('mat4x3 bone()'), j = vs.indexOf('void main()'); if (!nrm) return { vertexShader: vs, fragmentShader: dfs || 'precision highp float; layout(location=0) out vec4 o; void main(){o=vec4(1.);}' };
   const v = vs.slice(0, j) + 'flat out float vId; ' + (sk ? 'uniform float uPid[64]; ' : '') + vs.slice(j, i) + (pid || !sk ? `vId=${(pid || 18).toFixed(1)}; ` : '{ int k_=0; for(int i_=1;i_<4;i_++) if(bw[i_]>bw[k_]) k_=i_; vId=uPid[int(bi[k_]+.5)]+' + fl.toFixed(1) + '; } ') + vs.slice(i);
-  const has = dfs ? t => new RegExp('in [^;]*\\b' + t + '\\b').test(dfs) : () => 0, dc = ['vN', 'vP'].filter(t => !has(t)).map(t => `in vec3 ${t}; `).join('') + 'flat in float vId; ' + OCT; if (!dfs) return { vertexShader: v, fragmentShader: 'precision highp float; ' + dc + ' layout(location=0) out vec4 o; void main(){ o=mk_(vN,vP,vId); }' };
+  const has = dfs ? t => new RegExp('in [^;]*\\b' + t + '\\b').test(dfs) : () => 0, dc = ['vN', 'vP'].filter(t => !has(t)).map(t => `in vec3 ${t}; `).join('') + 'flat in float vId; ' + OCT;
+  // 同一張法線貼圖也供水墨遮罩取樣，細小皺褶不再被骨架的粗法線抹掉。
+  const hand=fl===128 && vs.includes('out float vWk'), wear=fl===64 && vs.includes('vWu') && sk;
+  if(!dfs && (hand || wear)) {
+    const uv=hand?'vUv':'vWu', map=hand?'uHn':'uWn';
+    return {vertexShader:v,fragmentShader:`precision highp float;
+      ${dc} ${TANGENT}
+      in vec2 ${uv}; uniform sampler2D ${map};
+      layout(location=0) out vec4 o;
+      void main(){
+        vec3 n=normalize(vN);
+        vec2 xy=(texture(${map},${uv}).xy*2.-1.)*${hand?'vec2(.78)':'vec2(.68,-.68)'};
+        xy*=1.-.72*smoothstep(1.5,5.,distance(vP,cameraPosition));
+        vec3 n1=cotan(n,vP,${uv})*vec3(xy,sqrt(max(.08,1.-dot(xy,xy))));
+        o=mk_(dot(n1,n1)>.01?n1:n,vP,vId);
+      }`};
+  }
+  if (!dfs) return { vertexShader: v, fragmentShader: 'precision highp float; ' + dc + ' layout(location=0) out vec4 o; void main(){ o=mk_(vN,vP,vId); }' };
   const m = dfs.indexOf('void main()'); return { vertexShader: v, fragmentShader: dfs.slice(0, m) + dc + dfs.slice(m).replace(/o=vec4\(1\.\);/, 'o=mk_(vN,vP,vId);') }; }
 import { FACE_VERT, FACE_UV, FACE_PAINT, FACE_HURT, Face } from './face.js'; import { Rig } from './rig.js'; import { qr } from './m.js'; import { Cloth } from './cloth.js'; import { HCAP } from './caps.js';
 const V3 = (r, g, b) => new THREE.Vector3(r, g, b), V4 = (a, b, c, d) => new THREE.Vector4(a, b, c, d);
@@ -53,7 +71,7 @@ uniform sampler2D uWb,uWn; uniform vec3 uWt; in vec2 vWu; uniform vec3 uElb,uChi
 uniform vec4 uF[11]; uniform vec4 uE[6]; uniform vec3 uLid; uniform float uBd; uniform vec4 uIr; in vec3 vBP;
 #endif
 layout(location=0) out vec4 o;
-mat3 cotan(vec3 N,vec3 p,vec2 uv){ vec3 dp1=dFdx(p),dp2=dFdy(p); vec2 du1=dFdx(uv),du2=dFdy(uv); vec3 a=cross(dp2,N),b=cross(N,dp1); vec3 T=a*du1.x+b*du2.x,B=a*du1.y+b*du2.y; float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20)); return mat3(T*m,B*m,N); }
+${TANGENT}
 void main(){
   int m=vM; vec2 uv=vUv; vec3 n=normalize(vN); bool back=!gl_FrontFacing;
 #ifdef WEAR
@@ -143,7 +161,7 @@ uniform sampler2D uW1,uW2; uniform vec3 uWd; uniform vec3 uHB[3];
 #endif
 uniform sampler2D uB,uNm; uniform vec3 uTint,uSk; uniform vec4 uArm; uniform vec4 uHu; uniform vec4 uF[11]; uniform vec4 uE[6]; uniform vec3 uLid; uniform float uBd; uniform vec4 uIr; in vec3 vP,vN,vR,vBP; in vec2 vUv; in vec4 vC; layout(location=0) out vec4 o;
 vec3 lin(vec3 c){ return pow(c,vec3(2.2)); }
-mat3 cotan(vec3 N,vec3 p,vec2 uv){ vec3 dp1=dFdx(p),dp2=dFdy(p); vec2 du1=dFdx(uv),du2=dFdy(uv); vec3 a=cross(dp2,N),b=cross(N,dp1); vec3 T=a*du1.x+b*du2.x,B=a*du1.y+b*du2.y; float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20)); return mat3(T*m,B*m,N); }
+${TANGENT}
 
 #define vB0 vR
 ${GASH}
@@ -156,13 +174,13 @@ void main(){ if(!gl_FrontFacing&&vC.r>.9&&abs(vR.x)>.30) discard; /* 手肘彎�
   if(hWet>0.||dot(hG,hG)>0.){ mat3 Mh=mat3(uHB[0],uHB[1],uHB[2]); N=normalize(N-(Mh*vec3(hG,0.))*1.5); if(dot(N,V)<0.) N=normalize(N+V*(.02-dot(N,V))); }
 #endif
   vec3 L=uSun,S=sunAt(vP,n); float d=dot(N,L); vec3 w=vec3(.16,.09,.065),df=max((vec3(d)+w)/(1.+w)/(1.+w),0.); float ao=mix(vC.b*vC.a,1.,am_*.9)*capAO(vP,n); { float cr=crease(vP); ao*=1.-.6*cr; al*=1.-.35*cr; } vec3 a=amb(N)*ao; a=mix(a,amb(normalize(N+V*.6))*ao,.35);
-  vec3 c=al*((a+keyL(N)*ao)*vec3(1.08,1.,.96)+S*df/PI*1.1); float ro=mix(mix(.46,.56,tb),.20,hWet); c+=S*max(d,0.)*(ggx(N,V,L,ro)*.80+ggx(N,V,L,.30)*.20*(1.-tb))*mix(.030,.016,tb); c+=keyL(N)*ggx(N,V,normalize(uKey.xyz),ro)*mix(.022,.09,hWet)*ao; c+=rimL(N,V,al,ao); float f=pow(1.-max(dot(N,V),0.),5.); c+=envc(reflect(-V,N),mix(.45,.18,hWet))*(.028+.03*hWet+.35*f)*ao;
+  vec3 c=al*((a+keyL(N)*ao)*vec3(1.08,1.,.96)+S*df/PI*1.1); float ro=mix(mix(.57,.56,tb),.20,hWet); c+=S*max(d,0.)*(ggx(N,V,L,ro)*.80+ggx(N,V,L,.30)*.20*(1.-tb))*mix(.017,.016,tb); c+=keyL(N)*ggx(N,V,normalize(uKey.xyz),ro)*mix(.013,.09,hWet)*ao; c+=rimL(N,V,al,ao); float f=pow(1.-max(dot(N,V),0.),5.); c+=envc(reflect(-V,N),mix(.45,.18,hWet))*(.028+.03*hWet+.35*f)*ao;
   c+=(al*vec3(1.,.72,.55)+.02)*S*pow(1.-max(dot(n,V),0.),2.6)*smoothstep(-.55,.35,dot(n,L))*max(dot(-V,L),0.)*.40*ao;
   c+=al*vec3(1.,.32,.16)*S*pow(max(dot(-V,L),0.),2.)*max(dot(-n,L),0.)*.03; { float L_=max(c.r,max(c.g,c.b)); if(L_>.55) c*=(.55+(1.-exp(-(L_-.55)*1.25))*.42)/L_; } c*=gCt; c=fog(c,vP,cameraPosition); o=vec4(c,1.); }`;
 // 手：掌紋、指節皺褶、青筋、指甲都在貼圖裡；指甲亮、掌心微微透紅
 const HANDF = /*glsl*/`uniform vec4 uKey; uniform vec3 uKeyC; vec3 keyL(vec3 n){ float d=max(dot(n,uKey.xyz)*.66+.34,0.); return uKeyC*uKey.w*d*d*1.42; }
 uniform sampler2D uHb,uHn; uniform vec3 uSk; uniform vec4 uAw; in float vWk; in vec3 vP,vN; in vec2 vUv; layout(location=0) out vec4 o;
-mat3 cotan(vec3 N,vec3 p,vec2 uv){ vec3 dp1=dFdx(p),dp2=dFdy(p); vec2 du1=dFdx(uv),du2=dFdy(uv); vec3 a=cross(dp2,N),b=cross(N,dp1); vec3 T=a*du1.x+b*du2.x,B=a*du1.y+b*du2.y; float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20)); return mat3(T*m,B*m,N); }
+${TANGENT}
 void main(){ vec3 n=normalize(vN),V=normalize(cameraPosition-vP); vec3 al=pow(texture(uHb,vUv).rgb,vec3(2.2))*uSk,t=texture(uHn,vUv).xyz; vec2 q=t.xy*2.-1.; { float k=vWk*uAw.w; al=mix(al,uAw.rgb*uSk,k); q*=1.-k; t.z=mix(t.z,.60,k); } float ro=clamp(t.z,.22,.75);
   float nail=smoothstep(.42,.30,t.z); q*=mix(1.12,.5,nail); vec3 N=n; mat3 M=cotan(n,-V,vUv); N=normalize(M*vec3(q,sqrt(max(.06,1.-dot(q,q))))); if(any(isnan(N))) N=n; if(dot(N,V)<0.) N=normalize(N+V*(.02-dot(N,V)));
   vec3 L=uSun,S=sunAt(vP,n); float d=dot(N,L); vec3 w=vec3(.15,.075,.05),df=max((vec3(d)+w)/(1.+w)/(1.+w),0.); vec3 a=amb(N); a=mix(a,amb(normalize(N+V*.6)),.30); float ca=mix(1.,capAO(vP,n),.6); a*=ca;
@@ -182,7 +200,83 @@ void main(){ vec3 h=texture(uH,vUv).rgb; float a=h.b; float sol=step(vC.b,-.5),r
 #endif
 }`;
 const clampW = x => x < 0 ? 0 : x > 1 ? 1 : x;
+// 原本只有骨架的衣料。按綁定姿勢分配活動量，避開腰帶、手、臉和鞋。
+// 位移在蒙皮後、寫出世界座標前完成，主圖、陰影與水墨輪廓共用同一層衣料。
+const DRAPE = /*glsl*/`
+  float x=abs(position.x), y=position.y-uFit.x;
+  float body=1.-smoothstep(.16,.244,x);
+  float skirt=body*smoothstep(-uFit.y,-uFit.y+.14,y)*(1.-smoothstep(-.25,.016,y));
+  float waist=body*smoothstep(.00,.10,y)*(1.-smoothstep(.19,.315,y));
+  float sleeve=uFit.z*smoothstep(.208,.31,x)*(1.-smoothstep(.406,.478,x))
+              *smoothstep(-.03,.075,y)*(1.-smoothstep(.31,.42,y));
+  float slack=skirt+waist*.19+sleeve*.60;
+  if(slack>.001){
+    float fold=sin(position.x*67.+position.z*37.+y*6.+sin(18.*y)*.55+uTrail.w*slack);
+    float crease=sin(83.*y+position.z*22.+x*14.);
+    vec3 radial=vec3(position.x,0.,position.z);
+    vec3 outDir=mat3(M)*(radial/max(.08,length(radial)));
+    p+=outDir*skirt*(uFit.w+.007*fold)+n*(waist*(.004+.0025*crease)+sleeve*(.013+.005*crease));
+    p+=uTrail.xyz*slack;
+    p.y-=sleeve*(.019+.006*fold);
+    p.xz+=vec2(-outDir.z,outDir.x)*uTrail.w*skirt*.028;
+  }
+`;
+function fitRobe(C,M,name) {
+  const old=name==='master', long=old || name==='t2';
+  if(!long && !['t1','t3','g1'].includes(name)) return '';
+  C.fit={value:V4(M.jp[0][1],old?.68:long?.47:.39,old?1:0,old?.031:long?.017:.008)};
+  C.trail={value:V4(0,0,0,0)};
+  return DRAPE;
+}
+// 斗笠與頭髮共用頭骨空間。從實際笠面下緣做高度表，換戴法時才切換髮型。
+function fitHair(C) {
+  const hat=C.geos.wear, {position:p,bi}=hat.attributes, id=C.rig.ix.hat;
+  const n=129, scale=(n-1)/.52, half=(n-1)*.5;
+  const ceiling=new Float32Array(n*n).fill(Infinity);
+  const grid=v=>v*scale+half;
+  const I=hat.index.array;
+  for(let i=0;i<I.length;i+=3) {
+    const a=I[i],b=I[i+1],c=I[i+2];
+    if(bi.getX(a)!==id || bi.getX(b)!==id || bi.getX(c)!==id) continue;
+    const x=grid(p.getX(a)), z=grid(p.getZ(a)), bx=grid(p.getX(b)), bz=grid(p.getZ(b)),
+      cx=grid(p.getX(c)), cz=grid(p.getZ(c)), det=(bx-x)*(cz-z)-(bz-z)*(cx-x);
+    if(Math.abs(det)<1e-6) continue;
+    for(let v=Math.ceil(Math.min(z,bz,cz));v<=Math.max(z,bz,cz);v++)
+      for(let u=Math.ceil(Math.min(x,bx,cx));u<=Math.max(x,bx,cx);u++){
+        const f=((u-x)*(cz-z)-(v-z)*(cx-x))/det, g=((v-z)*(bx-x)-(u-x)*(bz-z))/det;
+        if(f<0 || g<0 || f+g>1) continue;
+        const y=p.getY(a)*(1-f-g)+p.getY(b)*f+p.getY(c)*g;
+        ceiling[v*n+u]=Math.min(ceiling[v*n+u],y);
+      }
+  }
+  const hair=C.geos.hair.attributes.position, full=hair.array.slice(), tucked=full.slice();
+  for(let i=0;i<hair.count;i++){
+    const x=Math.floor(grid(hair.getX(i))), z=Math.floor(grid(hair.getZ(i))), k=z*n+x;
+    const limit=Math.min(ceiling[k],ceiling[k+1],ceiling[k+n],ceiling[k+n+1])-.005;
+    if(hair.getY(i)>limit) tucked[3*i+1]=limit;
+  }
+  let worn;
+  return ()=>{
+    const on=(C.rig.hat??1)===1;
+    if(worn===on) return;
+    worn=on; hair.array.set(on?tucked:full); hair.needsUpdate=true;
+  };
+}
 export class Char {
+  // 腰先動，衣襬與袖管遲半拍。跨鏡換位清零，避免角色瞬移把衣料扯長。
+  drape(p,d) {
+    if(!this.trail || d===0) return;
+    const h=p.pelvis(), yaw=p.bodyYaw()*Math.PI/180, u=this.trail.value;
+    const last=this.lastHem ||= [h[0],h[1],h[2],yaw];
+    const x=h[0]-last[0], y=h[1]-last[1], z=h[2]-last[2], a=yaw-last[3];
+    last[0]=h[0];last[1]=h[1];last[2]=h[2];last[3]=yaw;
+    if(d<0 || d>.16 || x*x+y*y+z*z>.12) {u.set(0,0,0,0);return;}
+    const k=1-Math.exp(-d*9), bound=t=>Math.max(-1,Math.min(1,t/d));
+    u.x+=k*(-.044*bound(x*.55)-u.x);
+    u.z+=k*(-.044*bound(z*.55)-u.z);
+    u.y+=k*(-.026*bound(y*.75)-u.y);
+    u.w+=k*(-bound(Math.sin(a)*.29)-u.w);
+  }
   // 身體正面 (x, y) 那一點的表面：記住它落在哪個三角形，之後跟著骨架走
   front(x, y) {
     let best = null, bz = -9; const fur = MN.indexOf('fur'); for (const nm of ['solid', 'skin', 'wear']) { const G = this.geos[nm]; if (!G) continue; const P = G.attributes.position.array, I = G.index.array, mi = G.attributes.mi.array; for (let i = 0; i < I.length; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2]; if (nm === 'solid' && mi[a] === fur) continue; const ax = P[a * 3] - x, ay = P[a * 3 + 1] - y, bx = P[b * 3] - x, by = P[b * 3 + 1] - y, cx = P[c * 3] - x, cy = P[c * 3 + 1] - y; if (Math.max(ax, bx, cx) < 0 || Math.min(ax, bx, cx) > 0 || Math.max(ay, by, cy) < 0 || Math.min(ay, by, cy) > 0) continue; const D_ = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (Math.abs(D_) < 1e-12) continue; const u = (bx * cy - cx * by) / D_, v = (cx * ay - ax * cy) / D_, w = 1 - u - v; if (u < 0 || v < 0 || w < 0) continue; const z = P[a * 3 + 2] * u + P[b * 3 + 2] * v + P[c * 3 + 2] * w; if (z > bz) { bz = z; best = { G, id: [a, b, c], w: [u, v, w] }; } } }
@@ -207,7 +301,7 @@ export class Char {
       let t0 = 9; const Q = []; for (let i = 0; i < n; i++) if (Math.sign(HP[i * 3]) === sg) { const q = pol(HP, i); Q.push([i, q]); t0 = Math.min(t0, q[0]); } const NB = 28, tb = new Float32Array(NB).fill(9); for (const [, q] of Q) if (q[0] < L + .03 * k) { const b = Math.floor((q[2] + Math.PI) / 6.28319 * NB) % NB; tb[b] = Math.min(tb[b], q[0]); } for (let z = 0; z < 6; z++) for (let b = 0; b < NB; b++) if (tb[b] > 8) tb[b] = Math.min(tb[(b + 1) % NB], tb[(b + NB - 1) % NB]); const TB = a => { const x = (a + Math.PI) / 6.28319 * NB - .5, b = Math.floor(x), f = x - b, A_ = tb[(b + NB) % NB], B_ = tb[(b + 1) % NB]; return A_ + (B_ - A_) * f; }; for (const [i, q] of Q) wk[i] = 1 - S0(TB(q[2]) + .004 * k, TB(q[2]) + .036 * k, q[0]); const near = Q.filter(([, q]) => q[0] < t0 + .050 * k).map(x => x[1]), rh = (t, a) => { let w = 0, v = 0; for (const q of near) { let d = Math.abs(q[2] - a); if (d > Math.PI) d = 6.2832 - d; const e = Math.exp(-((q[0] - t) ** 2) / (.006 * k) ** 2 - d * d / .09); w += e; v += e * q[1]; } return w > 1e-4 ? v / w : 9; };
       for (const g of ['skin', 'wear', 'solid']) { const G = this.geos[g]; if (!G) continue; const P = G.attributes.position.array, I = G.index.array, m = P.length / 3, deep = new Uint8Array(m); let ch = 0; for (let i = 0; i < m; i++) { if (Math.sign(P[i * 3]) !== sg) continue; const q = pol(P, i); if (q[0] < t0 - .006 * k || q[0] > L + .06 * k || q[1] > .05 * k) continue; const R = rh(Math.max(q[0], t0), q[2]); if (q[1] > R + .0045 * k) continue; const T0 = TB(q[2]), R2 = Math.min(q[1], R - .0032 * k * S0(T0 - .001 * k, T0 + .012 * k, q[0])), f = R2 / q[1]; for (let j = 0; j < 3; j++) P[i * 3 + j] = A[j] + u[j] * q[0] + e1[j] * q[3] * f + e2[j] * q[4] * f; deep[i] = q[0] > T0 + .022 * k ? 1 : 0; ch++; } if (!ch) continue; for (let i = 0; i < I.length; i += 3) if (deep[I[i]] && deep[I[i + 1]] && deep[I[i + 2]]) I[i + 1] = I[i + 2] = I[i]; G.attributes.position.needsUpdate = true; G.index.needsUpdate = true; } }
     H.setAttribute('wk', new THREE.BufferAttribute(wk, 1)); const t = this.tint0, a = this.M.extra.arm, ac = this.M.extra.awc; if (this.aw && ac && !this.geos.skin) { const k = this.sk0.value; this.aw.value.set(ac[0] / k.x, ac[1] / k.y, ac[2] / k.z, 1); } if (this.aw && this.geos.skin && (a || t)) { const c = a ? a.slice(0, 3) : t.map(x => x ** 2.2), g = a ? 0 : .35; this.aw.value.set(c[0] * (1 + .06 * g), c[1] * (1 - .07 * g), c[2] * (1 - .12 * g), 1); } }
-  static async load(base, name, caps, opt = {}) { const M = await (await fetch(`${base}${name}.json`)).json(), buf = await bin(`${base}${name}_mesh.json`), E = M.extra.npc, [b, n, h] = E ? await Promise.all([null, null, M.geo.hair ? HT ||= tex(`${base}hair.webp`, { an: 8 }) : null]) : await Promise.all([tex(`${base}${name}_b.webp`, { an: 8 }), tex(`${base}${name}_n.webp`), HT ||= tex(`${base}hair.webp`, { an: 8 })]), hd_ = E ? M.extra.hand : name, [hb, hn] = !hd_ ? [] : await Promise.all([tex(`${base}${hd_}_hb.webp`, { an: 8 }), tex(`${base}${hd_}_hn.webp`, { an: 8 })]); const [wb, wn, wh] = await Promise.all([M.geo.wear ? tex(`${base}${name}_wb.webp`, { an: 8 }) : null, M.geo.wear ? tex(`${base}${name}_wn.webp`, { an: 4 }) : null, M.sheets.some(s => s.ex.bake != null) ? tex(`${base}${name}_h.webp`, { an: 8, clamp: 1 }) : null]); const [w1, w2] = name === 'boy' ? await Promise.all([tex(`${base}boy_w1.webp`, { an: 8, clamp: 1 }), tex(`${base}boy_w2.webp`, { an: 4, clamp: 1 })]) : [], C = new Char(M, buf, b, n, h, M.extra.cap ? HCAP(...M.extra.cap) : caps, { ...opt, hb, hn, wb, wn, wh, w1, w2, robe: /^(master|he|woman)$/.test(name) }); C.lidNormals(); C.wrists(); if (name === 'f2') C.shave(); return C; }
+  static async load(base, name, caps, opt = {}) { const M = await (await fetch(`${base}${name}.json`)).json(), buf = await bin(`${base}${name}_mesh.json`), E = M.extra.npc, [b, n, h] = E ? await Promise.all([null, null, M.geo.hair ? HT ||= tex(`${base}hair.webp`, { an: 8 }) : null]) : await Promise.all([tex(`${base}${name}_b.webp`, { an: 8 }), tex(`${base}${name}_n.webp`), HT ||= tex(`${base}hair.webp`, { an: 8 })]), hd_ = E ? M.extra.hand : name, [hb, hn] = !hd_ ? [] : await Promise.all([tex(`${base}${hd_}_hb.webp`, { an: 8 }), tex(`${base}${hd_}_hn.webp`, { an: 8 })]); const [wb, wn, wh] = await Promise.all([M.geo.wear ? tex(`${base}${name}_wb.webp`, { an: 8 }) : null, M.geo.wear ? tex(`${base}${name}_wn.webp`, { an: 4 }) : null, M.sheets.some(s => s.ex.bake != null) ? tex(`${base}${name}_h.webp`, { an: 8, clamp: 1 }) : null]); const [w1, w2] = name === 'boy' ? await Promise.all([tex(`${base}boy_w1.webp`, { an: 8, clamp: 1 }), tex(`${base}boy_w2.webp`, { an: 4, clamp: 1 })]) : [], C = new Char(M, buf, b, n, h, M.extra.cap ? HCAP(...M.extra.cap) : caps, { ...opt, name, hb, hn, wb, wn, wh, w1, w2, robe: /^(master|he|woman)$/.test(name) }); C.lidNormals(); C.wrists(); if(name==='master') C.hatHair=fitHair(C); if (name === 'f2') C.shave(); return C; }
   constructor(M, buf, tb, tn, th, caps, opt) {
     this.M = M; this.robe = opt.robe; this.ca = { value: new Float32Array(52) }; this.cb = { value: new Float32Array(52) }; this.dn = { value: [V4(0, 0, 0, 0), V4(0, 0, 0, 0)] }; this.dd = { value: V4(0, 0, 1, 0) }; this.ga = { value: [...Array(6)].map(() => V4(0, 0, 0, 0)) }; this.gb = { value: [...Array(6)].map(() => V4(0, 0, 0, 0)) }; this.gn = 0; this.bg = { value: V4(0, 0, 0, 0) }; this.fill = { value: opt.fill ?? .085 }; this.rig = new Rig(M); this.group = new THREE.Group(); this.meshes = []; const S = M.sheets, nm = Object.fromEntries(S.map((s, i) => [s.name, i])); for (const s of S) { if (s.name === 'skirtL') s.ex.sew = [[0, s.nu - 1, nm.skirtB, 0, 8]]; if (s.name === 'skirtB') s.ex.sew = [[0, s.nu - 1, nm.skirtR, 0, 8]]; if (s.name === 'skirtL') s.ex.th = .010; if (s.name === 'skirtB') s.ex.th = .003; } { const L = S[nm.skirtL], R = S[nm.skirtR]; if (L && R) { const n = 7, o = []; for (let i = 0; i < n; i++) { const th = L.ex.ta + (L.ex.tb - L.ex.ta) * i / (L.nu - 1) + 2 * Math.PI, h = (th - R.ex.ta) / (R.ex.tb - R.ex.ta) * (R.nu - 1); if (h >= 0 && h <= R.nu - 1) o.push([i, nm.skirtR, Math.round(h)]); } for (let h = 0; h < R.nu; h++) { const th = R.ex.ta + (R.ex.tb - R.ex.ta) * h / (R.nu - 1) - 2 * Math.PI, i = (th - L.ex.ta) / (L.ex.tb - L.ex.ta) * (L.nu - 1); if (i >= 0) o.push([Math.min(L.nu - 1, Math.round(i)), nm.skirtR, h]); } L.ex.over = o; } } if (opt.prep) opt.prep(M);
     this.cloth = new Cloth(M, buf, this.rig, caps); this.rig.tc = (caps || []).filter(c => /^(pelvis|spine\d)$/.test(c.a) && /^(pelvis|spine\d)$/.test(c.b) && c.g.includes('arm')).map(c => ({ i: this.rig.ix[c.a], j: this.rig.ix[c.b], ao: c.ao, bo: c.bo, ra: c.ra, rb: c.rb })); if (!this.rig.tc.length) this.rig.tc = null; const A = (s, T) => new T(buf, s[0], s[1]), DQ = o => { const q = new Uint16Array(buf, o.q[0], o.q[1]), f = new Float32Array(q.length), k = o.k; for (let i = 0; i < q.length; i++) f[i] = o.lo[i % k] + q[i] * o.st[i % k]; return f; };
@@ -219,7 +313,9 @@ export class Char {
     { const h = S.find(s => s.name === 'flapF'), hy = M.extra.hipY; if (h) { const P = new Float32Array(buf, h.P[0], h.P[1]); let y0 = 9, y1 = 0; for (let i = 1; i < P.length; i += 3) { y0 = Math.min(y0, P[i]); y1 = Math.max(y1, P[i]); } opt.tuck = [y0 - .14, y0, y1, .014]; } if (hy) { opt.leg = M.extra.pant.map(x => x ** 2.2 * .92); opt.legY = [hy[0] - .16, hy[2] + .004]; } }
     const mu = this.mu = matU(); if (M.extra.pant && M.extra.pant[0]) { const c = M.extra.pant.map(x => x ** 2.2 * .80); opt.pal = { trouser: [c, c.map(x => x * 1.25)], ...(M.extra.pal || {}), ...(opt.pal || {}) }; } else if (M.extra.pal) opt.pal = { ...M.extra.pal, ...(opt.pal || {}) }; if (opt.pal) for (const k in opt.pal) { const i = MN.indexOf(k), [a, b] = opt.pal[k]; Object.assign(mu.mA.value[i], { x: a[0], y: a[1], z: a[2] }); Object.assign(mu.mB.value[i], { x: b[0], y: b[1], z: b[2] }); } this.u = { uTear: { value: 0 }, uF: { value: [...Array(11)].map((_, i) => V4(...M.extra.face.f.slice(i * 4, i * 4 + 4))) }, uE: { value: [...Array(6)].map(() => V4(0, 0, 0, 0)) }, uFT: { value: V3(M.extra.face.k, M.extra.face.y, M.extra.face.z) }, uLid: { value: new THREE.Color('#' + M.extra.face.lid) }, uBd: { value: 0 }, uIr: { value: V4(...(M.extra.face.ir || [.0061, 1, .72, 1])) } }; this.face = new Face(this.u);
     if (M.geo.solid) mk(geo('solid'), V(`vP=p; vN=n; vUv=uv; vM=int(mi+.5); vAO=col.a; vE=vec4(9.); vB0=position;`, `in float mi; out vec3 vB0,vP,vN; out vec2 vUv; flat out int vM; out float vAO; out vec4 vE;`), COMMON + LIT + FORM + CLOTHF, { uTA: { value: TA }, ...mu, uTear: { value: 0 } });
-    const sk = this.sk0 = { value: V3(...(M.extra.skin || opt.skin || [1, 1, 1])) }, wt = this.wt = { value: V3(...(opt.wt || M.extra.wt || [1, 1, 1])) }; if (M.geo.wear) { const nf = M.extra.npc && M.extra.face.f[1] > 0, v0 = V(`vP=p; vN=n; vUv=uv*3.; vWu=uv; vM=7; vAO=col.a; vE=vec4(9.); vB0=position;`, `in float mi; out vec3 vB0,vP,vN; out vec2 vUv,vWu; flat out int vM; out float vAO; out vec4 vE;` + (nf ? `uniform vec3 uFT; out vec3 vBP;` + FACE_VERT : '')); mk(geo('wear'), nf ? v0.replace('vec3 p=M*vec4(position,1.);', 'vBP=(position-vec3(0.,uFT.yz))/uFT.x; vec3 p=M*vec4(faceMove(vBP)*uFT.x+vec3(0.,uFT.yz),1.);') : v0, COMMON + LIT + FORM + CLOTHF, { uTA: { value: TA }, ...mu, uTear: { value: 0 }, uWb: { value: opt.wb }, uWn: { value: opt.wn }, uWt: wt, uHr: this.red = { value: V4(0, 0, 0, 0) }, uShoe: this.shoe = { value: V4(0, 0, 0, 0) }, uLeg: { value: opt.leg ? V4(...opt.leg, 1) : V4(0, 0, 0, 0) }, uChin: { value: M.extra.npc && M.extra.solidHair ? V3(0, M.jp[M.names.indexOf('head')][1] - .02, .065) : V3(0, 9, 0) }, uElb: { value: V3(...M.jp[M.names.indexOf('larmL')].map((x, i) => i ? x : Math.abs(x))) }, uLegY: { value: opt.legY || [0, 0] }, uSkn: this.skn = { value: M.extra.skn ? V4(...M.extra.skn, 1) : V4(0, 0, 0, 0) }, uNk: { value: M.extra.nk ? V4(...M.tint.map((x, i) => Math.pow(x / 255, 2.2) * [sk.value.x, sk.value.y, sk.value.z][i]), M.extra.nk) : V4(0, 0, 0, 0) }, ...(nf ? { uF: this.u.uF, uE: this.u.uE, uFT: this.u.uFT, uLid: this.u.uLid, uBd: this.u.uBd, uIr: this.u.uIr } : {}) }, { fl: 64, def: { WEAR: 1, ...(M.extra.npc ? { NPCW: 1 } : {}), ...(nf ? { FACE: 1 } : {}) } }); }
+    const sk = this.sk0 = { value: V3(...(M.extra.skin || opt.skin || [1, 1, 1])) }, wt = this.wt = { value: V3(...(opt.wt || M.extra.wt || [1, 1, 1])) }; if (M.geo.wear) {
+      const drape=fitRobe(this,M,opt.name);
+      const nf = M.extra.npc && M.extra.face.f[1] > 0, v0 = V(`${drape}vP=p; vN=n; vUv=uv*3.; vWu=uv; vM=7; vAO=col.a; vE=vec4(9.); vB0=position;`, `${drape?'uniform vec4 uFit,uTrail;':''}in float mi; out vec3 vB0,vP,vN; out vec2 vUv,vWu; flat out int vM; out float vAO; out vec4 vE;` + (nf ? `uniform vec3 uFT; out vec3 vBP;` + FACE_VERT : '')); mk(geo('wear'), nf ? v0.replace('vec3 p=M*vec4(position,1.);', 'vBP=(position-vec3(0.,uFT.yz))/uFT.x; vec3 p=M*vec4(faceMove(vBP)*uFT.x+vec3(0.,uFT.yz),1.);') : v0, COMMON + LIT + FORM + CLOTHF, { uTA: { value: TA }, ...mu, uTear: { value: 0 }, ...(drape ? {uFit:this.fit,uTrail:this.trail} : {}), uWb: { value: opt.wb }, uWn: { value: opt.wn }, uWt: wt, uHr: this.red = { value: V4(0, 0, 0, 0) }, uShoe: this.shoe = { value: V4(0, 0, 0, 0) }, uLeg: { value: opt.leg ? V4(...opt.leg, 1) : V4(0, 0, 0, 0) }, uChin: { value: M.extra.npc && M.extra.solidHair ? V3(0, M.jp[M.names.indexOf('head')][1] - .02, .065) : V3(0, 9, 0) }, uElb: { value: V3(...M.jp[M.names.indexOf('larmL')].map((x, i) => i ? x : Math.abs(x))) }, uLegY: { value: opt.legY || [0, 0] }, uSkn: this.skn = { value: M.extra.skn ? V4(...M.extra.skn, 1) : V4(0, 0, 0, 0) }, uNk: { value: M.extra.nk ? V4(...M.tint.map((x, i) => Math.pow(x / 255, 2.2) * [sk.value.x, sk.value.y, sk.value.z][i]), M.extra.nk) : V4(0, 0, 0, 0) }, ...(nf ? { uF: this.u.uF, uE: this.u.uE, uFT: this.u.uFT, uLid: this.u.uLid, uBd: this.u.uBd, uIr: this.u.uIr } : {}) }, { fl: 64, def: { WEAR: 1, ...(M.extra.npc ? { NPCW: 1 } : {}), ...(nf ? { FACE: 1 } : {}) } }); }
     const tint = M.tint.map(x => x / 255); if (M.geo.skin) this.skin = mk(geo('skin'), V(`vP=p; vN=n; vUv=uv; vC=col; vR=position;`, `uniform vec3 uFT; out vec3 vP,vN,vR,vBP; out vec2 vUv; out vec4 vC;` + FACE_VERT).replace('vec3 p=M*vec4(position,1.);', 'vec3 q0=position; vBP=(position-vec3(0.,uFT.yz))/uFT.x; if(col.r<.9) q0=faceMove(vBP)*uFT.x+vec3(0.,uFT.yz); vec3 p=M*vec4(q0,1.);'), COMMON + LIT + FORM + SKINF, { uB: { value: tb }, uNm: { value: tn }, uTint: { value: V3(...(this.tint0 = tint)) }, uArm: { value: M.extra.arm ? V4(...M.extra.arm, 1) : V4(0, 0, 0, 0) }, uSk: sk, uF: this.u.uF, uE: this.u.uE, uFT: this.u.uFT, uLid: this.u.uLid, uBd: this.u.uBd, uIr: this.u.uIr, uHu: this.hurt ||= { value: [0, 0, 0, 0] }, ...(opt.w1 ? { uW1: { value: opt.w1 }, uW2: { value: opt.w2 }, uWd: { value: V3(-.1, 1.79897, 5) }, uHB: { value: this.hB = new Float32Array(9) } } : {}) }, { fl: 128, def: opt.w1 ? { HURT: 1 } : {} });
     if (!M.geo.solid) 0; if (M.geo.hand) mk(geo('hand'), (M.fist ? q => q.replace('mat4x3 M=bone(); vec3 p=M*vec4(position,1.); vec3 n=mat3(M)*normal;', 'mat4x3 M=bone(); float hf=fd.w>0.?uFst.x:uFst.y; vec3 p=M*vec4(position+fd.xyz*uFst.z*hf,1.); vec3 n=mat3(M)*mix(normal,fn.xyz,hf);').replace('in vec4 col;', 'in vec4 col; in vec4 fd,fn; uniform vec3 uFst;').replace('fill(p,n,mat3(M));', '{ vec3 p1=p; fill(p1,n,mat3(M)); p=mix(p1,p,hf); }') : q => q)(V(`vP=p; vN=n; vUv=uv; vWk=wk;`, `in float wk; out float vWk; out vec3 vP,vN; out vec2 vUv;`)), COMMON + LIT + FORM + HANDF, { uFst: this.fst = { value: new THREE.Vector3(0, 0, M.fist?.st || 0) }, uSk: sk, uHb: { value: opt.hb }, uHn: { value: opt.hn }, uAw: this.aw = { value: V4(1, 1, 1, 0) } }, { fl: 128 });
     const hu = { uH: { value: th }, uHair: { value: V3(...(M.extra.hair || opt.hair || [.020, .0165, .0150])) } };
@@ -241,5 +337,5 @@ export class Char {
   formCaps() { const r = this.rig, L = this.fc_ ||= (() => { const C = this.cloth.caps, W = [['thighL', 'shinL'], ['thighR', 'shinR'], ['shinL', 'footL'], ['shinR', 'footR'], ['uarmL', 'larmL'], ['uarmR', 'larmR'], ['larmL', 'handL'], ['larmR', 'handR'], ['pelvis', 'pelvis'], ['spine1', 'spine1'], ['spine3', 'spine3'], ['neck', 'head'], ['head', 'head']]; return W.map(([a, b]) => { const c = C.find(q => q.a === a && q.b === b); return c && !(this.robe && /thigh|shin/.test(a)) ? { i: r.ix[a], j: r.ix[b], a: c.ao, b: c.bo, ra: c.ra * (/arm|hand/.test(a) ? .80 : .92), rb: c.rb * (/arm|hand/.test(a) ? .80 : .92) } : null; }); })(), A = this.ca.value, B = this.cb.value, put = (o, k, i, v, w) => { const q = qr(r.Q[i], v || [0, 0, 0]), p = r.P[i]; o[k] = p[0] + q[0]; o[k + 1] = p[1] + q[1]; o[k + 2] = p[2] + q[2]; o[k + 3] = w; };
     for (let n = 0; n < 13; n++) { const c = L[n]; if (!c) { A[n * 4 + 3] = 0; continue; } put(A, n * 4, c.i, c.a, c.ra); put(B, n * 4, c.j, c.b, c.rb); }
     if (this.hB) { const q = r.Q[r.ix.head]; [[1, 0, 0], [0, 1, 0], [0, 0, 1]].forEach((v, i) => { const w = qr(q, v); for (let k = 0; k < 3; k++) this.hB[i * 3 + k] = w[k]; }); } }
-  sync() { if (this.fst) { const w = this.rig.fw; this.fst.value.x = w.R; this.fst.value.y = w.L; } this.formCaps(); this.tBone.needsUpdate = true; this.tPos.needsUpdate = true; }
+  sync() { this.hatHair?.(); if (this.fst) { const w = this.rig.fw; this.fst.value.x = w.R; this.fst.value.y = w.L; } this.formCaps(); this.tBone.needsUpdate = true; this.tPos.needsUpdate = true; }
 }

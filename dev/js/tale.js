@@ -134,7 +134,7 @@ export function* tale() {
     // ---------- 一、讓 ----------
     yield* piece(function* (n) {
       if (out()) return 1;
-      const f = q.t3, priorLook = o.lookW;
+      const f = q.t3, priorLook = o.lookW, priorF=f.lookW;
       lay(F); old(0, 0);
       const a = atk(f, 'diag', A(.105, .355, 1.28), 180, 1.05, 0);
       blade(f, a, .5);
@@ -154,40 +154,74 @@ export function* tale() {
         yield until(o,'o_slip',.80);
         if (out()) return 1;
         // 第二刀從眼前掠過。固定在原側，讓刀穿越畫面而非鏡頭追刀。
-        const c = atk(f,'backhand',A(.14,.45,1.26),180,.54,.215);
-        blade(f,c,.5);
-        shotOf([-1.23,1.37,.69],[-.07,1.30,.085],42,{foc:o.head(),orb:0});
+        const c = atk(f,'backhand',A(.14,.42,1.26),180,.54,.215);
+        blade(f,c,.13,{life:.095});
+        shotOf([-1.65,1.21,.90],[-.04,1.24,.35],42,{foc:o.head(),orb:0});
         yield until(o,'o_slip',1.10);
         if (!(yield* QT.ask('right',{w:'讓',t:'往右一讓',T:3.2,slow:.035}))) return 0;
-        f.C.face.set('strain',.83,12); slow(1,40);
-        yield until(o,'o_slip',1.31);
-        snd.play('blade',.7,{rate:1.1}); slow(.22,45);
-        yield {r:.32}; slow(1,10); yield until(o,'o_slip',1.52);
+        tell(''); f.C.face.set('strain',.83,12); slow(1,40);
+        // 先落在眼神，刀尖才入鏡。用刀的相位控制放慢與放行，低幀率仍能看見擦過。
+        yield until(f,c.n,c.tc-.092);
+        if(out()) return 1;
+        o.C.face.set('focus',.83,12);
+        cut(()=>{
+          const h=o.zone('face'), w=ss(c.tc-.08,c.tc+.036,f.m.t);
+          const point=add(h,[0,-.006,.04]);
+          return {p:add(point,[-.69+.052*w,-.062,.27-.048*w]),t:point,
+            f:38,foc:h,foc2:f.tipE(),dof:.08,hand:.025,raw:1};
+        },{k:0});
+        slow(.24,90);
+        yield until(f,c.n,c.tc-.013);
+        snd.play('blade',.59,{rate:.81}); slow(.050,95);
+        yield until(f,c.n,c.tc+.031);
+        slow(1,20); yield until(o,'o_slip',1.52);
         if (out()) return 1;
         // 末刀回到側面全身，露出雙腳和兩個人相反的重心。
-        const e = atk(f,'chop',A(.055,.16,1.32),180,.66,.26);
-        blade(f,e,.6,{row:0});
-        shotOf([-3.16,.89,-1.05],[-.05,1.02,.60],52,{orb:0});
+        const e = atk(f,'wrap',A(-.35,-.055,1.22),180,.66,.26);
+        blade(f,e,.11,{row:0,life:.11});
+        shotOf([-4.73,.73,-.56],[-.10,.93,.19],50,{m:[.11,.036,.11],orb:0});
         yield until(o,'o_slip',1.98);
         if (!(yield* QT.ask('down',{w:'讓',t:'往後仰',T:3.2,slow:.03}))) return 0;
-        slow(1,40); yield until(o,'o_slip',2.20);
+        slow(.8,40); yield until(f,e.n,e.tc-.09);
         f.C.face.set('surprise',.86,13);
-        snd.play('blade',.9,{rate:.9}); slow(.22,50); name('讓','三刀落空');
-        yield {r:.46}; slow(1,8); yield until(f,e.n,e.tc+.22);
-        if (out()) return 1;
-        hurl(f,'r_pushb',146,146,.9,.05,.7,{t:.62,to:2.5});
-        yield .48;
-        if (out()) return 1;
-        snd.play('thump',.5); inkHit(pel(f),.7);
-        // 跌地的聲音留在畫外，老人這才垂眼。
-        o.lookW=.58; o.look=()=>f.bone('spine2'); o.C.face.set('content',.31,5);
-        cut(u=>{
-          const h=o.head();
-          return {p:add(h,[-.51,-.135,.85]),t:add(h,[0,-.076,0]),f:38,foc:h,raw:1};
+        snd.play('blade',.84,{rate:.9}); slow(.20,60);
+        yield until(f,e.n,e.tc-.049);
+        if(out()) return 1;
+        cut(()=>{
+          const h=o.zone('face'), w=ss(e.tc-.05,e.tc+.046,f.m.t);
+          const point=add(h,[0,.048,.037]);
+          return {p:add(point,[-1.08+.08*w,-.145,.22-.10*w]),t:point,
+            f:39,foc:h,foc2:f.tipE(),dof:.065,hand:.03,raw:1};
         },{k:0});
-        yield {r:.73};
+        slow(.105,80);
+        yield until(f,e.n,e.tc+.055);
+        if (out()) return 1;
+        // 刀出畫，反打刀手。留在同一側，視線先落空再往下找人。
+        f.look=()=>o.head(); f.lookW=.79;
+        f.C.face.set('shock',.94,10);
+        cut(u=>{
+          const h=f.zone('face'), w=ss(0,.48,u);
+          return {p:add(h,[-.42+.07*w,-.16,-.69+.09*w]),t:add(h,[0,-.028,-.032]),
+            f:39,foc:h,dof:.11,hand:.035,raw:1};
+        },{k:0});
+        slow(.34,35);
+        yield until(f,e.n,e.tc+.225);
+        if(out()) return 1;
+        // 不曾中掌就不飛出去。刀手扭腰收刀，老人從畫面下方起身，最後才回看他。
+        slow(.75,18); snd.play('cloth2',.47);
+        o.lookW=.6; o.look=()=>f.head();
+        cut(u=>{
+          const h=o.head(), w=ss(0,.84,u);
+          const point=add(h,[0,-.19+.105*w,.071]);
+          return {p:add(point,[-1.66+.78*w,-.25+.14*w,.62+.14*w]),
+            t:point,f:42-4*w,foc:h,dof:.085,hand:.03,raw:1};
+        },{k:0});
+        yield until(o,'o_slip',2.74);
+        o.C.face.set('content',.28,5); f.C.face.set('strain',.58,5);
+        slow(1,14);
+        yield {r:.48};
         return 1;
-      } finally { o.look=null; o.lookW=priorLook; }
+      } finally { o.look=null; o.lookW=priorLook; f.look=null; f.lookW=priorF; }
     },o,F); tell('');
     yield* raid(1,units,old,F,elder);
     // ---------- 二、借 ----------

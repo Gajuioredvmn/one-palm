@@ -93,7 +93,10 @@ export class Pawn {
   // 全部人都擺好、互相讓開之後，才輪到衣服和表情
   /** 飛石手：一顆石頭往上拋、接住 */
   toss(d) { const m = this.m, on = this.C.key === 'g3' && !this.ovr && this.C.group.visible && m && (m.n === 'e_g3' || m.n === 'c_g3'), s = this.stn; if (!on) { if (s) s.visible = false; return; } const S = this.stn ||= (() => { const o = prop('stone', { r: .038 }); this.C.group.add(o); return o; })(); S.visible = true; const h = this.palmAt('R'), i = this.r.ix.handR, n = qr(this.r.Q[i], this.r.h.R.n), b = add(h, mul(n, .034)); this.sq_ = (this.sq_ || 0) + Math.max(0, d) * 7; let p = b; if (m.n === 'e_g3') { const u = (m.t % 1.5) / 1.5, a = .30, e = .86; if (u > a && u < e) { const k = (u - a) / (e - a), T = (e - a) * 1.5; this.s0_ ||= b; p = [lerp(this.s0_[0], b[0], k), lerp(this.s0_[1], b[1], k) + .5 * 9.8 * T * T * k * (1 - k) * .62, lerp(this.s0_[2], b[2], k)]; } else this.s0_ = b; } place(S, p, qa([.4, .8, .45], p === b ? .6 : this.sq_)); }
-  post() { const q = this.po; if (!q) return; this.po = null; if (this.C.key === 'g3') this.toss(q[0]); if (this.on && this.C.group.visible) { alive(this, q[0]); this.C.face.step(q[0]); if (q[1]) this.clothStep(q[0], q[1]); } }
+  post(realDt=0) { const q = this.po; if (!q) return; this.po = null; if (this.C.key === 'g3') this.toss(q[0]); if (this.on && this.C.group.visible) { alive(this, q[0]); this.C.drape?.(this,q[0]); // 命中停格只停動捕。閉眼、皺眉、嘴角收緊仍然要跟著受力在這幾幀內完成。
+      const blink=this.rate===0 && this.fxA && ['braceHit','expel','gasp','grit'].includes(this.C.face.to);
+      this.C.face.step(blink?Math.min(.045,realDt):q[0]);
+      if (q[1]) this.clothStep(q[0], q[1]); } }
   // 整個人平移（踩住的腳留在原地）
   shift(dx, dz) {
     const r = this.r, P = r.P, ix = r.ix, keep = {}; let need = 0; for (const s of 'LR') if (this.ft_?.[s].on) { const f = P[ix['foot' + s]], h = P[ix['thigh' + s]], mx = (r.h[s].la + r.h[s].lb) * .994, hz = Math.hypot(h[0] + dx - f[0], h[2] + dz - f[2]); if (hz > mx * .97) continue; const e = h[1] - f[1] - Math.sqrt(mx * mx - hz * hz); if (e > .14) continue; keep[s] = [...f]; need = Math.max(need, e); }

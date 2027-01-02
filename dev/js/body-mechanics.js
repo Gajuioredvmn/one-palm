@@ -12,6 +12,7 @@ const cupHand = [.37, .095, .12, .16, .21, .06];
 export function shapeStrike(p, tracks, fx) {
   const m = p.m;
   if (!m) return;
+  if(p.k==='old' && (m.n==='o_slip' || m.bridge)) ironBridge(tracks,m,fx);
   if(m.cutHurt) {
     const {k,side,low}=m.cutHurt;
     // 先護住傷側，手肘放開。頭略低，視線從斗笠下回到對手身上。
@@ -122,4 +123,21 @@ function frontKick(T, t, scale, lift, withdraw) {
   base[1] *= 1-w;
   T.root[0].v[1] -= .035*scale*w;
   T.spine[0].v[1] *= 1-.32*w;
+}
+
+// 鐵板橋。只移骨盆與脊柱，不移動捕捉的足部目標。先落胯再放肩，回身時頭最後起。
+function ironBridge(T,m,fx) {
+  const story=m.n==='o_slip', t=m.t;
+  const phase=(a,b,c,d)=>ss(a,b,t)*(1-ss(c,d,t));
+  const hips=story?phase(1.87,2.18,2.33,2.64):phase(.055,.31,.56,.81);
+  const arch=story?phase(1.96,2.21,2.34,2.7):phase(.11,.365,.58,.84);
+  const gaze=story?phase(2,2.235,2.34,2.73):phase(.13,.37,.57,.84);
+  if(!hips&&!arch&&!gaze) return;
+  const root=T.root[0].v, spine=T.spine[0].v, head=T.head[0].v;
+  root[1]-=(story?.092:.014)*hips;
+  root[2]+=(story?.164:.09)*hips;
+  root[4]=lerp(root[4],story?-38:-25,arch);
+  spine[1]=lerp(spine[1],story?-27:-17,arch);
+  head[1]=lerp(head[1],6,gaze);
+  if(fx.hd) fx.hd=fx.hd.map(v=>v*(1-gaze));
 }

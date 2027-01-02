@@ -2,7 +2,7 @@
 import * as THREE from 'three'; import { U } from './glsl.js'; import { E, G, W, BASE, MAP, $, snd } from './core.js'; import { clamp, lerp, ss, rnd, norm, cross, sub, add, mul, len } from './m.js';
 export const O = [300, 0, 900]; const V3 = a => new THREE.Vector3(...a), D2 = Math.PI / 180, R = rnd(3636);
 const NZ = `float nz(vec2 p){ return texture(uNz,p).r; } float fb(vec2 p){ return nz(p)*.55+nz(p*2.3+.31)*.28+nz(p*5.1+.67)*.17; } float fi(vec2 p){ return nz(p)*.55+nz(p*2.+.31)*.28+nz(p*5.+.67)*.17; }`;
-const US = { uNz: W.uNz, uT: { value: 0 }, uQ: { value: -1 }, uDk: { value: 0 }, uSh: { value: [...Array(6)].map(() => new THREE.Vector4(0, 0, 0, 0)) }, uPr: { value: 0 }, uWv: { value: new THREE.Vector4(0, 0, 0, 0) }, uO: { value: V3(O) }, uRk: { value: 0 } };
+const US = { uNz: W.uNz, uT: { value: 0 }, uQ: { value: -1 }, uDk: { value: 0 }, uSole:{value:Array.from({length:12},()=>new THREE.Vector4())}, uSh: { value: [...Array(6)].map(() => new THREE.Vector4(0, 0, 0, 0)) }, uPr: { value: 0 }, uWv: { value: new THREE.Vector4(0, 0, 0, 0) }, uO: { value: V3(O) }, uRk: { value: 0 } };
 const mat = (vs, fs, u = {}, o = {}) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...US, ...u }, vertexShader: vs, fragmentShader: `precision highp float; layout(location=0) out vec4 o; uniform sampler2D uNz; uniform float uT,uQ,uDk; ${NZ} ` + fs, ...o });
 let L = null, TX = {}, load_ = null; const IMG = ['far', 'm1', 'm2', 'm3', 'm4', 'm5', 'cliff', 'pine', 'rock', 'splat', 'sweep', 'fort', 'crowd', 'ground', 'print'];
 /** 先把畫載進來（進茶棚的時候就開始載，演到的時候不用等） */
@@ -46,10 +46,26 @@ export function build() {
       float tt=uQ-rr/26.; float ly=0.; if(uQ>0.&&tt>0.){ float T=.9+b.y*.7,u=min(tt/T,1.); c+=od*(2.5+b.y*5.5)*(1.-(1.-u)*(1.-u)); y=(3.2+b.y*3.4)*4.*u*(1.-u)+.05; rot=(b.z>0.?1.:-1.)*(1.45+b.y*.25)*smoothstep(0.,.9,u)+(1.-u)*sin(tt*9.+ph)*.8*u; ly=u; }
       vec3 f=cameraPosition-c; float el=f.y/length(f); f.y=0.; f=normalize(f); vec3 r=vec3(f.z,0.,-f.x),up=mix(vec3(0.,1.,0.),normalize(cross(normalize(cameraPosition-c),r)),smoothstep(.55,.9,el)); vec2 p=vec2((uv.x-.5)*b.z*1.5,uv.y-.06)*a.w*vec2(.78,1.); p.y-=.45*a.w*smoothstep(0.,.3,ly); float C=cos(rot),S=sin(rot); p=mat2(C,S,-S,C)*p; p.y+=.45*a.w*smoothstep(0.,.3,ly)*(1.-.75*smoothstep(.5,1.,ly)); vec3 w=c+r*p.x+up*p.y+vec3(0.,y,0.); float k=mod(b.x,12.); q=vec2((mod(k,6.)+uv.x)/6.,1.-(floor(k/6.)+1.-uv.y)/2.); fa=uK.w; rw=b.w; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`, `uniform sampler2D tX; in vec2 q; in float fa,rw; void main(){ vec4 t=texture(tX,q); if(t.a<.02) discard; o=vec4(mix(t.rgb,vec3(1.),rw*.17),t.a*fa); }`, L.cu), -10); }
   // 地：圈裡真的會裂開
-  const GS = `uniform sampler2D tG,tP; uniform vec4 uSh[6],uWv; uniform float uPr; float gI(vec2 p){ float k=1.-texture(tG,p/40.+.5).r,k2=1.-texture(tG,p/13.+.21).r; return max(k*1.12,k2*.52*smoothstep(.45,.62,nz(p*.021+.3))); }
+  const GS = `uniform sampler2D tG,tP; uniform vec4 uSh[6],uWv,uSole[12];
+    float soles(vec2 p){
+      float s=0.;
+      for(int j=0;j<12;j++){
+        vec4 foot=uSole[j]; vec2 q=p-foot.xy;
+        if(dot(q,q)>.11 || dot(foot.zw,foot.zw)<.00001)continue;
+        float t=clamp(dot(q,foot.zw)/dot(foot.zw,foot.zw),0.,1.);
+        float d=length(q-foot.zw*t);
+        s=max(s,.54*(1.-smoothstep(.018,.102,d))+.32*(1.-smoothstep(.04,.21,d)));
+      }
+      return s;
+    }
+     uniform float uPr; float gI(vec2 p){ float k=1.-texture(tG,p/40.+.5).r,k2=1.-texture(tG,p/13.+.21).r; return max(k*1.12,k2*.52*smoothstep(.45,.62,nz(p*.021+.3))); }
     float shd(vec2 p){ float s=0.; for(int i=0;i<6;i++){ if(uSh[i].z<=0.) continue; vec2 d=p-uSh[i].xy; d.x-=.16; float r=length(d*vec2(1.,1.25))/uSh[i].z+(nz(p*.35)-.5)*.5; s=max(s,(1.-smoothstep(.25,1.05,r))*uSh[i].w); } return s; }
     uniform highp sampler2DShadow uShA,uShB; uniform mat4 uShMA,uShMB; uniform vec3 uO3; float sd1(highp sampler2DShadow T,mat4 M,vec2 w2){ vec4 s=M*vec4(vec3(w2.x,.0,w2.y)+uO3,1.); vec3 c=s.xyz*.5+.5; if(c.x<.004||c.x>.996||c.y<.004||c.y>.996||c.z>1.) return 0.; vec2 t=2.2/vec2(textureSize(T,0)); float r=0.; for(int y=-1;y<2;y++) for(int x=-1;x<2;x++) r+=texture(T,vec3(c.xy+vec2(x,y)*t,c.z-.0015)); return 1.-r/9.; } float sdw(vec2 p){ vec2 w2=p+(vec2(nz(p*2.3),nz(p*2.3+.5))-.5)*.055; return max(sd1(uShA,uShMA,w2),sd1(uShB,uShMB,w2)); }
-    vec3 gnd(vec2 p){ float r=length(p),k=gI(p)*.94; k=max(k,shd(p)*.50*(.75+.5*nz(p*.9))); k=max(k,sdw(p)*(.40+.34*nz(p*1.7+.2))); if(uWv.z>0.){ float w=abs(r-uWv.x+(nz(p*.12)-.5)*2.2)/uWv.y; float a=(1.-smoothstep(.2,1.,w))*(.55+.9*nz(vec2(atan(p.x,p.y)*1.6,r*.05))); k=max(k,clamp(a*uWv.z,0.,.95)); } if(uWv.w>0.){ float an=atan(p.x,p.y); float n=nz(vec2(an*2.3,r*.03))*.65+nz(vec2(an*6.1,r*.06+.4))*.35; float e=smoothstep(.46,.62,n)*smoothstep(.2,1.4,r)*smoothstep(12.,7.,r+(1.-uWv.w)*11.); k=max(k,e*.72*uWv.w); } float pr=0.; if(uPr>0.){ vec2 t=(p-vec2(0.,2.4))/20.+.5; if(t.x>0.&&t.x<1.&&t.y>0.&&t.y<1.) pr=(1.-texture(tP,t).r)*uPr; } k=max(k,pr); return vec3(1.-k); }`, gu = { tG: { value: TX.ground }, tP: { value: TX.print }, uShA: U.uSh, uShMA: U.uShM, uShB: U.uSh2, uShMB: U.uShM2, uO3: { value: new THREE.Vector3(...O) } };
+    vec3 gnd(vec2 p){ float r=length(p),k=gI(p)*.94; k=max(k,shd(p)*.50*(.75+.5*nz(p*.9))); k=max(k,sdw(p)*(.40+.34*nz(p*1.7+.2))); if(uWv.z>0.){ float w=abs(r-uWv.x+(nz(p*.12)-.5)*2.2)/uWv.y; float a=(1.-smoothstep(.2,1.,w))*(.55+.9*nz(vec2(atan(p.x,p.y)*1.6,r*.05))); k=max(k,clamp(a*uWv.z,0.,.95)); } if(uWv.w>0.){ float an=atan(p.x,p.y); float n=nz(vec2(an*2.3,r*.03))*.65+nz(vec2(an*6.1,r*.06+.4))*.35; float e=smoothstep(.46,.62,n)*smoothstep(.2,1.4,r)*smoothstep(12.,7.,r+(1.-uWv.w)*11.); k=max(k,e*.72*uWv.w); } float pr=0.; if(uPr>0.){ vec2 t=(p-vec2(0.,2.4))/20.+.5; if(t.x>0.&&t.x<1.&&t.y>0.&&t.y<1.) pr=(1.-texture(tP,t).r)*uPr; } k=max(k,pr);
+      k=max(k,soles(p));
+      float dirt=.32+.42*nz(p*.36)+.26*nz(p*1.9);
+      vec3 sand=mix(vec3(1.,.977,.90),vec3(.83,.724,.60),dirt);
+      return mix(sand,vec3(.025,.055,.084),clamp(k,0.,1.)); }`, gu = { tG: { value: TX.ground }, tP: { value: TX.print }, uShA: U.uSh, uShMA: U.uShM, uShB: U.uSh2, uShMB: U.uShM2, uO3: { value: new THREE.Vector3(...O) } };
   { const g = new THREE.BufferGeometry(), p = [], ix = [], NR = [0, .6, 1.4, 2.6, 4, 6, 8, 10, 12, 15, 19, 24, 30, 38, 48, 62], NA = 64; for (const r of NR) for (let i = 0; i <= NA; i++) p.push(Math.sin(i / NA * 6.28318) * r, 0, Math.cos(i / NA * 6.28318) * r); for (let j = 0; j < NR.length - 1; j++) for (let i = 0; i < NA; i++) { const a = j * (NA + 1) + i; ix.push(a, a + NA + 1, a + 1, a + 1, a + NA + 1, a + NA + 2); } g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); const qk = TX.q;
     const gv = `out vec2 p; uniform vec3 uO; void main(){ p=position.xz; gl_Position=projectionMatrix*viewMatrix*vec4(position+uO,1.); }`; L.ground = add_(g, mat(gv, GS + `uniform vec4 uHo; in vec2 p; void main(){ if(uHo.w>.5&&length(p-uHo.xy)<uHo.z) discard; float r=length(p); float a=1.-smoothstep(22.,54.,r+(nz(p*.012)-.5)*22.); o=vec4(gnd(p),a); }`, { ...gu, uHo: L.ho = { value: new THREE.Vector4(qk.cx, qk.cz, qk.r - .02, 0) } }, { depthWrite: true }), -48);
     // 掌印的底
@@ -99,7 +115,19 @@ export function leave() { if (!sv) return; for (const c of sv.hid) c.visible = t
 /** 最後一掌之後再演一次也要能復原 */
 export function reset() { US.uQ.value = -1; US.uDk.value = 0; US.uPr.value = 0; US.uRk.value = 0; US.uWv.value.set(0, 1, 0, 0); L.ho.value.w = 0; L.slab.visible = L.pit.visible = L.hand.visible = L.crack.visible = false; L.ck.uG.value = 0; for (const m of L.main) { m.u.uR.value = 0; m.u.uZ.value.z = m.u.uZ.value.w = 0; m.u.uC.value.z = 0; m.u.uC.value.y = 0; m.visible = true; } for (const m of [...L.fort, ...L.near, ...L.pk]) { m.u.uR.value = 0; m.u.uZ.value.w = 0; m.visible = true; } L.cu.uK.value.set(0, 0, 0, 1); L.crowd.visible = true; L.rocks.visible = L.birds.visible = false; L.ru.uB.value = L.bu.uB.value = -1; L.bm = 0; L.tk = -1; }
 const shL = []; function step(d, rd) {
-  US.uT.value += d; if (US.uQ.value >= 0) { US.uQ.value += d; fall(US.uQ.value); } if (L.bu.uB.value >= 0) L.bu.uB.value += d; let i = 0; for (const p of E.L) { if (!p.on || i > 5) continue; const q = p.pelvis(), y = Math.max(0, q[1] - .9), lay = q[1] < .5; US.uSh.value[i++].set(q[0] - O[0], q[2] - O[2], lay ? 1.0 : .62 + y * .12, 1 / (1 + y * .9)); } for (; i < 6; i++) US.uSh.value[i].set(0, 0, 0, 0); const t = US.uT.value; for (const m of L.near) if (m.tree && US.uQ.value < 0) m.u.uR.value = Math.sin(t * .9 + m.u.uP.value.x) * .008 * (1 + (G.inkW || 0) * 6); fxStep(d); }
+  US.uT.value += d; if (US.uQ.value >= 0) { US.uQ.value += d; fall(US.uQ.value); } if (L.bu.uB.value >= 0) L.bu.uB.value += d; let i = 0, feet=0;
+  for (const p of E.L) {
+    if (!p.on || i > 5) continue;
+    for(const side of 'LR'){
+      const ankle=p.bone('foot'+side),toe=p.bone('toe'+side);
+      const y=ankle[1]-p.r.h[side].ah;
+      if(y>.095 && toe[1]>.105) continue;
+      const dx=toe[0]-ankle[0],dz=toe[2]-ankle[2];
+      const heel=lerp(-.28,.92,ss(.02,.1,y)), end=lerp(1.17,.22,ss(.065,.145,toe[1]));
+      if(end<=heel)continue;
+      US.uSole.value[feet++].set(ankle[0]-O[0]+heel*dx,ankle[2]-O[2]+heel*dz,(end-heel)*dx,(end-heel)*dz);
+    }
+     const q = p.pelvis(), y = Math.max(0, q[1] - .9), lay = q[1] < .5; US.uSh.value[i++].set(q[0] - O[0], q[2] - O[2], lay ? 1.0 : .62 + y * .12, 1 / (1 + y * .9)); } for(;feet<12;feet++)US.uSole.value[feet].set(0,0,0,0); for (; i < 6; i++) US.uSh.value[i].set(0, 0, 0, 0); const t = US.uT.value; for (const m of L.near) if (m.tree && US.uQ.value < 0) m.u.uR.value = Math.sin(t * .9 + m.u.uP.value.x) * .008 * (1 + (G.inkW || 0) * 6); fxStep(d); }
 /** 地崩：把地換成會裂的那一塊 */
 export const quake = () => { L.ho.value.w = 1; L.slab.visible = L.pit.visible = L.hand.visible = L.crack.visible = true; US.uQ.value = 0; };
 export const world = p => [p[0] - O[0], p[1], p[2] - O[2]];

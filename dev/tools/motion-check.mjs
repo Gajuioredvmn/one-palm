@@ -222,3 +222,35 @@ for(const mir of [false,true]){
   const [x,,z]=p.pelvis()
   assert((mir?-x:x)>.25 && z<-.10,'側閃應離線卸步')
 }
+
+// 鐵板橋分為說書鏡頭與回合內的短閃。用實際骨架檢查下腰、起身與支撐腳。
+for (const [clip, start, peak, end] of [['o_slip',1.86,2.23,2.78],['h_dlean',.06,.39,.86]]) {
+  const r=new Rig(JSON.parse(asset('master')))
+  const p=new Pawn({key:'master',rig:r,geos:{},cloth:{reset(){}},face:{}},{idle:'i_back',k:'old'})
+  p.put([0,0,0],0)
+  p.play(clip,{k:0,O:{p:[0,0,0],yaw:0}})
+  p.m.bridge=clip==='h_dlean'
+  const sample=t=>{
+    p.m.t=t
+    p.solve(-1)
+    const ground=Math.min(...['L','R'].map(s=>Math.min(p.bone('foot'+s)[1]-r.h[s].ah,p.bone('toe'+s)[1]-.020)))
+    return [p.head()[1],p.pelvis()[1],ground]
+  }
+  const a=sample(start), b=sample(peak), c=sample(end)
+  console.log(clip,a,b,c)
+  assert(a[0]>b[0]+.12 && c[0]>b[0]+.10,clip+' 應先沉身再起')
+  assert(a[1]>b[1] && b[1]<c[1],clip+' 屈膝時骨盆應下移')
+  assert(Math.abs(b[2])<.035,clip+' 至少一腳貼地')
+}
+
+// 命中停格時表情更新，純暫停與普通定格不能偷跑表情。
+{
+  const times=[]
+  const p=Object.create(Pawn.prototype)
+  Object.assign(p,{on:true,rate:0,C:{group:{visible:true},face:{to:'braceHit',step:d=>times.push(d)}}})
+  for(const [fx,dt] of [[null,.016],[{},0],[{},.016],[{},.1]]) {
+    p.po=[0,null]; p.fxA=fx
+    p.post(dt)
+  }
+  assert.deepEqual(times,[0,0,.016,.045])
+}
