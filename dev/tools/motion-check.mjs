@@ -136,3 +136,59 @@ for (const name of ['t2','f3']) {
     assert(error<.075 && peak<height+.075 && support<.01)
   }
 }
+
+// 手指跟掌骨同步，換姿時仍維持原骨長。用實際跑動作的 step 而非單幀 solve。
+for (const fps of [30,60,120]) {
+  const r = new Rig(model)
+  const p = new Pawn({key:'boy',rig:r,geos:{},cloth:{reset(){}},face:{}},{idle:'h_guard',k:'boy'})
+  p.put([0,0,0],0)
+  p.play('h_guard',{k:0})
+  p.lbT=1
+  for(let i=0;i<fps;i++) p.step(1/fps)
+  assert(r.fw.L>.95)
+  p.play('h_push',{k:.27})
+  p.m.strike={n:'h_push',tc:.47}
+  const gap = (a,b) => Math.hypot(...a.map((x,j)=>x-b[j]))
+  const i = r.ix.handR, j = r.ix.f31R
+  let prev=r.Q[i],peak=0
+  for(let frame=0;frame<fps;frame++) {
+    p.step(1/fps)
+    const w = r.Q[i]
+    const angle = 360/Math.PI * Math.acos(Math.min(1,Math.abs(w.reduce((v,x,k)=>v+x*prev[k],0))))
+    peak=Math.max(peak,angle)
+    assert(Math.abs(gap(r.P[i],r.P[j])-gap(r.jp[i],r.jp[j]))<.0001)
+    if(Math.abs(p.m.t-.47)<.025) assert(r.fw.R===0)
+    prev=w
+  }
+  console.log(fps,'fps – 單幀最大轉掌角度',peak.toFixed(2))
+  assert(peak<=1280/fps)
+}
+
+// 相同架勢的初學、純熟和受創版本。動作準備與收勢須可辨，接觸幀須保持原定位。
+function styleSample(k,novice,effort){
+  const master=k==='old', modelKey=master?'master':'boy'
+  const r=new Rig(JSON.parse(asset(modelKey)))
+  const p=new Pawn({key:modelKey,rig:r,geos:{},cloth:{reset(){}},face:{}},{idle:master?'i_back':'h_guard',k})
+  p.put([0,0,0],0)
+  p.back=master
+  p.lbT=1
+  p.play('h_twostep',{k:0,O:{p:[0,0,0],yaw:0}})
+  Object.assign(p.m,{strike:{n:'h_twostep',tc:.8},novice,effort})
+  return [.52,.8,1].map(t=>{
+    p.m.t=t
+    p.solve(-1)
+    const pose=[...p.palmAt(),...p.pelvis(),...p.head()]
+    assert(pose.every(Number.isFinite))
+    return pose
+  })
+}
+const diff=(a,b)=>Math.max(...a.map((x,i)=>Math.abs(x-b[i])))
+for(const k of ['boy','old']){
+  const ready=styleSample(k,0,0)
+  for(const [novice,effort] of k==='boy'?[[1,0],[0,1]]:[[0,1]]){
+    const adjusted=styleSample(k,novice,effort)
+    assert(diff(ready[0],adjusted[0])>.004)
+    assert(diff(ready[1],adjusted[1])<.001)
+    assert(diff(ready[2],adjusted[2])>.004)
+  }
+}

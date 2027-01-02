@@ -2,6 +2,8 @@
 
 傳統武俠網頁遊戲，手機**直立**拿著玩。three.js，不用安裝。
 
+[動作、運鏡與戰鬥交接規範](docs/direction.md)
+
 試玩：https://gajuioredvmn.github.io/one-palm/
 
 ![直立畫面](docs/screens.jpg)

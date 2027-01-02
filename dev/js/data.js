@@ -3,7 +3,7 @@ import { clamp } from './m.js';
 export const KEY = 'one-palm-prologue-2';
 export const fresh = () => ({ v: 2, st: 0, lv: 1, exp: 0, hp: 100, hpM: 100, qi: 3, qiM: 5, atk: 10, def: 4, spd: 100, eye: 5, pt: 0, money: 12, hits: 0, prof: { chest: 0, belly: 0, face: 0, chin: 0, rib: 0, shol: 0 }, known: ['clumsy', 'step', 'push', 'sink'], items: { bun: 2, wine: 0, herb: 0 }, eq: { head: 'rope', body: 'rag', hand: 'wrap', foot: 'straw', chest: 'page' }, bag: [], lai: { in: 0, lv: 1, exp: 0, hp: 90, hpM: 90, atk: 8, def: 5, spd: 88 }, bond: 0, fl: {}, sky: 0, met: {}, why: 0, mv: {}, lore: [] });
 export let S = fresh(); export const setS = s => { S = s; };
-export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) { } }, load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 2 ? fix(s) : null; } catch (_) { return null; } }, wipe = () => { try { localStorage.removeItem(KEY); } catch (_) { } };
+export const save = () => { if (S.exhibition) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) { } }, load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 2 ? fix(s) : null; } catch (_) { return null; } }, wipe = () => { try { localStorage.removeItem(KEY); } catch (_) { } };
 // 舊的存檔少了幾格：補上
 const fix = s => { const f = fresh(); s.eq = { ...f.eq, ...s.eq }; s.items = { ...f.items, ...s.items }; s.lai = { ...f.lai, ...s.lai }; for (const k in f) if (s[k] === undefined) s[k] = f[k]; return s; };
 /** 從這一重到下一重要多少經驗 */

@@ -5,8 +5,8 @@ import { clamp, lerp, ss } from './m.js';
 // 只列有實際調整的擊掌。接觸時刻由招式表傳入，不另設時間表。
 const compact = new Set(['h_inch','h_belly','h_push','h_twostep','h_stomp','h_clumsy']);
 const curved = new Set(['h_side','h_turn','h_spin','h_drunk','h_duck']);
-const straightHand = [.48, .034, .042, .052, .078, .005];
-const softHand = [.30, .13, .15, .20, .27, .09];
+const straightHand = [.43, .052, .061, .085, .12, 0];
+const softHand = [.39, .22, .28, .36, .44, .035];
 const cupHand = [.37, .095, .12, .16, .21, .06];
 
 export function shapeStrike(p, tracks, fx) {
@@ -26,15 +26,45 @@ export function shapeStrike(p, tracks, fx) {
     tracks.fR=[{t:0,v:a.map((v,i)=>lerp(v,straightHand[i],w))}];
     return;
   }
+  // 武器的最後一段交給原刀路；蓄勢與回收才表現重量、受創和失衡。
+  if (m.loadStep && p.w && m.n!=='f_kick') {
+    const {start,tc,heavy,tired}=m.loadStep;
+    const phase=clamp((m.t-start)/Math.max(.01,tc-start));
+    const plant=ss(.04,.39,phase)*(1-ss(.47,.8,phase));
+    const breath=ss(.05,.25,m.t-tc)*(1-ss(.25,.57,m.t-tc));
+    tracks.root[0].v[1]-=(heavy?.043:.015)*plant+.024*tired*breath;
+    tracks.spine[0].v[1]+=(heavy?3:1)*plant+3*tired*breath;
+  }
   if (m.n === 'f_kick') return frontKick(tracks, m.t, p.r.kl || 1, m.kickLift || 0, m.withdraw);
+  if (!p.w && (p.k === 'boy' || p.k === 'old') && tracks.fR && !p.ovr && !p.tied) {
+    // 格擋用掌根迎腕，指節留彎；待勢時虎口不握死。
+    const w = fx.plR?.w;
+    if (!m.strike && (w || m.n === 'h_guard')) {
+      const form = w ? cupHand : softHand;
+      tracks.fR = [{t:0, v:tracks.fR[0].v.map((v,i)=>lerp(v,form[i],w || .9))}];
+    }
+  }
   const strike = m.strike;
   if (!strike || p.w || m.n !== strike.n || !tracks.fR) return;
   const x = m.t - strike.tc;
   if (x < -.40 || x > .36) return;
+  if (m.novice) {
+    // 生手先收肘沉身，發完勁再把肩找回來。保留命中前後的定位和足底。
+    const reset=ss(.08,.20,x)*(1-ss(.20,.35,x));
+    const set=ss(-.38,-.29,x)*(1-ss(-.24,-.095,x));
+    tracks.spine[0].v[0]+=m.novice*(4.2*set-3.6*reset);
+    tracks.root[0].v[1]-=m.novice*(.019*set+.012*reset);
+  }
+  if (m.effort) {
+    const brace=m.effort*ss(-.38,-.25,x)*(1-ss(-.23,-.07,x));
+    const recover=m.effort*ss(.06,.2,x)*(1-ss(.2,.36,x));
+    tracks.root[0].v[1]-=.022*brace+.017*recover;
+    tracks.spine[0].v[1]+=3.1*brace+2.6*recover;
+  }
   const short = compact.has(m.n), round = curved.has(m.n), up = m.n === 'h_chin';
   const wind = ss(-.40, -.19, x) * (1 - ss(-.17, -.035, x));
   const drive = ss(-.18, -.015, x) * (1 - ss(.04, .34, x));
-  const hand = ss(-.16, -.022, x) * (1 - ss(.04, .30, x));
+  const hand = ss(-.215, -.03, x) * (1 - ss(.06, .32, x));
   const root = tracks.root[0].v, spine = tracks.spine[0].v;
   // 先沉胯，再送腰。轉身掌原片已有大幅轉體，不累加扭腰。
   const sink = (short ? .034 : .016) * wind;

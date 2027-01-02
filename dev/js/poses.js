@@ -138,3 +138,19 @@ export function apply(p, T, d, a) {
     T.head = [{ t: 0, v: h }];
   }
 }
+
+// 只疊在文戲的原有站、坐姿上。端碗、綁手、運動或導演已排好的手勢保留原樣。
+export function dialoguePose(p, T) {
+  const v = p.al?.pose;
+  if (!v || Math.abs(v[0]) + Math.abs(v[1]) < .005 || !p.m || p.tied || p.w || p.ovr ||
+      p.palm || p.ko || !(p.m.idle || /^(n_|b_idle|l_talk|k_idle)/.test(p.m.n))) return;
+  const [lean, shrug, turn, curl] = v;
+  T.spine[0].v[1] += lean;
+  T.spine[0].v[0] += turn;
+  T.clav[0].v[0] += shrug*.54;
+  T.clav[0].v[2] += shrug;
+  const hand = T.fR?.[0]?.v;
+  if (hand && hand[2] < .64 && hand[2] > .1) {
+    for (let i=1; i<=4; i++) hand[i] = clamp(hand[i]+curl*(.4+.15*i));
+  }
+}

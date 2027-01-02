@@ -1,7 +1,8 @@
 // 說書：三十年前，黑風嶺。一張宣紙、三十六把刀、一個人。六招六個樣，最後一掌，山崩地裂
-import { D, clamp, lerp, ss, add, sub, mul, norm, len, dot, cross, qr } from './m.js'; import { G, E, R, run, stop, cut as cut0, ring, shake, buzz, slow, walk, snd, $, MAP } from './core.js'; import { fwd, rgt, yawTo, rotY } from './pawn.js'; import * as IS from './inkset.js'; import * as ST from './strike.js'; import * as QT from './qte.js'; import * as H from './hud.js'; import * as CL from './clip.js'; import { S } from './data.js'; import { U } from './glsl.js'; import { KIT as K } from './story.js';
+import { D, clamp, lerp, ss, add, sub, mul, norm, len, dot, cross, qr } from './m.js'; import { G, E, R, run, stop, cut as cut0, ring, shake, buzz, slow, walk, snd, $, MAP } from './core.js'; import { fwd, rgt, yawTo, rotY } from './pawn.js'; import * as IS from './inkset.js'; import * as ST from './strike.js'; import * as QT from './qte.js'; import * as H from './hud.js'; import * as CL from './clip.js'; import { battle, B, mkHero } from './battle.js'; import { S, setS, fresh } from './data.js'; import { U } from './glsl.js'; import { KIT as K } from './story.js';
 /** 螢幕愈窄，鏡頭愈廣：左右看到的範圍一樣多 */
 export const fitF = f => 2 * Math.atan(Math.tan(f * D / 2) * clamp(.5556 / (innerWidth / innerHeight), 1, 1.28)) / D; const cut = (f, o) => cut0((u, d) => { const s = f(u, d); return { ...s, f: fitF(s.f) }; }, o);
+// 舞台座標 A(x, 前後深度, 高度)，shotOf 的陣列則為 [x, 高度, 深度]。
 const A = IS.at, P = E.pw, pel = p => p.pelvis(), out = () => S.fl.skip || E.ff, V = (p, t, f = 50, o = {}) => u_ => { const u = Math.min(u_, o.u ?? 5); /* 鏡頭慢慢繞著看的那一點走：前景、人、遠山錯開，才有前後 */ const w = (o.orb ?? (p[0] - t[0] < 0 ? -1.9 : 1.9)) * u * D, c_ = Math.cos(w), s_ = Math.sin(w), dx = p[0] - t[0], dz = p[2] - t[2]; return { p: A(t[0] + dx * c_ + dz * s_ + (o.m?.[0] || 0) * u, t[2] - dx * s_ + dz * c_ + (o.m?.[2] || 0) * u, p[1] + (o.m?.[1] || 0) * u), t: A(t[0] + (o.n?.[0] || 0) * u, t[2] + (o.n?.[2] || 0) * u, t[1] + (o.n?.[1] || 0) * u), f: f + (o.z || 0) * u, foc: o.foc || A(0, 0, 1), hand: o.hand ?? .5, raw: 1, roll: (o.roll || 0), sr: 14 }; };
 const shotOf = (p, t, f, o) => cut(V(p, t, f, o), { k: 0 });
 /** 說書人的聲音，字寫在紙的上方 */
@@ -24,89 +25,240 @@ const lay = L => { for (const q of L) { q.show(false); q.ghost = true; q.look = 
 const guard = (q, x, z, yaw, idle) => { q.show(true); q.ghost = true; q.put(A(x, z), yaw); q.idle = idle || q.gd; q.rest(1); q.C.face.set('glare', 1, 20); return q; };
 /** 兩指夾刀：先算出刀停下來那一刻刀面在哪裡，手照著刀擺——食指、中指各貼一面刀面，刀刃離虎口還有一段。刀抖，手跟著一起抖，不會互相穿過去 */
 function pinch(o, f, a, P) {
-  const s0 = f.m.t, W_ = [.0, 0, 0], k_ = f.own ? 1 : 1; f.m.t = a.tc; f.solve(-1); const w = f.w, x = [...w.ax], e = qr(w.q, [1, 0, 0]), m = qr(w.q, [0, 0, 1]), BX = f.own ? .088 : .05, BY = f.own ? .80 : .62, q0 = add(add(w.p, mul(x, BY - .045)), mul(e, BX - .034)); f.m.t = s0; P = [P[0], q0[1], P[2]]; f.O.p = [f.O.p[0] + P[0] - q0[0], f.O.p[1], f.O.p[2] + P[2] - q0[2]]; f.solve(-1);
-  const B0 = [...f.O.p], tl = 14 * D, up = norm(add(mul(e, -Math.cos(tl)), mul(x, -Math.sin(tl)))), n = norm(add(mul(x, -Math.cos(tl)), mul(e, Math.sin(tl)))), md = cross(up, n), O = o.O.p, r = o.r, S = { W: add(P, mul(up, -.165)), up, n, sp: 0, c: 0, dg: 7, h: 0, hT: 0, kk: 0, fh: 0, tw: 0, tk: null, P, x, e, m: md };
+  const s0 = f.m.t; f.m.t = a.tc; f.solve(-1); const w = f.w, x = [...w.ax], e = qr(w.q, [1, 0, 0]), m = qr(w.q, [0, 0, 1]), BX = f.own ? .088 : .05, BY = f.own ? .80 : .62, q0 = add(add(w.p, mul(x, BY - .045)), mul(e, BX - .034)); f.m.t = s0; P = [P[0], q0[1], P[2]]; f.O.p = [f.O.p[0] + P[0] - q0[0], f.O.p[1], f.O.p[2] + P[2] - q0[2]]; f.solve(-1);
+  const B0 = [...f.O.p], tl = 14 * D, up = norm(add(mul(e, -Math.cos(tl)), mul(x, -Math.sin(tl)))), n = norm(add(mul(x, -Math.cos(tl)), mul(e, Math.sin(tl)))), md = cross(up, n), r = o.r, S = { W: add(P, mul(up, -.165)), up, n, sp: 0, c: 0, dg: 7, h: 0, hT: 0, kk: 0, fh: 0, tw: 0, tk: null, P, x, e, m: md };
   const loc = v => rotY(-o.O.yaw, sub(v, o.O.p)), dir = v => rotY(-o.O.yaw, v), off = () => { const k = S.h + S.kk; return mul(add(mul(e, Math.sin(S.t * 83)), mul(x, .5 * Math.sin(S.t * 61 + 1))), k); }; S.t = 0;
-  const ov = T => { const th = S.tw * D, f_ = norm(add(mul(S.up, Math.cos(th)), mul(S.n, -Math.sin(th)))), n_ = norm(add(mul(S.n, Math.cos(th)), mul(S.up, Math.sin(th)))), p = add(add(add(S.P, mul(sub(S.W, S.P), 1)), off()), mul(f_, 0)), piv = sub(S.W, S.P), a_ = dot(piv, S.up), b_ = dot(piv, S.n), c_ = dot(piv, md), pw = add(add(add(add(S.P, mul(f_, a_)), mul(n_, b_)), mul(md, c_)), off()); T.hR = [{ t: 0, v: [...loc(pw), ...dir(f_), ...dir(n_), -.55, -.80, -.25, 1] }]; r.spx = { R: { 2: S.sp + S.c, 3: -S.sp - S.c } }; };
+  const ov = T => { const th = S.tw * D, f_ = norm(add(mul(S.up, Math.cos(th)), mul(S.n, -Math.sin(th)))), n_ = norm(add(mul(S.n, Math.cos(th)), mul(S.up, Math.sin(th)))), piv = sub(S.W, S.P), a_ = dot(piv, S.up), b_ = dot(piv, S.n), c_ = dot(piv, md), pw = add(add(add(add(S.P, mul(f_, a_)), mul(n_, b_)), mul(md, c_)), off()); // 真正的刀面受握把與關節限位影響，刀落定後再校正橫向的毫米差。
+    if (S.tk && w.p && S.fh < .06) {
+      const normal = qr(w.q,[0,0,1]);
+      const adjust = clamp(.0017-dot(sub(S.P,w.p),normal),-.009,.009);
+      const gain = 1-ss(.005,.06,S.fh);
+      for (let j=0;j<3;j++) pw[j]+=normal[j]*adjust*gain;
+    }
+    T.hR = [{ t: 0, v: [...loc(pw), ...dir(f_), ...dir(n_), -.55, -.80, -.25, 1] }]; r.spx = { R: { fold: true, 2: S.sp + S.c, 3: -S.sp - S.c } }; };
   const pad = k => { const a = o.bone(`f${k}3R`), b = o.bone(`f${k}2R`); return add(a, mul(sub(a, b), .42)); };
   /** 手腕往回推算：兩指的指腹正好一邊一個 */
   const fit = () => { S.c = 0; for (let i = 0; i < 9; i++) { o.solve(-1); const A_ = pad(2), B_ = pad(3), c = mul(add(A_, B_), .5), g = Math.abs(dot(sub(A_, B_), md)) - GAP; for (let j = 0; j < 3; j++) S.W[j] += P[j] - m[j] * .0007 - c[j]; S.sp -= g / .075 / 2 / D * .8 * SGN; S.sp = clamp(S.sp, -9, 9); S.g = g; } };
-  const o_ = { S, open(d) { S.dg = d; S.c = d; }, on() { o.ovr = ov; o.look = null; fit(); S.c = S.dg; o.solve(-1); S.tk = run((function* () { for (;;) { S.t += E.rd; S.h += (S.hT - S.h) * Math.min(1, E.rd * 9); S.kk *= Math.exp(-E.rd * 12); const d = off(); for (let i = 0; i < 3; i++) f.O.p[i] = B0[i] + d[i] - e[i] * S.fh; yield { r: 0 }; } })()); }, /** 刀沿著自己的刀面直直落下來：先快，碰到指縫愈來愈慢 */ *fall(T) { S.fh = .36; for (let t = 0; t < T && !out(); t += E.rd) { S.fh = .36 * Math.pow(1 - t / T, 2.3); yield { r: 0 }; } S.fh = 0; yield { r: 0 }; }, close(T) { run((function* () { const c0 = S.c; for (let t = 0; t < T; t += E.rd) { S.c = c0 * (1 - ss(0, 1, t / T)); yield { r: 0 }; } S.c = 0; })()); }, hum(a, T) { S.h = a; S.hT = a * (T > 9 ? 1 : .25); }, kick(a) { S.kk = a; }, twist(T) { run((function* () { for (let t = 0; t < T; t += E.rd) { S.tw = 11 * ss(0, 1, t / T); yield { r: 0 }; } S.tw = 11; })()); }, off() { o.ovr = null; r.spx = null; if (S.tk) stop(S.tk); S.tk = null; }, p: () => P,
+  const o_ = { S, open(d) { S.dg = d; S.c = d; }, on() { o.ovr = ov; o.look = null; fit(); S.c = S.dg; o.solve(-1); S.tk = run((function* () { for (;;) { S.t += E.rd; S.h += (S.hT - S.h) * Math.min(1, E.rd * 9); S.kk *= Math.exp(-E.rd * 12); const d = off(); for (let i = 0; i < 3; i++) f.O.p[i] = B0[i] + d[i] - e[i] * S.fh; yield { r: 0 }; } })()); }, /** 刀沿刀面加速落下，指縫合攏時急停 */ *fall(T) { S.fh = .22; for (let t = 0; t < T && !out(); t += E.rd) { S.fh = .22 * (1 - (t / T) ** 1.55); S.c = S.dg * (1 - ss(.78,1,t / T)); yield { r: 0 }; } S.fh = S.c = 0; yield { r: 0 }; }, hum(a, T) { S.h = a; S.hT = a * (T > 9 ? 1 : .25); }, kick(a) { S.kk = a; }, twist(T) { run((function* () { for (let t = 0; t < T; t += E.rd) { S.tw = 11 * ss(0, 1, t / T); yield { r: 0 }; } S.tw = 11; })()); }, off() { f.look = null; o.ovr = null; r.spx = null; if (S.tk) stop(S.tk); S.tk = null; }, p: () => P,
+    // 從刀尖斜望刀根，銀線兩側同時看見兩指。停刀後只推近，不跳軸。
+    edge(u) {
+      const k = ss(.0, .42, u);
+      const eye = add(mul(x,.363-.055*k), add(mul(md,.028-.019*k),mul(e,.14+.012*k)));
+      return {p:add(P,eye), t:add(P,mul(up,-.018)), f:37, foc:P, raw:1};
+    },
     /** 鏡頭：以夾住的那一點為中心（側邊、上下、往賊頭那邊） */
     cam(p, t, fv, c = {}) { const X = md[0] < 0 ? mul(md, -1) : md, L = v => add(add(add(P, mul(X, v[0])), [0, v[1], 0]), [0, 0, v[2]]); return u => { const k = Math.min(u, 4); return { p: L([p[0] + (c.m?.[0] || 0) * k, p[1] + (c.m?.[1] || 0) * k, p[2] + (c.m?.[2] || 0) * k]), t: L(t), f: fv, foc: c.foc ? o.bone('head') : P, hand: .12, raw: 1 }; }; } };
   window.PIN = { S, o, f, a, api: o_ }; return o_; }
-const GAP = .0268, SGN = 1;
+const GAP = .032, SGN = 1;
 /** 一招：沒接到，說書人就說「不對，重來」，紙一翻，從頭再講一次 */
 const WO = { f: { L: .8, w: .084 } }, OOPS = ['……不對不對，我講錯了。重來。', '哎，他沒那麼慢。再講一次。'];
-let pc = 0; function* piece(f, o, F) { if (++pc && window.TP !== undefined && window.TP !== pc) return; for (let n = 0; ; n++) { const ok = yield* f(n); QT.off(); slow(1, 8); if (ok || out()) return; snd.play('tick', .5, { rate: .6 }); const d = tell(OOPS[n % 2]); yield* wipe(() => lay(F), .45, .4); slow(1, 99); yield { r: Math.max(.9, d - .7) }; tell(''); } }
+let pc = 0; function* piece(f, o, F) { if (++pc && window.TP > 0 && window.TP !== pc) return; for (let n = 0; ; n++) { const ok = yield* f(n); QT.off(); slow(1, 8); if (ok || out()) return; snd.play('tick', .5, { rate: .6 }); const d = tell(OOPS[n % 2]); yield* wipe(() => lay(F), .45, .4); slow(1, 99); yield { r: Math.max(.9, d - .7) }; tell(''); } }
+/** 三道關共用老人的氣血與內力。寨中小卒用原班武師分飾，人物狀態每關重建。 */
+const gates = [
+  { title:'寨門', line:[['t1','守門刀',0,1,47],['t3','快刀',2.3,3.4,102],['t2','巡山客',-2.5,3,64]] },
+  { title:'演武坪', line:[['g1','長棍',-1.6,1.8,131],['t2','重刀',1.8,2.1,85],['t1','伏刀手',.2,4,50]] },
+  { title:'聚義堂', line:[['f3','寨主',0,2.2,205],['t3','左護衛',-2.4,1,69],['t1','右護衛',2.4,1,62]] }
+];
+function* raid(i, units, old, F, elder) {
+  if (out() || window.TP > 0) return;
+  const story = S, before = {...B}, {title,line} = gates[i];
+  const entry = {...elder, items:{...elder.items}, fl:{...elder.fl}};
+  const o = P.old, priorSet = o.set, priorBack=o.back;
+  const clearStage = () => {
+    for (const f of B.U) stop(f.task);
+    for (const p of [o,...F]) {
+      stop(p.go_); p.go_=null; p.rate=1; p.ghost=true; p.lookW=1;
+      p.pre=p.palm=p.look=p.fxA=p.others=null; p.lbT=0;
+    }
+    lay(F);
+    for (const {pw,d} of Object.values(units)) pw.take(d.w==='pole'?'pole':'dao',d.w==='pole'?{mode:'two'}:d.wo);
+  };
+  try {
+    setS(elder);
+    o.set={...priorSet,run:'r_02'};
+    for (let retry=0; !out(); retry++) {
+      if (retry) {
+        Object.assign(elder,entry,{items:{...entry.items},fl:{...entry.fl}});
+        yield* wipe(null);
+      }
+      lay(F); old(0,-1.2);
+      const hero=mkHero(o); hero.n='斗笠客';
+      const foes=line.map(([k,n,x,z,hp])=>{
+        const f=units[k];
+        guard(f.pw,x,z,yawTo(A(x,z),A(0,-1.2)));
+        return {...f,n,hp,hpM:hp,spd:k==='g1'||k==='f3'||k==='t3'?182:f.spd,
+          d:{...f.d,n,lv:i+2,exp:0,iron:0,combo:null,taunt:null,rd:.36,nim:.14}};
+      });
+      shotOf([-.62,1.71,-3.5],[.21,1.38,1.2],51,{m:[.02,.02,.38],foc:pel(o)});
+      yield {r:.65};
+      if (out()) break;
+      let first=true;
+      const result=yield* battle({
+        U:[hero,...foes],c:[IS.O[0],IS.O[2]],r:6.4,first:'boy',
+        tale:1,gate:i,title,noGasp:1,noGd:i===0,
+        *tut(k,b,mv){
+          if (k==='hero' && first) {
+            H.hint(['按住<em>掌</em>，滑選部位再放開','左手走位，繞開他護住的地方','先拆護衛，或直取<em>寨主</em>'][i]);
+            first=false;
+          } else if (k==='foe' && (mv.low || !i)) H.hint(mv.low?'紅圈只可<em>閃</em>':'收圈時<em>擋</em>或<em>閃</em>');
+        },
+        *mid(){ H.hint(''); if(out()) return 'skip'; }
+      });
+      clearStage(); H.mode('cine'); slow(1,99);
+      if (result!=='lose') break;
+      yield {r:.45};
+    }
+  } finally {
+    setS(story); o.set=priorSet; o.back=priorBack;
+    for (const k of Object.keys(B)) if (!(k in before)) delete B[k];
+    Object.assign(B,before);
+  }
+}
 export function* tale() {
   const b = P.boy, o = P.old, on = E.L.map(p => [p, p.on]), md = [[...G.sunC], G.fog, G.dim, G.look, G.kl], BN = K.BND.on, ns = o.r.hat, sun0 = [...U.uSun.value]; /* 圖沒抓到（網路斷了一下）：再試一次，還是不行就先不演，遊戲不准停住 */ let got = yield IS.load().then(() => 1, () => 0); if (!got) { yield { r: 1.2 }; got = yield IS.load().then(() => 1, () => 0); } if (!got) { S.fl.tale = 1; return; } H.black(1, .5); yield { r: .55 }; H.sayEnd(); H.hint(''); H.mode('cine'); if (BN) K.bundleOff();
-  pc = 0; const q = {}; for (const k of ['t1', 't3', 'g1', 't2', 'f3']) { const f = yield K.mkFoe(k, k); q[k] = f.pw; f.pw.gd = f.d.idle; if (k === 'f3') WO.f = f.d.wo; f.pw.fxA = null; f.pw.take(f.d.w === 'pole' ? 'pole' : 'dao', f.d.w === 'pole' ? { mode: 'two' } : f.d.wo); } const F = Object.values(q);
+  pc = 0;
+  const elder=Object.assign(fresh(),{exhibition:1,lv:8,atk:42,def:10,spd:152,hp:240,hpM:240,qi:5,hits:6,
+    known:['step','push','sink','side','rise','chop','inch','turn','spin']});
+  const q = {}, units = {}; for (const k of ['t1', 't3', 'g1', 't2', 'f3']) { const f = yield K.mkFoe(k, k); units[k] = f; q[k] = f.pw; f.pw.gd = f.d.idle; if (k === 'f3') WO.f = f.d.wo; f.pw.fxA = null; f.pw.take(f.d.w === 'pole' ? 'pole' : 'dao', f.d.w === 'pole' ? { mode: 'two' } : f.d.wo); } const F = Object.values(q);
   for (const [p] of on) p.show(false); lay(F); IS.enter(); K.mood([3.4, 3.2, 3.0], .0001, .92, .8, .7); U.uSunC.value = [3.4, 3.2, 3.0]; for (let i = 0; i < 3; i++) U.uSun.value[i] = [-.42, .74, -.52][i]; G.inkH = 1; K.U_ink(1); G.inkP = 1; document.body.classList.add('tale'); K.bgm('fight', { v: .5 }); const C = IS.set();
   const old = (x, z, y = 0) => { o.show(true); o.r.hat = 1; o.take(null); o.ghost = true; o.look = null; o.x = { fL: 'rel', fR: 'rel' }; o.lbT = 0; o.pre = o.palm = null; o.put(A(x, z), y); o.idle = 'i_back'; o.rest(1); o.C.face.set('calm', 1, 99); return o; }, go = (n, x, z, y = 0, r = {}) => o.play(n, { O: { p: A(x, z), yaw: y }, yaw: y, t: 0, k: .16, rate: 1, ...r });
   try {
     // ---------- 開場：一張白紙，一筆一筆長出山、寨子、三十六個人 ----------
-    if (window.TP !== undefined) { G.inkP = 0; H.black(0, .1); old(0, 0); } else { old(0, -9.5); for (const [k, x, z] of [['t1', -2.5, 3.0], ['t3', 2.3, 3.4], ['g1', -1.2, 5.2], ['t2', 1.5, 5.6]]) guard(q[k], x, z, 180 + (x > 0 ? 12 : -12)); guard(q.f3, 0, 7.4, 180, 'f_hip'); C.cu.uK.value.x = .25;
+    if (window.TP !== undefined) { G.inkP = 0; H.black(0, .1); old(0, 0); C.cu.uK.value.x=.25; } else { old(0, -9.5); for (const [k, x, z] of [['t1', -2.5, 3.0], ['t3', 2.3, 3.4], ['g1', -1.2, 5.2], ['t2', 1.5, 5.6]]) guard(q[k], x, z, 180 + (x > 0 ? 12 : -12)); guard(q.f3, 0, 7.4, 180, 'f_hip'); C.cu.uK.value.x = .25;
     shotOf([.0, 2.2, -14.2], [0, 6.2, 8], 62, { m: [0, .10, .22], n: [0, -.12, 0], foc: A(0, -9), hand: .2 }); H.black(0, .5); H.place('說書', '說書人的故事'); run((function* () { yield { r: .9 }; snd.play('gust', .5, { rate: .5 }); for (let t = 0; t < 3.0; t += E.rd) { G.inkP = 1 - t / 3.0; yield { r: 0 }; } G.inkP = 0; })()); yield { r: 2.4 };
     const wk = run(walk(o, A(0, 0)[0], A(0, -1.2)[2], 1.0, { yaw: 0, max: 14, ghost: 1, idle: 'i_back', r: .01 })); let d = tell('話說三十年前，黑風嶺上，三十六把刀。'); yield { r: d + .5 };
     shotOf([-.9, .42, 2.0], [.12, 1.35, -6.0], 40, { m: [.05, 0, -.05], foc: pel(o), hand: .5 }); d = tell('上山的，就一個人。一頂斗笠，兩隻空手。'); yield { r: d + .4 };
     if (!out()) { shotOf([.55, 1.25, 5.3], [0, 1.62, 7.4], 34, { m: [0, .01, .04], foc: pel(q.f3) }); q.f3.C.face.set('sneer', 1, 9); d = tell('賊頭問他：「你的刀呢？」'); yield { r: d + .35 }; }
     stop(wk); if (!out()) { old(0, -1.2); cut(u => { const h = o.bone('head'); return { p: [h[0] - .50, h[1] - .16, h[2] + 1.02 - u * .03], t: [h[0], h[1] - .01, h[2]], f: 34, foc: h, hand: .3, raw: 1 }; }, { k: 0 }); d = tell('他說：「不用。」'); yield { r: d + .5 }; } tell(''); }
+    yield* raid(0,units,old,F,elder);
     // ---------- 一、讓 ----------
     yield* piece(function* (n) {
-      if (out()) return 1; const f = q.t3; lay(F); old(0, 0); const a = atk(f, 'diag', A(.02, 1.30, 1.28), 180, 1.05, 0), B1 = blade(f, a, .5); guardRest(['t1', 't2'], [[-2.9, 3.6], [2.8, 4.0]]); shotOf([-.78, 1.74, -1.75], [.10, 1.22, 1.0], 54, { m: [0, 0, .05] }); if (!n) tell('頭一個人，連砍三刀。他兩隻手，還背在後面。'); yield until(f, a.n, a.tc - .46); go('o_slip', 0, 0); yield until(o, 'o_slip', .12);
-      if (!(yield* QT.ask('left', { w: '讓', t: '往左一讓', T: n ? 4 : 3.2, slow: .035 }))) return 0; slow(1, 40); yield until(o, 'o_slip', .44); snd.play('blade', .7); slow(.25, 40); yield { r: .35 }; slow(1, 10); yield until(o, 'o_slip', .80);
-      const c = atk(f, 'backhand', A(.14, 1.20, 1.26), 180, .54, .10); blade(f, c, .5); shotOf([1.15, 1.35, -1.35], [-.05, 1.20, .75], 54, {}); yield until(o, 'o_slip', 1.10); if (!(yield* QT.ask('right', { w: '讓', t: '往右一讓', T: 3.2, slow: .035 }))) return 0; slow(1, 40); yield until(o, 'o_slip', 1.36); snd.play('blade', .7, { rate: 1.1 }); slow(.25, 40); yield { r: .3 }; slow(1, 10); yield until(o, 'o_slip', 1.52);
-      const e = atk(f, 'chop', A(-.19, 1.22, .34), 180, .66, .12); blade(f, e, .6, { row: 0 }); shotOf([-3.6, .95, -1.35], [-.05, 1.12, .70], 53, { m: [.10, 0, .05] }); yield until(o, 'o_slip', 1.98); if (!(yield* QT.ask('down', { w: '讓', t: '往後仰', T: 3.2, slow: .03 }))) return 0; slow(1, 40); yield until(o, 'o_slip', 2.20); snd.play('blade', .9, { rate: .9 }); slow(.12, 50); name('讓', '三刀落空'); yield { r: .75 }; slow(1, 8); yield until(f, e.n, e.tc + .22);
-      // 砍空的人自己收不住，往前撲倒
-      hurl(f, 'r_pushb', 146, 146, .9, .05, .7, { t: .62, to: 2.5 }); snd.play('thump', .5); yield .95; inkHit(add(pel(f), [0, 0, 0]), .7); return 1; }, o, F); tell('');
+      if (out()) return 1;
+      const f = q.t3, priorLook = o.lookW;
+      lay(F); old(0, 0);
+      const a = atk(f, 'diag', A(.105, .355, 1.28), 180, 1.05, 0);
+      blade(f, a, .5);
+      guardRest(['t1', 't2'], [[-2.9, 3.6], [2.8, 4.0]]);
+      // 第一刀讓觀眾先看見背在身後的手。始終看肩，眼睛不追刀尖。
+      shotOf([-1.02, 1.28, -1.67], [.07, 1.17, .54], 50, {m:[.045,0,.06]});
+      if (!n) tell('頭一個人，連砍三刀。他兩隻手，還背在後面。');
+      o.look = () => f.bone('uarmR');
+      o.lookW = .40;
+      try {
+        yield until(f, a.n, a.tc - .46); go('o_slip',0,0);
+        yield until(o,'o_slip',.12);
+        if (!(yield* QT.ask('left', { w:'讓', t:'往左一讓', T:n ? 4 : 3.2, slow:.035 }))) return 0;
+        slow(1,40); f.C.face.set('glare',1,13);
+        yield until(o,'o_slip',.44);
+        snd.play('blade',.7); slow(.38,40); yield {r:.23}; slow(1,10);
+        yield until(o,'o_slip',.80);
+        if (out()) return 1;
+        // 第二刀從眼前掠過。固定在原側，讓刀穿越畫面而非鏡頭追刀。
+        const c = atk(f,'backhand',A(.14,.45,1.26),180,.54,.215);
+        blade(f,c,.5);
+        shotOf([-1.23,1.37,.69],[-.07,1.30,.085],42,{foc:o.head(),orb:0});
+        yield until(o,'o_slip',1.10);
+        if (!(yield* QT.ask('right',{w:'讓',t:'往右一讓',T:3.2,slow:.035}))) return 0;
+        f.C.face.set('strain',.83,12); slow(1,40);
+        yield until(o,'o_slip',1.31);
+        snd.play('blade',.7,{rate:1.1}); slow(.22,45);
+        yield {r:.32}; slow(1,10); yield until(o,'o_slip',1.52);
+        if (out()) return 1;
+        // 末刀回到側面全身，露出雙腳和兩個人相反的重心。
+        const e = atk(f,'chop',A(.055,.16,1.32),180,.66,.26);
+        blade(f,e,.6,{row:0});
+        shotOf([-3.16,.89,-1.05],[-.05,1.02,.60],52,{orb:0});
+        yield until(o,'o_slip',1.98);
+        if (!(yield* QT.ask('down',{w:'讓',t:'往後仰',T:3.2,slow:.03}))) return 0;
+        slow(1,40); yield until(o,'o_slip',2.20);
+        f.C.face.set('surprise',.86,13);
+        snd.play('blade',.9,{rate:.9}); slow(.22,50); name('讓','三刀落空');
+        yield {r:.46}; slow(1,8); yield until(f,e.n,e.tc+.22);
+        if (out()) return 1;
+        hurl(f,'r_pushb',146,146,.9,.05,.7,{t:.62,to:2.5});
+        yield .48;
+        if (out()) return 1;
+        snd.play('thump',.5); inkHit(pel(f),.7);
+        // 跌地的聲音留在畫外，老人這才垂眼。
+        o.lookW=.58; o.look=()=>f.bone('spine2'); o.C.face.set('content',.31,5);
+        cut(u=>{
+          const h=o.head();
+          return {p:add(h,[-.51,-.135,.85]),t:add(h,[0,-.076,0]),f:38,foc:h,raw:1};
+        },{k:0});
+        yield {r:.73};
+        return 1;
+      } finally { o.look=null; o.lookW=priorLook; }
+    },o,F); tell('');
+    yield* raid(1,units,old,F,elder);
     // ---------- 二、借 ----------
     yield* piece(function* (n) {
-      if (out()) return 1; const g = q.g1, t = q.t1; lay(F); old(0, 0); const pt = A(-.05, 1.25, .66), al = spotOf(g, 'jab', pt, 180), s = A(.0, 0); guard(t, -.95, -3.0, 14, 'f_guard'); t.show(false); /* 第一個鏡頭就站在他旁邊，先別入鏡 */ g.show(true); g.ghost = true; g.put([al.s[0], 0, al.s[2] + 2.9], 180); g.C.face.set('yell', 1, 9); g.go(4.2, .05); g.v = 4.2; run(walk(g, al.s[0], al.s[2], 4.4, { run: 1, ghost: 1, max: 1.2, near: .22, end: 0, r: .01 }));
-      shotOf([-1.75, 1.55, -2.7], [.08, 1.14, .8], 50, { m: [.05, 0, .04], foc: A(0, 0, 1) }); if (!n) tell('一根長棍捅過來。他搭了一下，送去給旁邊的人。'); yield () => out() || Math.hypot(g.p[0] - al.s[0], g.p[2] - al.s[2]) < .30; const a = atk(g, 'jab', pt, 180, .42, .10); go('o_lead', 0, 0, 0, { t: 0, k: .10 }); yield until(o, 'o_lead', .24);
-      if (!(yield* QT.ask('right', { w: '借', t: '搭上去，往右一帶', T: n ? 4 : 3.2, slow: .035 }))) return 0; slow(1, 40); yield until(o, 'o_lead', .40); snd.play('cloth', .9); snd.play('tock', .7); slow(.4, 30); const hd = IS.trace(() => o.palmAt('R'), .42, { row: 0, life: 1.1 }); IS.splat(o.palmAt('R'), .5, { T: .6 }); t.show(true); shotOf([.95, 2.0, -6.5], [-.42, .92, -1.2], 44, { m: [-.05, .02, -.12], n: [-.16, 0, -.1], u: 3 });
-      const G0 = pel(g), y = yawTo(G0, A(-.88, 0, -.4)); g.play('r_pushb', { yaw: y, t: .42, k: .14, to: 2.55, rate: 1.05 }); g.C.face.set('shock', 1, 9); const O0 = [...g.O.p]; run((function* () { for (let u = 0; u < .8; u += E.d) { if (out()) return; const e = ss(0, .8, u), fv = fwd(y); g.O.p[0] = O0[0] + fv[0] * .55 * e; g.O.p[2] = O0[2] + fv[2] * .55 * e; yield; } })()); yield until(o, 'o_lead', .98); IS.lift(hd); name('借', '借力打力'); yield () => out() || Math.hypot(g.tip(-1)[0] - pel(t)[0], g.tip(-1)[2] - pel(t)[2]) < .42 || Math.hypot(pel(g)[0] - pel(t)[0], pel(g)[2] - pel(t)[2]) < 1.15 || o.m?.t > 1.35; snd.play('pak2', 1); snd.play('tock2', 1); shake(.03, .3); buzz(50); neg(.07); { const c = pel(t); inkHit([c[0], 1.1, c[2] + .1], 1); hurl(t, 'r_fly', 14, 186, 1.9, .5, .8); } slow(.22, 50); yield { r: .5 }; slow(1, 8); yield 1.15; return 1; }, o, F); tell('');
+      if (out()) return 1; const g = q.g1, t = q.t1; lay(F); old(0, 0); const pt = A(-.05, .55, 1.25), al = spotOf(g, 'jab', pt, 180), s = A(.0, 0); guard(t, -.95, -3.0, 14, 'f_guard'); t.show(false); /* 第一個鏡頭就站在他旁邊，先別入鏡 */ g.show(true); g.ghost = true; g.put([al.s[0], 0, al.s[2] + 2.9], 180); g.C.face.set('yell', 1, 9); g.go(4.2, .05); g.v = 4.2; run(walk(g, al.s[0], al.s[2], 4.4, { run: 1, ghost: 1, max: 1.2, near: .22, end: 0, r: .01 }));
+      shotOf([-1.75, 1.55, -2.7], [.08, 1.14, .8], 50, { m: [.05, 0, .04], foc: A(0, 0, 1) }); if (!n) tell('一根長棍捅過來。他搭了一下，送去給旁邊的人。'); yield () => out() || Math.hypot(g.p[0] - al.s[0], g.p[2] - al.s[2]) < .30; const a = atk(g, 'jab', pt, 180, .42, .16); g.m.to = a.tc; go('o_lead', 0, 0, 0, { t: 0, k: .10 });
+      // 棍尖抵近時，掌根從上往下搭棍。借勢改向才放手。
+      o.pre = pw => {
+        if (pw.m?.n !== 'o_lead' || g.m?.n !== 'l_jab') { pw.pre = pw.palm = null; return; }
+        const w=ss(.27,.405,pw.m.t);
+        pw.palm={R:{w,c:add(g.tip(-.95),[0,.022,0]),n:[0,-1,0],f:[0,0,1],e:[-.86,-.4,-.2]}};
+      }; yield until(o, 'o_lead', .24);
+      if (!(yield* QT.ask('right', { w: '借', t: '搭上去，往右一帶', T: n ? 4 : 3.2, slow: .035 }))) { o.pre=o.palm=null; return 0; } slow(1, 40); g.C.face.set('surprise',.78,12); yield until(g, a.n, a.tc); snd.play('cloth', .9); snd.play('tock', .7); slow(.4, 30); const hd = IS.trace(() => o.palmAt('R'), .42, { row: 0, life: 1.1 }); IS.splat(o.palmAt('R'), .5, { T: .6 }); t.show(true); shotOf([.95, 2.0, -6.5], [-.42, .92, -1.2], 44, { m: [-.05, .02, -.12], n: [-.16, 0, -.1], u: 3 });
+      o.pre=o.palm=null; const G0 = pel(g), y = yawTo(G0, A(-.88, 0, -.4)); g.play('r_pushb', { yaw: y, t: .42, k: .14, to: 2.55, rate: 1.05 }); g.C.face.set('shock', 1, 9); const O0 = [...g.O.p]; run((function* () { for (let u = 0; u < .8; u += E.d) { if (out()) return; const e = ss(0, .8, u), fv = fwd(y); g.O.p[0] = O0[0] + fv[0] * .55 * e; g.O.p[2] = O0[2] + fv[2] * .55 * e; yield; } })()); yield until(o, 'o_lead', .98); IS.lift(hd); name('借', '借力打力'); yield () => out() || Math.hypot(g.tip(-1)[0] - pel(t)[0], g.tip(-1)[2] - pel(t)[2]) < .42 || Math.hypot(pel(g)[0] - pel(t)[0], pel(g)[2] - pel(t)[2]) < 1.15 || o.m?.t > 1.35; snd.play('pak2', 1); snd.play('tock2', 1); shake(.03, .3); buzz(50); neg(.07); { const c = pel(t); inkHit([c[0], 1.1, c[2] + .1], 1); hurl(t, 'r_fly', 14, 186, 1.9, .5, .8); } slow(.22, 50); yield { r: .5 }; slow(1, 8); yield 1.15; return 1; }, o, F); tell('');
     // ---------- 三、拂 ----------
     yield* piece(function* (n) {
-      if (out()) return 1; const t = q.t1, L = { n: 'f_leap', tc: 1.72 }; lay(F); old(0, 0); const pt = A(-.30, 1.72, 1.02), al = ST.align(t, L, pt, 180, 0); t.show(true); t.ghost = true; t.C.face.set('yell', 1, 9); t.play('f_leap', { O: al.O, t: .62, k: 0, rate: 1 }); blade(t, L, .5, { a: .35, b: .02 }); guardRest(['t2', 'g1'], [[3.0, 4.6], [-3.2, 4.2]]);
+      if (out()) return 1; const t = q.t1, L = { n: 'f_leap', tc: 1.72 }; lay(F); old(0, 0); const pt = A(-.645, .63, 1.72), al = ST.align(t, L, pt, 180, 0); t.show(true); t.ghost = true; t.C.face.set('yell', 1, 9); t.play('f_leap', { O: al.O, t: .62, k: 0, rate: 1, to:1.747 }); blade(t, L, .5, { a: .35, b: .02 }); guardRest(['t2', 'g1'], [[3.0, 4.6], [-3.2, 4.2]]);
       const Y0 = 1.25, lift = run((function* () { while (!out() && t.m?.n === 'f_leap' && t.m.t < 1.75) { const u = clamp((t.m.t - .95) / .80); t.O.p[1] = Y0 * ss(0, .45, u) * (1 - .62 * ss(.55, 1, u)); yield; } })()); shotOf([.62, .30, -2.05], [-.16, 1.75, 1.3], 62, { m: [0, 0, .10], foc: A(0, 0, 1.2) }); if (!n) tell('上面跳下來一個。他袖子一拂，人就回去了。'); yield until(t, 'f_leap', 1.18); go('o_sleeve', 0, 0); yield until(o, 'o_sleeve', .34);
-      if (!(yield* QT.ask('up', { w: '拂', t: '往上一拂', T: n ? 4 : 3.2, slow: .035 }))) { stop(lift); return 0; } slow(1, 50); yield until(o, 'o_sleeve', .44); const s = null; IS.stroke(u => A(1.55 * Math.cos(3.1416 * u) - .1, 1.15 - .25 * Math.sin(3.1416 * u), .45 + 2.35 * Math.pow(u, 1.4) + .25 * Math.sin(3.1416 * u)), .85, { T: .15, life: 1.5, row: 0 }); yield until(o, 'o_sleeve', .56); stop(lift); snd.play('gust', 1.1, { rate: 1.3 }); snd.play('cloth2', 1, { rate: .8 }); snd.play('thump', 1); shake(.035, .35); buzz(60); neg(.08); const hp = o.palmAt('R'); IS.splat(hp, 1.5, { T: .9 }); IS.burst(hp, 10, .4, 5.5, { T: .9, d: [0, 3, 3.5] }); hurl(t, 'r_fly', 180, -4, 9.5, 4.4, 1.35, { t: .10, to: 1.6 }); slow(.16, 60); yield { r: .15 }; name('拂', '一袖清風'); yield { r: .55 }; slow(.8, 8); yield .85; slow(1, 9); yield .6; return 1; }, o, F); tell('');
+      if (!(yield* QT.ask('up', { w: '拂', t: '往上一拂', T: n ? 4 : 3.2, slow: .035 }))) { stop(lift); return 0; } slow(1, 50); t.C.face.set('panic',.84,10); yield until(o, 'o_sleeve', .44); const s = null; IS.stroke(u => A(1.55 * Math.cos(3.1416 * u) - .1, 1.15 - .25 * Math.sin(3.1416 * u), .45 + 2.35 * Math.pow(u, 1.4) + .25 * Math.sin(3.1416 * u)), .85, { T: .15, life: 1.5, row: 0 }); yield until(t, 'f_leap', 1.747); stop(lift); snd.play('gust', 1.1, { rate: 1.3 }); snd.play('cloth2', 1, { rate: .8 }); snd.play('thump', 1); shake(.035, .35); buzz(60); neg(.08); const hp = o.palmAt('R'); IS.splat(hp, 1.5, { T: .9 }); IS.burst(hp, 10, .4, 5.5, { T: .9, d: [0, 3, 3.5] }); hurl(t, 'r_fly', 180, -4, 9.5, 4.4, 1.35, { t: .10, to: 1.6 }); slow(.16, 60); yield { r: .15 }; name('拂', '一袖清風'); yield { r: .55 }; slow(.8, 8); yield .85; slow(1, 9); yield .6; return 1; }, o, F); tell('');
     // ---------- 四、踏 ----------
     yield* piece(function* (n) {
-      if (out()) return 1; const a = q.t3, c = q.t1; lay(F); old(0, 0); const go2 = (f, x, dr) => { f.show(true); f.ghost = true; const mv = MV('low'), al = ST.align(f, mv, A(x * .12, .12, .35), dr, 0); f.C.face.set('yell', 1, 9); f.play(mv.n, { O: al.O, t: mv.tc - .98, k: 0, rate: 1 }); blade(f, mv, .42, { row: 1 }); return mv; }; const m1 = go2(a, 1, 180 + 34); go2(c, -1, 180 - 34); guardRest(['g1'], [[.2, 6.4]]);
+      if (out()) return 1; const a = q.t3, c = q.t1; lay(F); old(0, 0); const go2 = (f, x, dr) => { f.show(true); f.ghost = true; const mv = MV('low'), al = ST.align(f, mv, A(x * .12, .18, .35), dr, 0); f.C.face.set('yell', 1, 9); f.play(mv.n, { O: al.O, t: mv.tc - .98, k: 0, rate: 1 }); blade(f, mv, .42, { row: 1 }); return mv; }; const m1 = go2(a, 1, 180 + 34); go2(c, -1, 180 - 34); guardRest(['g1'], [[.2, 6.4]]);
       IS.sun(-4, 26, .165); shotOf([.42, .30, -3.55], [.06, 1.85, 1.0], 61, { m: [0, 0, .05], foc: A(0, 0, 1.2) }); if (!n) tell('兩把刀，掃他的腳。他從人家頭上走過去了。'); yield until(a, m1.n, m1.tc - .42); go('o_leap', 0, 0); yield until(o, 'o_leap', .22);
-      if (!(yield* QT.ask('tap', { w: '踏', t: '刀到腳邊，按', T: n ? 4 : 3.0, slow: .03 }))) return 0; slow(1, 50); snd.play('whoosh2', 1); IS.splat(A(0, .05, .012), 1.3, { g: 1, T: 90 }); IS.burst(A(0, .05, .1), 8, .35, 3, { T: .8 }); const s = IS.trace(() => { const h = pel(o); return [h[0], h[1] - .75, h[2]]; }, .13, { row: 1, life: .8 }); yield until(o, 'o_leap', .60); snd.play('clang', .6); slow(.10, 50); name('踏', '踏雪無痕'); yield { r: .85 }; slow(1, 7); yield until(o, 'o_leap', 1.02); IS.lift(s); IS.sun();
+      if (!(yield* QT.ask('tap', { w: '踏', t: '刀到腳邊，按', T: n ? 4 : 3.0, slow: .03 }))) return 0; slow(1, 50); a.C.face.set('huh',.9,10); c.C.face.set('surprise',.86,13);
+      shotOf([1.65,.15,-1.2], [0,.42,.30], 48, { n:[0,.50,0] });
+      snd.play('whoosh2', 1); IS.splat(A(0, .05, .012), 1.3, { g: 1, T: 90 }); IS.burst(A(0, .05, .1), 8, .35, 3, { T: .8 }); const s = IS.trace(() => { const h = pel(o); return [h[0], h[1] - .75, h[2]]; }, .13, { row: 1, life: .8 }); yield until(o, 'o_leap', .60); shotOf([.48,.34,-3.4], [.06,1.9,1], 61, {m:[0,.04,.09]}); snd.play('clang', .6); slow(.10, 50); name('踏', '踏雪無痕'); yield { r: .85 }; slow(1, 7); yield until(o, 'o_leap', 1.02); IS.lift(s); IS.sun();
       // 落在他們背後，一人一指
       shotOf([-1.9, .85, 4.4], [.05, .95, 1.9], 52, { m: [.06, 0, -.04], foc: A(0, 3, 1) }); yield until(o, 'o_leap', 1.40); snd.play('step', .9); IS.splat(A(0, 3.1, .012), 1.6, { g: 1, T: 90 }); IS.burst(A(0, 3.1, .1), 8, .4, 2.6, { T: .9, sm: 1 }); yield until(o, 'o_leap', 1.62); for (const [f, sx] of [[a, 1], [c, -1]]) { const p = pel(f), h = [p[0], 1.2, p[2]]; IS.stroke(u => [lerp(o.palmAt('R')[0], h[0], u), lerp(1.05, h[1], u) + Math.sin(u * 3.14) * .1, lerp(o.palmAt('R')[2], h[2], u)], .30, { T: .10, life: .6, row: 2 }); hurl(f, 'r_pushb', 180 + sx * 10, 180, .6, .04, .6, { t: .62, to: 2.5 }); } snd.play('pak1', .9); snd.play('pak3', .7); shake(.02, .25); buzz(40); slow(.3, 50); yield { r: .35 }; slow(1, 8); yield 1.1; return 1; }, o, F); tell('');
     // ---------- 五、靠 ----------
     yield* piece(function* (n) {
-      if (out()) return 1; const t = q.t2; lay(F); old(0, 0); const bz = .98, mv = MV('bash'), al = ST.align(t, mv, A(.06, .92, 1.02), 250, 0); t.show(true); t.ghost = true; t.C.face.set('yell', 1, 12); t.put([al.s[0], 0, al.s[2] + 4.2], 180); t.go(5, .05); t.v = 4.6; run(walk(t, al.s[0], al.s[2], 5.0, { run: 1, ghost: 1, max: 1.5, near: .25, end: 0, r: .01 })); const st = run((function* () { while (!out() && !t.m) { snd.play('thump', .5, { rate: .7 }); shake(.008, .12); yield .27; } })());
-      shotOf([-1.25, 1.35, -2.5], [.02, 1.05, 1.6], 50, { m: [0, 0, .05], foc: A(0, 0, 1) }); if (!n) tell('最壯的那個撞上來。撞到一座山。'); yield () => out() || Math.hypot(t.p[0] - al.s[0], t.p[2] - al.s[2]) < .34; const a = atk(t, 'bash', A(.06, .92, 1.02), 250, .52, .14); stop(st); go('o_lean', 0, 0, 0, { k: .08 }); shotOf([-2.7, .82, .75], [.05, .92, .75], 50, { m: [.12, 0, 0], foc: A(0, .5, 1) }); yield until(o, 'o_lean', .30);
-      if (!(yield* QT.ask('ring', { w: '靠', t: '圈收到底，按', T: n ? 2.6 : 2.1, slow: .03 }))) return 0; slow(1, 60); yield until(o, 'o_lean', .49); const h = A(.03, 1.0, 1.10); snd.play('pak2', 1.2); snd.play('thump', 1.4, { rate: .6 }); snd.play('boom', .6); shake(.06, .5); buzz(110); neg(.14); IS.splat(h, 2.1, { T: 1 }); IS.burst(h, 14, .5, 6.5, { T: 1, d: [0, 1.5, 4] }); inkHit([h[0], 0, h[2] - .5], 1.8); ring(0, h, .05, 2.2, .8); for (let i = 0; i < 7; i++) { const g_ = -60 + i * 20, v = fwd(g_); IS.stroke(u => [h[0] + v[0] * (.3 + u * 2.4), .9 + (i % 2) * .4 + u * .5, h[2] + v[2] * (.3 + u * 2.4)], .22, { T: .08, life: .55, row: 2 }); } hurl(t, 'r_fly', 180, 2, 14.5, 2.6, 1.15, { t: .10, to: 1.5 }); slow(.05, 90); yield { r: .55 }; name('靠', '貼山靠');
+      if (out()) return 1; const t = q.t2; lay(F); old(0, 0); const bz = .98, mv = MV('bash'), al = ST.align(t, mv, A(.06, .43, 1.02), 250, 0); t.show(true); t.ghost = true; t.C.face.set('yell', 1, 12); t.put([al.s[0], 0, al.s[2] + 4.2], 180); t.go(5, .05); t.v = 4.6; run(walk(t, al.s[0], al.s[2], 5.0, { run: 1, ghost: 1, max: 1.5, near: .25, end: 0, r: .01 })); const st = run((function* () { while (!out() && !t.m) { snd.play('thump', .5, { rate: .7 }); shake(.008, .12); yield .27; } })());
+      shotOf([-1.25, 1.35, -2.5], [.02, 1.05, 1.6], 50, { m: [0, 0, .05], foc: A(0, 0, 1) }); if (!n) tell('最壯的那個撞上來。撞到一座山。'); yield () => out() || Math.hypot(t.p[0] - al.s[0], t.p[2] - al.s[2]) < .34; const a = atk(t, 'bash', A(.06, .43, 1.02), 250, .52, .14); stop(st); go('o_lean', 0, 0, 0, { k: .08 }); shotOf([-2.7, .82, .75], [.05, .92, .75], 50, { m: [.12, 0, 0], foc: A(0, .5, 1) }); yield until(o, 'o_lean', .30);
+      if (!(yield* QT.ask('ring', { w: '靠', t: '圈收到底，按', T: n ? 2.6 : 2.1, slow: .03 }))) return 0; slow(1, 60); yield until(o, 'o_lean', .49); t.C.face.set('gasp',.93,25); const h = mul(add(o.bone('uarmL'),t.bone('uarmL')),.5); snd.play('pak2', 1.2); snd.play('thump', 1.4, { rate: .6 }); snd.play('boom', .6); shake(.06, .5); buzz(110); neg(.14); IS.splat(h, 2.1, { T: 1 }); IS.burst(h, 14, .5, 6.5, { T: 1, d: [0, 1.5, 4] }); inkHit([h[0], 0, h[2] - .5], 1.8); ring(0, h, .05, 2.2, .8); for (let i = 0; i < 7; i++) { const g_ = -60 + i * 20, v = fwd(g_); IS.stroke(u => [h[0] + v[0] * (.3 + u * 2.4), .9 + (i % 2) * .4 + u * .5, h[2] + v[2] * (.3 + u * 2.4)], .22, { T: .08, life: .55, row: 2 }); } hurl(t, 'r_fly', 180, 2, 14.5, 2.6, 1.15, { t: .10, to: 1.5 }); slow(.05, 90); yield { r: .55 }; name('靠', '貼山靠');
       slow(.8, 10); shotOf([.95, 1.5, -2.3], [.1, 2.0, 8], 50, { m: [0, .05, 0], foc: A(0, .5, 1) }); yield .74; snd.play('crack2', 1); snd.play('boom', .7); shake(.05, .5); C.fort.forEach((m, i) => run((function* () { const d = Math.abs(i - 4); yield d * .04; for (let t_ = 0; t_ < 1.1; t_ += E.d) { m.u.uR.value = Math.sin(t_ * 24) * .05 * Math.exp(-t_ * 4) / (1 + d * .6); yield; } m.u.uR.value = 0; })())); IS.burst(A(.3, 16.5, 2), 12, 1.4, 5, { T: 1.2, sm: 1 }); IS.splat(A(.3, 16.2, 2.2), 4.5, { T: 1.1 }); slow(1, 9); yield .75; return 1; }, o, F); tell('');
+    yield* raid(2,units,old,F,elder);
     // ---------- 六、夾：刀落下來 → 兩指一合 → 刀停住發抖 → 一擰，人飛出去 ----------
     yield* piece(function* (n) {
       if (out()) return 1; const f = q.f3; lay(F); old(0, 0); const a = { n: 'c_pin', tc: .80 }; f.show(true); f.play('c_pin', { O: { p: A(0, 1.3), yaw: 180 }, t: 0, k: 0 }); f.m.rate = .8; f.C.face.set('rage', 1, 12);
-      const P0 = pinch(o, f, a, A(-.085, .50, 1.56)); blade(f, a, .7, { row: 0, a: .30, b: -.16, red: 1 }); shotOf([.85, 1.05, -1.7], [-.08, 1.62, .9], 54, { m: [0, 0, .06], foc: A(0, 0, 1.4) }); if (!n) tell('賊頭的大刀劈下來。停在兩根手指中間。'); yield until(f, a.n, a.tc - .30); go('o_pinch', 0, 0); o.x = { fL: 'rel', fR: [.55, .03, .03, .97, .95, 0] }; P0.open(7); yield until(o, 'o_pinch', .10);
+      const P0 = pinch(o, f, a, A(-.085, .50, 1.56)); blade(f, a, .7, { row: 0, a: .30, b: -.16, red: 1 }); shotOf([.85, 1.05, -1.7], [-.08, 1.62, .9], 54, { m: [0, 0, .06], foc: A(0, 0, 1.4) }); if (!n) tell('賊頭的大刀劈下來。停在兩根手指中間。'); yield until(f, a.n, a.tc - .30); go('o_pinch', 0, 0); o.x = { fL: 'rel', fR: [.55, .03, .03, .97, .95, 0] }; P0.open(9); yield until(o, 'o_pinch', .10);
       if (!(yield* QT.ask('tap', { w: '夾', t: '刀到眼前，按', T: n ? 4 : 2.8, slow: .025 }))) { P0.off(); return 0; }
       // 特寫一：刀刃掉進張開的兩指中間
-      f.m.t = a.tc; f.m.rate = 0; o.m.t = .6; o.m.rate = 0; P0.on(); cut(P0.cam([.60, -.05, .34], [0, .018, .008], 35, { m: [-.05, .0, -.02] }), { k: 0 }); slow(.3, 99); snd.play('whoosh2', .5, { rate: .4 }); yield* P0.fall(.95); if (out()) { P0.off(); return 1; }
+      f.m.t = a.tc; f.m.rate = 0; o.m.t = .6; o.m.rate = 0; P0.on(); cut(P0.edge, { k: 0 }); slow(.42, 99); snd.play('whoosh2', .64, { rate: .64 }); yield* P0.fall(.42); if (out()) { P0.off(); return 1; }
       // 一合：刀停了
-      slow(1, 99); snd.play('tick', 1, { rate: .55 }); snd.play('steel', 1, { rate: 1.5 }); snd.play('thump', .5, { rate: 1.3 }); buzz(45); shake(.012, .16); P0.close(.04); neg(.05); cut(P0.cam([.43, .035, .25], [0, .006, .006], 33, { m: [-.03, 0, 0] }), { k: 0 }); IS.burst(P0.p(), 11, .016, 1.5, { T: .5 }); P0.hum(.0032, 1.0); IS.stroke(u => A(lerp(-1.6, 1.6, u), -.9, 1.6 + .04 * Math.sin(u * 3)), .05, { T: .12, life: .7, row: 2 }); yield { r: .95 };
+      slow(1, 99); snd.play('tick', 1, { rate: .55 }); snd.play('steel', 1, { rate: 1.5 }); snd.play('thump', .5, { rate: 1.3 }); buzz(45); shake(.003, .09); P0.hum(.0019, 1);
+      f.look = P0.p; f.C.face.set('surprise', .96, 18);
+      yield { r: .44 };
+      if (out()) { P0.off(); return 1; }
+      // 刀停，視線先落在指尖，才抬眼看人。
+      cut(near2(f, P0.p()), { k: 0 }); yield { r: .36 };
+      f.look = o; f.C.face.set('worry', .93, 8); yield { r: .37 };
+      if (out()) { P0.off(); return 1; }
       // 特寫二：手指後面是老人的臉，眼皮都沒抬
-      cut(P0.cam([.34, -.04, .66], [.02, -.02, -.15], 42, { foc: 1, m: [0, 0, -.02] }), { k: 0 }); o.C.face.set('calm', 1, 9); f.C.face.set('rage', 1, 9); let sh_ = 0; P0.hum(.0016, 99);
-      yield* QT.mash({ n: 9, w: '夾', t: '連著按，別鬆手', each: p => { const k = p > .72 ? 2 : p > .34 ? 1 : 0; if (k > sh_) { sh_ = k; if (k === 1) cut(near2(f), { k: 0 }); else cut(P0.cam([.46, .06, .12], [0, .006, .008], 34, { m: [-.03, 0, 0] }), { k: 0 }); } f.C.face.set(p > .34 ? 'strain' : 'rage', 1, 9); }, hit: () => { shake(.006, .1); P0.kick(.004); snd.play('tick', .35, { rate: .9 + R() * .3 }); IS.burst(P0.p(), 1, .012, .5, { T: .3 }); } }); if (out()) { P0.off(); return 1; }
+      cut(P0.cam([.34, -.04, .66], [.02, -.02, -.15], 42, { foc: 1, m: [0, 0, -.02] }), { k: 0 }); o.C.face.set('calm', 1, 9); f.C.face.set('grit', .86, 9); let sh_ = 0; P0.hum(.0016, 99);
+      yield* QT.mash({ n: 9, w: '夾', t: '連著按，別鬆手', each: p => { const k = p > .72 ? 2 : p > .34 ? 1 : 0; if (k > sh_) { sh_ = k; if (k === 1) cut(near2(f, P0.p()), { k: 0 }); else cut(u => P0.edge(.85+u), { k: 0 }); } f.C.face.set(p > .72 ? 'panic' : p > .34 ? 'strain' : 'grit', .92, 12); }, hit: () => { shake(.006, .1); P0.kick(.004); snd.play('tick', .35, { rate: .9 + R() * .3 }); IS.burst(P0.p(), 1, .012, .5, { T: .3 }); } }); if (out()) { P0.off(); return 1; }
       // 特寫三：手腕一擰，再切出去看人飛
-      if (sh_ < 2) cut(P0.cam([.46, .06, .12], [0, .006, .008], 34), { k: 0 }); P0.twist(.16); snd.play('steel', .9, { rate: .8 }); yield { r: .2 }; if (out()) { P0.off(); return 1; }
+      if (sh_ < 2) cut(P0.edge, { k: 0 }); P0.twist(.16); snd.play('steel', .9, { rate: .8 }); yield { r: .2 }; if (out()) { P0.off(); return 1; }
       shotOf([-3.3, 1.2, -1.1], [-.02, 1.22, .95], 52, { m: [.08, 0, .04], foc: A(0, 0, 1.4) }); P0.off(); if (o.m) { o.m.t = 2.40; o.m.rate = 1; } { const h = o.bone('f23R'); snd.play('clang', 1.1, { rate: 1.25 }); snd.play('steel', 1); shake(.03, .3); buzz(70); neg(.08); IS.splat(h, .9, { T: .7 }); IS.burst(h, 9, .22, 5, { T: .7 }); } hurl(f, 'r_spin', 180, -3, 5.2, 1.0, .85, { t: .40, to: 2.3 }); IS.stroke(u => A(.2 * Math.sin(u * 9), .8 + u * 4.4, 1.5 + .55 * Math.cos(u * 11)), .34, { T: .22, life: .9, row: 1 }); slow(.14, 60); yield { r: .3 }; name('夾', '二指禪'); yield { r: .55 }; slow(1, 8); yield .9; return 1; }, o, F); tell('');
     // ---------- 最後：三十六個人一起上。一掌 ----------
-    if (!out() && (window.TP === undefined || window.TP > 6)) { yield* palm(o, q, F, C); yield* epi(o, C); }
+    if (!out() && (!window.TP || window.TP > 6)) { yield* palm(o, q, F, C); yield* epi(o, C); }
   } finally {
-    QT.off(); tell(''); H.sayEnd(); slow(1, 99); G.inkH = 0; G.inkP = 0; K.U_ink(0); IS.leave(); lay(F); for (const f of F) { stop(f.go_); f.go_=null; f.ghost = false; f.fxA = null; f.O.p[1] = 0; } o.lbT = 0; o.ghost = false; document.body.classList.remove('tale'); for (let i = 0; i < 3; i++) U.uSun.value[i] = sun0[i]; for (const [p, v] of on) p.show(v); [G.sunC, G.fog, G.dim, G.look, G.kl] = md; U.uSunC.value = [...md[0]]; o.look = null; }
+    QT.off(); tell(''); H.sayEnd(); slow(1, 99); G.inkH = 0; G.inkP = 0; K.U_ink(0); IS.leave(); lay(F); for (const f of F) { stop(f.go_); f.go_=null; f.ghost = false; f.fxA = null; f.O.p[1] = 0; } o.pre = o.palm = null; o.lbT = 0; o.ghost = false; document.body.classList.remove('tale'); for (let i = 0; i < 3; i++) U.uSun.value[i] = sun0[i]; for (const [p, v] of on) p.show(v); [G.sunC, G.fog, G.dim, G.look, G.kl] = md; U.uSunC.value = [...md[0]]; o.look = null; }
   S.fl.tale = 1; K.folk(); if (BN) K.bundleOn('plant');
   function guardRest(L, at) { L.forEach((k, i) => guard(q[k], at[i][0], at[i][1], yawTo(A(...at[i]), A(0, 0)))); }
 }
-const near2 = f => u => { const h = f.bone('head'), y = f.bodyYaw() - 40, v = fwd(y); return { p: [h[0] + v[0] * (1.0 - u * .03), h[1] - .10, h[2] + v[2] * (1.0 - u * .03)], t: [h[0], h[1] - .17, h[2]], f: 48, foc: h, hand: 1.0, raw: 1 }; };
+const near2 = (f, point) => u => {
+  const h = f.bone('head'), k = ss(0,.65,u);
+  const v = norm(add(norm(sub(point,h)), [.45,0,0]));
+  const p = add(h,mul(v,.74-.105*k));
+  p[1] = h[1]-.036;
+  return { p, t:add(h,[0,.035,0]), f:39, foc:h, raw:1 };
+};
 /** 一掌：聚氣 → 靜 → 拔起來 → 拍下去 → 地裂到山、山崩 → 掌印 */
 // 先讓左右兩把刀包抄，持棍的和寨主落在後排。保留手臂和刀尖的餘量。
 function closeIn(o, F) {

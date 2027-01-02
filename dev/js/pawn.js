@@ -4,7 +4,7 @@ export const angD = (a, b) => ((b - a + 180) % 360 + 360) % 360 - 180, fwd = y =
 const add4 = (a, b) => a ? a.map((x, i) => x + b[i]) : b;
 export const rotY = (y, v) => { const s = Math.sin(y * D), c = Math.cos(y * D); return [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c]; };
 // 另一隻手：握拳收在腰邊，拳心朝上、手肘往後（馬步收拳）
-const WAIST = window.WAIST_ = [.206, -.190, -.050, -.05, .06, 1, -.16, 1, -.04, .06, -.16, -1, 0], FISTL = [.7, .95, 1, 1, 1, .8];
+const WAIST = window.WAIST_ = [.206, -.190, -.050, -.05, .06, 1, -.16, 1, -.04, .06, -.16, -1, 0], FISTL = [.80, .94, .97, .99, .98, 0];
 const BACK = [.050, -.300, -.172, -.93, -.20, -.06, -.05, .1, -1, 1, -.1, -.55, 0];   // 左手背在後腰
 const OWN = [['pelvis', 'spine2', .112], ['spine2', 'spine3', .116], ['spine3', 'neck', .085], ['head', 'head', .092], ['thighL', 'shinL', .064], ['thighR', 'shinR', .064], ['shinL', 'footL', .046], ['shinR', 'footR', .046]];
 const BODY = [['pelvis', 'spine2', .135], ['spine2', 'spine3', .145], ['spine3', 'head', .10], ['head', 'head', .125], ['uarmL', 'larmL', .058], ['larmL', 'handL', .046], ['thighL', 'shinL', .085], ['thighR', 'shinR', .085], ['shinL', 'footL', .06], ['shinR', 'footR', .06], ['uarmR', 'uarmR', .07]], BODYP = BODY.filter(q => q[0] !== 'larmL' && q[0] !== 'uarmR' && q[0] !== 'uarmL');
@@ -18,7 +18,7 @@ const inRock = (c, ax, u0, u1) => { let m = .004, n = null; const x0 = c[0] + ax
 const PG_ = window.PG_ = { x: .205, y: -.275, z: .335, F: [.75, .12, .13, .14, .16, 0] };   // 拿紙的手
 const BUNF = window.BUNF = [.42, .30, .27, .30, .38, .10], BUNP = window.BUNP = [.088, .034, .004], BOWF = window.BOWF = [.50, .16, .12, .15, .24, .16], BOWP = window.BOWP = [.092, .037, .002];   // 托著饅頭的手指、饅頭在掌心的位置（往指尖、離掌心、往旁邊）
 // 大人蓄力：R 起、R1 拉滿、R2 最後那一下拉到底（從骨盆算：x 往右、y 往上、z 往前）；e 手肘朝哪；dy 坐低多少；ry sy 胯和腰擰多少
-const DRQ = window.DRQ = { R: [.200, .245, .19], R1: [.250, .225, -.095], R2: [.268, .250, -.195], e: [.22, -.22, -1], e2: [.24, .02, -1], fl: 4, f: [.16, .05, .05, .06, .09, .10], L: [.70, .92, .985], Ld: [.10, -.02], Lfl: -48, fL: [.20, .05, .04, .05, .08, .10], dy: [.022, .060], ry: [8, 8], sy: [17, 15], sp: 2 };
+const DRQ = window.DRQ = { R: [.200, .245, .19], R1: [.250, .225, -.095], R2: [.268, .250, -.195], e: [.22, -.22, -1], e2: [.24, .02, -1], fl: 4, f: [.39, .095, .10, .14, .19, .018], L: [.70, .92, .985], Ld: [.10, -.02], Lfl: -48, fL: [.36, .10, .12, .15, .19, .025], dy: [.022, .060], ry: [8, 8], sy: [17, 15], sp: 2 };
 const DRW = window.DRW = { c: [-.44, -.02, -.02], p: [-.500, .115, -.110], p2: [-.675, .130, -.120], d: [-.62, .76, -.12, .50, .40, .77, -.35, -.80, -.45], f: [.30, .08, .06, .08, .12, .08] };   // 拉滿的手：p 長大後第一次，p2 最後那一下（手臂幾乎拉直）
 import { shapeStrike } from './body-mechanics.js';
 export class Pawn {
@@ -63,7 +63,11 @@ export class Pawn {
       if (this.m === m && !m.loop && m.t >= Math.min(m.T, m.to) - 1e-5 && m.end) { const f = m.end; m.end = null; f(this); }
     } else { this.v += clamp(this.vT - this.v, -d * 9, d * 6); if (this.v < .05 && this.vT <= 0) this.rest(0, { k: .3, step: 0 }); }
     { const w = this.w; if (w && w.k === 'pole' && d > 0) { const P = this.pelvis(), h = (P[1] - surfH(P[0], P[2])) / this.s, n = this.m ? this.m.n : ''; if (w.mode === 'two' && w.p && h < .56 && /^r_(fly|chin|head|spin|belly|pushb|sweep)/.test(n)) this.dropW(); else if (w.mode === 'drop' && h > .62 && !/^r_(?!up)/.test(n)) { w.mode = 'two'; w.pk = 0; w.p1 = w.p; w.a1 = w.ax; } if (w.mode === 'drop') this.fallW(d); if (w.pk !== undefined && (w.pk += d / .3) >= 1) w.pk = undefined; } }
-    this.solve(d); this.po = [d, wind];
+    const follow = !this.w && this.m?.strike && d > 0 && !this.ovr && !this.tied;
+    const prev = follow && this.r.Q[this.r.ix.handR];
+    this.solve(d);
+    if (prev) this.followPalm(prev,d);
+    this.po = [d, wind];
   }
   // 全部人都擺好、互相讓開之後，才輪到衣服和表情
   /** 飛石手：一顆石頭往上拋、接住 */
@@ -100,6 +104,7 @@ export class Pawn {
     this.lb += clamp(this.lbT - this.lb, -Math.max(0, d) * 6, Math.max(0, d) * 5); if (d < 0) this.lb = this.lbT; if (this.lb > .001) { const v = T.hL[0].v, k = ss(0, 1, this.lb), W_ = this.back ? BACK : WAIST; T.hL = [{ t: 0, v: v.map((q, i) => lerp(q, W_[i], k)) }]; if (!this.back && T.fL) T.fL = [{ t: 0, v: T.fL[0].v.map((q, i) => lerp(q, FISTL[i], k)) }]; for (const i of [3, 6, 9]) { const l = Math.hypot(T.hL[0].v[i], T.hL[0].v[i + 1], T.hL[0].v[i + 2]) || 1; for (let j = 0; j < 3; j++) T.hL[0].v[i + j] /= l; } }
     if (this.tied) { T.hL = [{ t: 0, v: [.045, -.275, -.165, -.93, -.20, -.06, -.05, .1, -1, 1, -.1, -.55, 0] }]; T.hR = [{ t: 0, v: [-.045, -.345, -.185, .93, -.20, -.06, .05, .1, -1, -1, -.1, -.55, 0] }]; }
     if (!pa) this.special(T, d); POSE.apply(this, T, d, pa);
+    if (this.al?.pose) POSE.dialoguePose(this,T);
     this.draw(T, d);
     if (this.ovr) this.ovr(T, this);
     // 手上的東西
@@ -113,7 +118,7 @@ export class Pawn {
     { let ty = 0, tp = 0; if (this.look) { const L = typeof this.look === 'function' ? this.look() : this.look.r ? this.look.head() : this.look, h = this.bone('head'), q = qc(r.Q[r.ix.spine3]), v = qr(q, sub(L, h)); let y = Math.atan2(v[0], v[2]) / D, p = -Math.atan2(v[1], Math.hypot(v[0], v[2])) / D; const w = Math.abs(y) > 115 ? 0 : 1; const hd = T.head[0].v; ty = (clamp(y, -62, 62) - hd[0]) * w * .85; tp = (clamp(p, -40, 34) - hd[1]) * w * .7; } const a = d < 0 ? 1 : 1 - Math.exp(-Math.max(0, d) * 6), lw = this.lookW ?? 1; this.lk[0] += (ty * lw - this.lk[0]) * a; this.lk[1] += (tp * lw - this.lk[1]) * a; { const w = this.look && m && (m.idle || /^(n_|b_|l_guard2|l_wave|l_point)/.test(m.n)) ? .85 * lw : 0; this.lv = lerp(this.lv || 0, w, a); fx.lv = this.lv; } fx.hd = add(fx.hd || [0, 0, 0], [clamp(this.lk[0], -90, 90), this.lk[1], 0]); if (this.hx) fx.hd = add(fx.hd, this.hx); }
     // 掌貼到對方身上
     if (this.palm) { for (const s of 'LR') { const q = this.palm[s]; if (q && q.w > 0) fx['pl' + s] = q; } if (this.palm.rp) fx.rp = add(fx.rp || [0, 0, 0], this.palm.rp); }
-    if (this.bl) { this.bl.t += Math.max(0, d); const k = this.bl.t / this.bl.T; if (k >= 1) this.bl = null; else fx.bl = { s: this.bl.s, k: this.bl.step ? k : ss(0, 1, k), step: this.bl.step }; }
+    if (this.bl) { this.bl.t += Math.max(0, d); const k = this.bl.t / this.bl.T; if (k >= 1) this.bl = null; else fx.bl = { s: this.bl.s, k: this.bl.step || /^(h_|f_|x_)/.test(m?.n) ? k : ss(0, 1, k), step: this.bl.step }; }
     shapeStrike(this, T, fx);
     r.solve(T, 0, this.O, fx);
     // 扛在肩上：擺好身體之後，讓扁擔真的擱在右肩上，手在前面壓著
@@ -146,6 +151,22 @@ export class Pawn {
       const b = Math.sin(z.t * 1.3) * .002, F = PG_.F; put('R', [-PG_.x, PG_.y + b, PG_.z, .80, .43, .41, 0, .69, -.72, -.62, -.72, -.30], F); put('L', [PG_.x, PG_.y + b, PG_.z, -.80, .43, .41, 0, .69, -.72, .62, -.72, -.30], F); }
     else { const q = z.t % 4.6, u = q < 2.5 ? ss(0, 1, q / 2.5) : q < 3 ? 1 : 1 - ss(0, 1, (q - 3) / 1.3), o = q > 2.5 && q < 4.3 ? Math.sin((q - 2.5) / 1.8 * Math.PI) : 0; put('R', [-.078, lerp(.022, -.105, u), lerp(.212, .222, u) + o * .035, .80, .36, -.48, -.47, .16, -.87, -.62, -.77, .12], [.18, .42 - o * .15, .46 - o * .15, .50 - o * .15, .54 - o * .15, .05]); } }
   // 自己碰自己：手、手臂、頭、腿，碰得到、穿不過
+  // 只限即時播放，試算打點不寫入上一幀。手腕轉動時五指跟掌骨一起走。
+  followPalm(prev, d) {
+    const r = this.r, i = r.ix.handR, goal = r.Q[i], origin = r.P[i];
+    const angle = 2*Math.acos(clamp(Math.abs(prev.reduce((a,x,j)=>a+x*goal[j],0))));
+    const max = d*D*860;
+    if (angle <= max) return;
+    const q = qs(prev,goal,max/angle), delta = qm(q,qc(goal));
+    r.Q[i] = q;
+    for (let a=1;a<=5;a++) for (let b=1;b<=3;b++) {
+      const k = r.ix['f'+a+b+'R'];
+      r.P[k] = add(origin,qr(delta,sub(r.P[k],origin)));
+      r.Q[k] = qm(delta,r.Q[k]);
+    }
+    hands(r,'L');
+    r.write();
+  }
   self_(d) { if (this.noTc) return; const r = this.r, F = this.fit, M = this.ts ||= {}; { const g = this.ft_ && !this.air_ ? { L: this.ftL('L'), R: this.ftL('R') } : null; if (legsApart(r, F, M, d, { L: this.ft_?.L.on, R: this.ft_?.R.on, g, lock: !this.air_, x: this.lxs() })) { this.ftC(); r.write(); } if (this.ft_) this.ftO(1); } if (r.two > 0 && r.pole && !this.tied) { M.s = null; return; } let pin = ''; if (this.palm) for (const s of 'LR') if (this.palm[s] && this.palm[s].w > .25) pin += s; const m = this.m, calm = !m || m.idle || /^(n_|b_|l_(guard|wave|point|brag|scared|eat|hands)|h_guard|f_(guard|hip))/.test(m.n); if (apart(r, F, M, d, { pin, calm })) { if (r.tc) r.armOut(); if (!this.tied) hands(r, pin); apart(r, F, M, 0, { pin, calm, again: 1 }); r.write(); } }
   lxs() { const m = this.m; return m && LXS[m.n] ? LXS[m.n] * (m.mir ? -1 : 1) : 0; }
   // 這隻腳現在歸「踩地」管（踩著、或正在踩過去）：關節腳本只轉膝蓋，不准再挪腳的位置，不然踩下去那一刻會跳
