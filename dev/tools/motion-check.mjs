@@ -114,6 +114,8 @@ for (const fps of [24, 30, 60, 120]) {
     prevPalm=[...palm]
     if (y<=.032 && !landing) landing=o.m.t
     if (o.m.t>=2.16) {
+      const shoe=o.bone('footL')
+      assert(Math.hypot(shoe[0]-.165,shoe[1]-r.h.L.ah,shoe[2]-.52)<.006,'按地時穩住前腳')
       assert(y>=0 && y<=.032 && r.info.dR<=1.01)
       assert(Math.hypot(x+.13,z-.65)<.012)
     }

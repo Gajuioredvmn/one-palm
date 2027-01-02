@@ -156,6 +156,15 @@ export class Pawn {
     // 關節：超過人體極限的收回來、前後格不准忽然跳；收完再確認手臂沒有進到身體、腳沒有進到地裡
     if (!this.noJt) { const calm = !m || m.idle || /^(n_|b_|l_(guard|wave|point|brag|scared|eat)|h_guard|f_(guard|hip))/.test(m.n); const two = r.two > 0 && r.pole && !this.tied, o_ = { calm, tum: fx.tum, noLeg: !!fx.kick, skip: this.tied ? 'RL' : two ? 'L' : '', on: this.ftOn(), pl: { L: this.ft_?.L.on, R: this.ft_?.R.on } }; let ch = guard(r, this.jt ||= {}, d, o_); if (two) { r.poleR(d); this.pd = r.pd_; ch |= oneArm(r, this.jt, 'L', d, o_) | 1; } if (ch) { if (r.tc) r.armOut(); if (!fx.tum && (fx.air ?? 1) >= .5) this.ftC(); r.write(); } }
     if (w && !this.noClr) this.wpnOut(d); if (!this.noJt && hands(r, this.tied ? 'RL' : '')) r.write(); this.self_(d); if (w && !this.noClr) this.wpnHd(); this.held();
+    // 掌根特寫裡，前腳已經踩實。深屈膝時通用關節防穿插可能掀起鞋底。
+    // 按原踏點重算雙段腿，膝仍可彎；起身前淡出約束。
+    if(m?.n==='o_final' && m.t>1.38 && m.t<4.29){
+      const w=ss(1.38,1.63,m.t)*(1-ss(3.81,4.29,m.t));
+      const i=r.ix.footL, a=add(this.O.p,rotY(this.O.yaw,[.165,r.h.L.ah,.52]));
+      const flat=qa([0,1,0],(this.O.yaw+4)*D-r.h.L.tw);
+      r.leg('L',mix3(r.P[i],a,w),qs(r.Q[i],flat,w));
+      r.write();
+    }
   }
   // 扁擔立在旁邊、一隻手扶著：身體彎下來、靠過去，扁擔就往外讓，不准從脖子、大腿穿過去
   poleOff(c, d) { const w = this.w, s = this.s; let o = d < 0 || !w.po ? [0, 0] : w.po.map(x => x * Math.exp(-d * 1.2)); for (let it = 0; it < 6; it++) { const x = c[0] + o[0], z = c[2] + o[1]; let m = .001, nx = 0, nz = 0; for (const [a, b, R] of PLT) { const A = this.bone(a), B = b === 'top' ? add(this.bone('head'), qr(this.r.Q[this.r.ix.head], [0, .10 * s, .02 * s])) : this.bone(b), dx = B[0] - A[0], dz = B[2] - A[2], l = dx * dx + dz * dz, t = l < 1e-6 ? 0 : clamp(((x - A[0]) * dx + (z - A[2]) * dz) / l), ex = x - A[0] - dx * t, ez = z - A[2] - dz * t, q = Math.hypot(ex, ez), e = R * s + .034 - q; if (e > m) { m = e; if (q > .015) { nx = ex / q; nz = ez / q; } else { const r = rgt(this.O.yaw); nx = -r[0]; nz = -r[2]; } } } if (!nx && !nz) break; o = [o[0] + nx * m, o[1] + nz * m]; } const l = Math.hypot(...o); if (l > .42) o = o.map(x => x * .42 / l); if (d > 0 && w.po) { const e = [o[0] - w.po[0], o[1] - w.po[1]], q = Math.hypot(...e), mx = 1.6 * d + .001; if (q > mx) o = [w.po[0] + e[0] * mx / q, w.po[1] + e[1] * mx / q]; } if (d !== 0) w.po = o; return o; }
