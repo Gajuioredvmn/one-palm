@@ -12,6 +12,14 @@ const cupHand = [.37, .095, .12, .16, .21, .06];
 export function shapeStrike(p, tracks, fx) {
   const m = p.m;
   if (!m) return;
+  if(m.cutHurt) {
+    const {k,side,low}=m.cutHurt;
+    // 先護住傷側，手肘放開。頭略低，視線從斗笠下回到對手身上。
+    fx.sp=[side*8*k,(low?12:8)*k,side*5*k];
+    const hd=fx.hd||[0,0,0];
+    fx.hd=[hd[0]+side*5*k,hd[1]+11*k,hd[2]-side*6*k];
+    tracks.root[0].v[1]-=.035*k;
+  }
   // 水墨舞台上的最後一掌。沉胯、右肩下沉，再把掌根留在同一塊地面。
   if (m.n === 'o_final') {
     const w = ss(1.96,2.11,m.t)*(1-ss(2.78,3.12,m.t));

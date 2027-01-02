@@ -192,3 +192,33 @@ for(const k of ['boy','old']){
     assert(diff(ready[2],adjusted[2])>.004)
   }
 }
+
+// 守勢的刀尖、肘位與實際握柄點。檢查整段呼吸，不能只量起手那一幀。
+globalThis.surface=()=>0
+for(const key of ['t1','t2','t3','f3']){
+  const r=new Rig(JSON.parse(asset(key)))
+  const p=new Pawn({key,rig:r,geos:{},cloth:{reset(){}},face:{}},{idle:'e_'+key,k:key})
+  p.put([0,0,0],0)
+  p.w={k:'dao',mode:'one',L:.81}
+  p.play('e_'+key,{k:0,yaw:0,loop:1})
+  for(let i=0;i<120;i++){
+    p.step(1/60)
+    const grip=r.wpnAt(),axis=qr(grip.q,[0,1,0])
+    const shoulder=p.bone('uarmR'),elbow=p.bone('larmR'),hand=p.bone('handR')
+    assert(axis[2]>.59 && axis[1]>.26,key+' 刀尖偏離前方')
+    assert(elbow[1]<shoulder[1]-.1 && hand[2]>elbow[2]+.12,key+' 肘腕錯位')
+    assert(Math.hypot(...hand.map((x,j)=>x-grip.c[j]))<.14,key+' 刀柄脫手')
+    assert(Math.abs(r.info.wR)<46 && Math.abs(r.info.qR)<52,key+' 扭腕')
+  }
+}
+
+// 讓刀落在原位。向左右閃時骨盆離開中線，兩邊都不能衝向刀手。
+for(const mir of [false,true]){
+  const r=new Rig(JSON.parse(asset('master')))
+  const p=new Pawn({key:'master',rig:r,geos:{},cloth:{reset(){}},face:{}},{idle:'i_back',k:'old'})
+  p.put([0,0,0],0)
+  p.play('h_dleft',{yaw:0,mir,t:.05,k:.10,rate:.30/.235})
+  for(let i=0;i<14;i++) p.step(1/60)
+  const [x,,z]=p.pelvis()
+  assert((mir?-x:x)>.25 && z<-.10,'側閃應離線卸步')
+}

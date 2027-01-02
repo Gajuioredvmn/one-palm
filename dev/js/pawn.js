@@ -21,6 +21,27 @@ const BUNF = window.BUNF = [.42, .30, .27, .30, .38, .10], BUNP = window.BUNP = 
 const DRQ = window.DRQ = { R: [.200, .245, .19], R1: [.250, .225, -.095], R2: [.268, .250, -.195], e: [.22, -.22, -1], e2: [.24, .02, -1], fl: 4, f: [.39, .095, .10, .14, .19, .018], L: [.70, .92, .985], Ld: [.10, -.02], Lfl: -48, fL: [.36, .10, .12, .15, .19, .025], dy: [.022, .060], ry: [8, 8], sy: [17, 15], sp: 2 };
 const DRW = window.DRW = { c: [-.44, -.02, -.02], p: [-.500, .115, -.110], p2: [-.675, .130, -.120], d: [-.62, .76, -.12, .50, .40, .77, -.35, -.80, -.45], f: [.30, .08, .06, .08, .12, .08] };   // 拉滿的手：p 長大後第一次，p2 最後那一下（手臂幾乎拉直）
 import { shapeStrike } from './body-mechanics.js';
+// 以胸骨定持刀肘，以對敵方向定刀尖。握柄和四指仍由同一套手臂 IK 解算。
+const guards = {
+  // 外展、沉肘、前送、刃向外、刃仰角
+  e_t1: [.30,-.20,.39,-.12,.88],
+  e_t2: [.34,-.10,.38,.14,.76],
+  e_t3: [.31,-.24,.42,-.32,.52],
+  e_f3: [.36,-.19,.40,.09,.85]
+};
+function readyBlade(p,m,T,fx) {
+  const pose=guards[m?.n];
+  if(!pose || p.w?.k!=='dao' || p.w.mode==='drop' || p.w.sho || p.ovr || p.w.drag) return;
+  const [out,down,forward,x,y]=pose, breath=Math.sin(m.t*2.4);
+  const dir=p.O.yaw, w=1-ss(0,.8,p.w.lower||0);
+  if(!w) return;
+  const a=POSE.arm(p,'R',[.12,-.43,.60,-.96,.07,-.04,.27,-1,-.35,0,0]);
+  T.hR=[{t:0,v:a.map((v,i)=>lerp(T.hR[0].v[i],v,w))}];
+  // 使用本幀解算出的胸骨。不能讀上一幀的位置，否則換場和移步時刀會拖在後面。
+  fx.guard={offset:rotY(dir,[-out*p.s,(down+.008*breath)*p.s,forward*p.s]),
+    b:norm(rotY(dir,[x,y+.026*breath,1])),w};
+}
+
 export class Pawn {
   constructor(C, o = {}) {
     this.C = C; this.r = C.rig; if (!window.NOSD) sides(C); this.own = { f2: .812, f3: .956 }[C.key] || 0; /* 這兩個人的刀本來就做在身上，不要再疊一把 */ this.k = o.k; this.name = o.name || ''; this.p = [0, 0, 0]; this.yaw = 0; this.O = { p: this.p, yaw: 0 }; this.set = { walk: 'w_plain', run: 'r_02', ...(o.set || {}) }; this.idle = o.idle || 'n_talk3'; this.x = { fL: 'rel', fR: 'rel' }; this.v = 0; this.vT = 0; this.ph = Math.random(); this.m = null; this.bl = null; this.lb = 0; this.lbT = 0; this.look = null; this.lk = [0, 0]; this.palm = null; this.fxA = null; this.on = true; this.ev = []; this.rate = 1; this.air = 0; this.clothT = 0; this.r.gnd = surfH; this.r.gnd2 = groundH; this.r.hw = 0; this.r.two = 0; this.r.free = true; this.arm = null; this.hold = 1; this.s = this.r.jp[0][1] / .9833; C.pawn = this;
@@ -119,6 +140,7 @@ export class Pawn {
     // 掌貼到對方身上
     if (this.palm) { for (const s of 'LR') { const q = this.palm[s]; if (q && q.w > 0) fx['pl' + s] = q; } if (this.palm.rp) fx.rp = add(fx.rp || [0, 0, 0], this.palm.rp); }
     if (this.bl) { this.bl.t += Math.max(0, d); const k = this.bl.t / this.bl.T; if (k >= 1) this.bl = null; else fx.bl = { s: this.bl.s, k: this.bl.step || /^(h_|f_|x_)/.test(m?.n) ? k : ss(0, 1, k), step: this.bl.step }; }
+    readyBlade(this,m,T,fx);
     shapeStrike(this, T, fx);
     r.solve(T, 0, this.O, fx);
     // 扛在肩上：擺好身體之後，讓扁擔真的擱在右肩上，手在前面壓著

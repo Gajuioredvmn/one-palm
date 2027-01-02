@@ -100,7 +100,7 @@ function* raid(i, units, old, F, elder) {
           if (k==='hero' && first) {
             H.hint(['按住<em>掌</em>，滑選部位再放開','左手走位，繞開他護住的地方','先拆護衛，或直取<em>寨主</em>'][i]);
             first=false;
-          } else if (k==='foe' && (mv.low || !i)) H.hint(mv.low?'紅圈只可<em>閃</em>':'收圈時<em>擋</em>或<em>閃</em>');
+          } else if (k==='foe' && (mv.low || !i)) H.hint(mv.low?'紅圈只可<em>閃</em>':'收圈時<em>擋</em>、點<em>閃</em>或左右滑步');
         },
         *mid(){ H.hint(''); if(out()) return 'skip'; }
       });
