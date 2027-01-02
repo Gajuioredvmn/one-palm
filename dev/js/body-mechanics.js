@@ -21,19 +21,49 @@ export function shapeStrike(p, tracks, fx) {
     fx.hd=[hd[0]+side*5*k,hd[1]+11*k,hd[2]-side*6*k];
     tracks.root[0].v[1]-=.035*k;
   }
-  // 水墨舞台上的最後一掌。沉胯、右肩下沉，再把掌根留在同一塊地面。
+  // 斗笠客最後一掌。從負手站姿跨左步，右腳留在原處，沉身時掌根走弧線。
   if (m.n === 'o_final') {
-    const w = ss(1.96,2.11,m.t)*(1-ss(2.78,3.12,m.t));
-    if (!w) return;
-    const root = tracks.root[0].v;
-    root[1] -= .123*w;
-    root[4] += 26*w;
-    root[5] += 15*w;
-    const h=p.O.p;
-    fx.plR = {w, c:[h[0]-.13,h[1]+.025,h[2]+.65], n:[0,-1,0],f:[0,0,1],e:[-.85,.1,-.45]};
-    const a=tracks.fR[0].v;
-    tracks.fR=[{t:0,v:a.map((v,i)=>lerp(v,straightHand[i],w))}];
+    const t=m.t, step=ss(.88,1.39,t), sink=ss(1.17,2.10,t);
+    const reach=ss(.64,1.84,t), touch=ss(1.91,2.11,t);
+    const load=ss(2.42,2.54,t)*(1-ss(2.54,2.89,t)), rise=ss(2.96,3.45,t);
+    const hold=1-ss(2.98,3.32,t), shift=ss(.61,.95,t)*(1-ss(1.15,1.7,t));
+    // 卸勁後將重心交回原片的起身、收步與負手。
+    const release=ss(3.34,4.26,t);
+    const set=(key,values,w=1)=>{
+      const v=tracks[key][0].v;
+      w*=1-release;
+      values.forEach((x,i)=>v[i]=lerp(v[i],x,w));
+    };
+    const left=.094*Math.sin(step*Math.PI);
+    set('ftL',[.14+.025*step,left,-.09+.61*step,-9+13*step,-7*Math.sin(step*Math.PI),0,4+2*step]);
+    set('ftR',[-.15,0,-.1,-6-12*sink,38*sink,0,-6*sink]);
+    tracks.ftR[0].v[2]=lerp(-.10,tracks.ftR[0].v[2],ss(4.14,4.38,t));
+    set('root',[-.071*shift,.975-.056*shift-.557*sink-.054*load+.105*rise,
+      -.012+.049*step+.06*sink+.024*load, -3+13*sink, -5+54*sink+5*load-22*rise, 8*sink-3*rise]);
+    set('spine',[-3+15*sink,11+34*sink-3*load,-2-3*sink]);
+    set('head',[8-30*sink,-9-48*sink-5*ss(2.58,2.98,t)+13*rise,1.5]);
+    set('clav',[-4*(1-sink),1,6*sink,1+15*sink+4*load]);
+    set('hL',[.14+.26*sink,-.43,-.115-.15*sink,-.43+.86*sink,-.88,-.19,-.32,.05,-.94,.87,-.17,-.25]);
+    set('hR',[-.15-.26*Math.sin(reach*Math.PI),-.43+.09*reach,-.07+.40*reach,
+      .48*(1-reach),-.82,.56*reach-.13,.24+.64*reach,.1,-.94+.58*reach,-.83,-.32,-.39],1-ss(1.28,2.12,t));
+    set('fL',softHand);
+    set('fR',softHand.map((v,i)=>lerp(v,straightHand[i],ss(1.36,2.06,t)*hold)));
+    const w=ss(1.31,1.92,t)*hold;
+    if(w>0){
+      const h=p.O.p, a=ss(1.29,2.11,t), sweep=ss(1.4,2.09,t);
+      fx.plR={w,c:[h[0]-.39+.26*sweep,h[1]+.025+.81*(1-a),h[2]+.19+.46*sweep],
+        n:[.63*(1-sweep),-1,-.10*(1-sweep)],f:[.1*(1-touch),-.64*(1-sweep),1],e:[-.85,.1,-.45]};
+    }
     return;
+  }
+  if(m.n==='r_fly' && m.grounded){
+    // 原片從雙足離地開始，先壓住負重腳，軀幹後折才帶起髖部。
+    const t=m.t, l=tracks.ftL[0].v,r=tracks.ftR[0].v;
+    const plant=1-ss(.145,.48,t), sink=1-ss(.15,.54,t);
+    const dy=Math.max(0,Math.min(l[1],r[1]))*plant;
+    tracks.root[0].v[1]-=dy+.058*sink;
+    l[1]-=dy; r[1]-=dy;
+    tracks.spine[0].v[1]-=7*sink;
   }
   // 武器的最後一段交給原刀路；蓄勢與回收才表現重量、受創和失衡。
   if (m.loadStep && p.w && m.n!=='f_kick') {

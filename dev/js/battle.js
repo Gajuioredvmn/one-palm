@@ -367,7 +367,7 @@ export function* palm(u, T, z, q, o = {}) {
   const r_ = yield* impact(u, T, zone, z, dir(), q, mv, { id, brk: oc === 'break', ...o });
   if (r_ === 'chain') { yield () => !p.m || p.m.n !== mv.n || p.m.t >= mv.tc + .20; p.pre = null; p.palm = null; const Z = zonesNow().map(x => x[0]).filter(x => x !== z && x !== 'rib'), nz = pick(Z.length ? Z : [z]), n = (o.ch || 0) + 1; H.word(['', '再一掌', '第三掌'][n], p.head(), 'big'); yield* palm(u, T, nz, 1.35, { ch: n, k: n > 1 ? .95 : .62, v: 5.4 }); return; }
   // 收勢：看清楚他飛出去，再退回來
-  yield () => !p.m || p.m.n !== mv.n || p.m.t >= mv.te; p.pre = null; p.palm = null; p.C.face.set(B.o.tale?'calm':'stern', 1, 4); yield* o.keep ? [] : backOff(u, T); free(u); }
+  yield () => !p.m || p.m.n !== mv.n || p.m.t >= mv.te; p.pre = null; p.palm = null; p.C.face.set(B.o.tale?'calm':'stern', 1, 4); if(!o.keep && !(p.k==='old' && p.m?.idle)) yield* backOff(u, T); free(u); }
 // ================= 學來的招：自己選，用內力 =================
 function* skill(u, T, k, q) {
   const K = SKILL[k], p = u.pw, t = T.pw; const qc = qcost(k); if (S.qi < qc) { H.word('內力不夠', p.head(), 'low'); yield .4; return; } S.qi -= qc; H.bars(B.U); q = Math.max(1.12, q); H.big(PNAME[k]); snd.play('fw3', .7); snd.play('cue', .5, { rate: .8 }); hold(u); hold(T); if (T.down) yield* getUp(T); hold(T);
@@ -393,13 +393,13 @@ function* backOff(u, T) { const p = u.pw, P = Pp(u); if (p.k==='old') { settle(u
 function* impact(u, T, zone, z, dir, q, mv, o = {}) {
   const p = u.pw, t = T.pw, d = fwd(dir), good = q >= 1.3 && !!++B.sc.hit, C = t.C, s = ST.POSE[zone] ? norm(ST.POSE[zone](d).n) : d; let dmg = (u.atk * 1.55 + 5) * q * (T.st.open ? 1.45 : 1) * (zone === 'back' ? 1.35 : 1) * (T.st.back ? 1.25 : 1) * (u.hero && u.st.fire ? 1.7 : 1) - T.def * .9; if (u.hero) u.st.fire = 0; const ef = u.hero && !B.o.tale && !o.sky ? effect(T.d, zone === 'ribL' || zone === 'ribR' ? 'rib' : zone.startsWith('shol') ? 'shol' : zone === 'back' ? '' : zone) : 0; dmg *= ef > 0 ? 1.42 : ef < 0 ? .66 : 1; dmg *= (.94 + RF() * .12) * edge() * (o.k || 1) * (o.brk ? .85 : 1) * (u.hero ? deft(z) * (B.o.tale ? 1 : ripe(u.mvk)) : 1); T.st.back = 0; const iron = T.d?.iron && !T.st.open && !o.sky; if (iron) dmg *= .14; dmg = Math.max(iron ? 1 : 4, Math.round(dmg)); const kill = T.hp - dmg <= 0 && !(T.d?.iron); const lv = kill || good ? 3 : q >= .9 ? 2 : 1;
   if (u.hero && T.side==='f') ringside(u,T,lv);
-  E.mark?.('打到 ' + zone + ' ' + mv.n, 2); const TP = [0, .081, .115, .157][lv], DP = [0, .016, .026, .038][lv] * (iron ? .25 : 1), c0 = t.zone(zone); G.hitP = c0; p.rate = 0; t.rate = 0; slow(.18, 60); const pre = p.pre; let k = 0, el = 0; const bone = p.k!=='old' && kill && good && zone === 'chest' && !T.boss; if (u.hero && !o.sky && !iron) impactShot(p,t,dir,zone,lv); else pressCam(p,t,c0,dir,lv,zone);
+  E.mark?.('打到 ' + zone + ' ' + mv.n, 2); const TP = [0, .058, .076, .094][lv], DP = [0, .016, .026, .038][lv] * (iron ? .25 : 1), c0 = t.zone(zone); G.hitP = c0; p.rate = 0; t.rate = 0; slow(.18, 60); const pre = p.pre; let k = 0, el = 0; const bone = p.k!=='old' && kill && good && zone === 'chest' && !T.boss; if (u.hero && !o.sky && !iron) impactShot(p,t,dir,zone,lv); else pressCam(p,t,c0,dir,lv,zone);
   snd.play('pak' + lv, [0, .95, 1.1, 1.2][lv], { wet: .5 }); snd.play('thump', .4 + .1 * lv, { rate: [0,1.14,.96,.81][lv], at:.022 }); if (iron) { snd.play('tok3', .9, { rate: .8 }); snd.play('steel', .3, { rate: .55 }); spark(c0, mul(d, -1), 14); } shake([0, .005, .009, .016][lv], .13); buzz(10 + lv * 9); if (kill && good && !bone) ink(.032, c0); for (let i = 0; i < 6 + lv * 3; i++) { const a = R() * 6.283; dust(c0, [Math.cos(a) * 1.7 - d[0] * .6, Math.sin(a) * 1.7, -d[2] * .6], .035 + R() * .05, .3, .32, { gr: 2.2, dr: 5 }); }
   t.C.face.set(iron ? 'grit' : 'braceHit', 1, 48); const bend = zone === 'belly' ? [4, 8, 9] : zone === 'chest' ? [-2,-5,-6] : zone === 'back' ? [10, -4, -8] : zone.startsWith('rib') ? [9,zone==='ribR'?12:-12,6] : [-5,4,-5], hd = zone === 'face' ? [34, 0, 14] : zone === 'chin' ? [0, -38, 0] : zone.startsWith('shol') ? [0, 14, -16] : [0, 18, 0];
   p.pre = pw => { const cc = add(t.zone(zone), mul(s, DP * k * .9)); pw.palm = ST.palmFx(pw, zone, cc, dir, 1); pw.palm.rp = [0, -.02 * k, 0]; }; if (bone) { C.bn ||= bones(C); }
   const can = u.hero && good && !kill && !iron && !T.down && !o.sky && !o.free && !B.o.flat && (o.ch || 0) < 2 && S.qi > 0 && !(B.o.easy && S.hits < 4); let ch = 0; const TC = can ? Math.max(TP, .46) : TP; if (can) { B.inp = null; H.counter(1, '追'); }
   u.stk=1;
-  while (el<TC) { el+=E.rd; k = 1 - Math.exp(-el / .032); const u_ = Math.min(1, el / TP); if (can && !ch && (B.inp === 'c' || E.auto && E.autoCounter && el > .14)) { ch = 1; H.counter(0); if (el > .16) break; } const neck=ss(.015,TP,el), weight=ss(.03,TP+.09,el), breath=ss(.15,.44,el);
+  while (el<TC) { el+=E.rd; k = 1 - Math.exp(-el / .024); const u_ = Math.min(1, el / TP); if (can && !ch && (B.inp === 'c' || E.auto && E.autoCounter && el > .14)) { ch = 1; H.counter(0); if (el > .16) break; } const neck=ss(.015,TP,el), weight=ss(.019,TP+.014,el), breath=ss(.15,.44,el);
     if (el-E.rd<TP*.74 && el>=TP*.74 && !iron) t.C.face.set(zone==='belly'?'gasp':'expel',1,17);
     const load=(.55+.15*lv)*(iron?.14:1);
     // 肩先吃力，胸背與下盤稍後才跟上。肋掌帶轉身，腹掌收腹，胸掌仰身。
@@ -409,7 +409,7 @@ function* impact(u, T, zone, z, dir, q, mv, o = {}) {
       sp:[side*11*snap,0,-side*7*snap],
       cl:(zone==='belly'?[4,9,4,9]:side?[6,side*7,6,-side*7]:[5,-6,5,-6]).map(v=>v*snap),
       rp:[0,-.052*weight*load,-.036*weight*load] }; dent(C, t.zone(zone), s, DP * k); if (bone) xray(C, el / TP, c0); if (lv === 3 && u_ > .55 && !o.th) { o.th = 1; snd.play('pierce', .5); } yield { r: 0 }; }
-  u.stk = 0; if (can) { H.counter(0); B.inp = null; } if (bone) xray(C, -1); p.rate = t.rate = 1; slow(lv === 3 ? .42 : lv === 2 ? .7 : .9, 40); if (lv > 1 && !(kill && foes().length <= 1)) run((function* () { yield { r: lv === 3 ? .62 : .34 }; if (G.tsT < .95) slow(1, 5); })()); p.pre = (pw) => { const m = pw.m; if (!m || m.n !== mv.n) { pw.pre = null; pw.palm = null; return; } const w = 1 - ss(.025, .235, m.t - mv.tc); pw.palm = w > .01 ? ST.palmFx(pw, zone, add(c0, mul(d, .05 + (m.t - mv.tc) * .4)), dir, w) : null; };
+  u.stk = 0; if (can) { H.counter(0); B.inp = null; } if (bone) xray(C, -1); p.rate = t.rate = 1; slow(1,30); p.pre = (pw) => { const m = pw.m; if (!m || m.n !== mv.n) { pw.pre = null; pw.palm = null; return; } const w = 1 - ss(.025, .235, m.t - mv.tc); pw.palm = w > .01 ? ST.palmFx(pw, zone, add(c0, mul(d, .05 + (m.t - mv.tc) * .4)), dir, w) : null; };
   releaseLoad(t,.16,w=>dent(C,w?t.zone(zone):null,s,DP*w));
   if (lv===3 && !iron) {
     // 掌風由接觸點透到背後，腳下的土沿受力方向掠走。
@@ -422,7 +422,22 @@ function* impact(u, T, zone, z, dir, q, mv, o = {}) {
   if (iron) { t.play('r_flinch', { yaw: dir + 180, t: .06, to: .5, k: .06, end: () => settle(T) }); p.C.face.set('surprise', 1, 10); p.play('h_hurt2', { k: .1, t: .05, to: 1.5 }); posture(T, 9 + q * 8); yield { r: .30 }; slow(1, 8); wallCam(p, t, dir); yield .75; if (!T.down) free(T); return; }
   if (ch) { S.qi--; H.bars(B.U); if (T.g) T.g.k = null; const kb = .5, f_ = d, e0 = p => ss(.06, .5, p) * kb; t.play(zone === 'belly' ? 'h_hurt2' : 'r_flinch', { yaw: dir + 180, t: .06, to: 1.2, k: .07, slide: solidAt(Pp(T)[0] + d[0] * .7, Pp(T)[2] + d[2] * .7, .3) ? null : tt => [f_[0] * e0(tt), f_[2] * e0(tt)], end: () => { if (T.hp > 0 && !T.down && !T.busy) settle(T); } }); t.C.face.set('ouch', 1, 14); slow(1, 9); return 'chain'; }
   setG(T, GZ[z]); if (!kill) { if (z === 'belly') { T.av += 1000 / T.spd * .45; T.st.slow = 1; H.word('岔氣', t.head(), 'low'); } if (z === 'face') { T.st.daze = 2; } if (z === 'shol' && t.w && !T.st.bare) { T.st.bare = 3; dropW(T); H.word('鬆手', t.head(), 'low'); } if (z === 'rib') { T.st.back = 1; } }
-  yield* react(T, zone, dir, lv, kill, { from: u, re: kill ? undefined : o.re }); if (kill && !foes().length) { slow(.30, 30); yield { r: .5 }; } slow(1, 4); }
+  // 收掌和對手倒地同時演。追掌已在上方分流，不奪取下一招的控制。
+  if(p.k==='old' && B.o.tale && !o.keep && p.m?.n===mv.n) {
+    const strike=p.m, scene=B.o;
+    run((function*(){
+      yield ()=>!B.on || B.o!==scene || p.m!==strike || strike.t>=Math.min(mv.te,mv.tc+.43);
+      if(B.on && B.o===scene && p.m===strike && !u.down) {
+        p.pre=p.palm=null;
+        p.C.face.set('calm',1,4);
+        p.rest(0,{yaw:p.bodyYaw(),k:.46,step:'L'});
+      }
+    })());
+  }
+  yield* react(T, zone, dir, lv, kill, { from: u, re: kill ? undefined : o.re });
+  if(kill && !foes().length) yield {r:.48};
+  slow(1,4);
+}
 const dent = (C, c, d, k) => { const v = C.dn.value; if (!c || k <= .0005) { v[0].w = 0; C.dd.value.w = 0; return; } v[0].set(c[0], c[1], c[2], k); v[1].w = 0; C.dd.value.set(d[0], d[1], d[2], 0); };
 function xray(C, k, c) { const P = E.gfx.P.xr.value; if (k < 0) { XR.bk.value = 1; let a = 1; run((function* () { while (a > 0) { a -= E.rd * 9; P.x = Math.max(0, a); yield { r: 0 }; } C.bn.visible = false; P.x = 0; })()); return; } C.bn.visible = true; XR.bk.value = k * .86; P.x = Math.min(1, k * 9); P.w = Math.max(0, .5 - k); while ((C.ci ??= 0) < CRACK.length && CRACK[C.ci] <= k * .86) { snd.play('bone' + (1 + C.ci % 3), .8); C.ci++; } if (k > .95) C.ci = 0; }
 // 血、字
@@ -466,8 +481,8 @@ export function* react(T, zone, dir, lv, kill, o = {}) {
   { const len_ = T.pw.w && T.pw.w.k === 'dao' ? 1.45 : .95; if (re.fall) for (let s = lim; s <= lim + len_; s += .12) if (solidAt(P[0] + f[0] * s, P[2] + f[2] * s, .16)) { lim = Math.max(.1, Math.min(lim, s - len_ - .05)); break; } }   // 躺下來還有半個身子長，也不准躺進東西裡
   const ex = lim - base, t0 = re.t0, e0 = back ? 1.1 : .75; const slide = Math.abs(ex) > .05 ? tt => { const k = ss(t0, t0 + e0, tt) * ex; return [f[0] * k, f[2] * k]; } : null; snd.play(re.air ? 'cloth2' : 'cloth', .7); if (re.air || lv === 3) puff(P[0], P[2], 5, .18, [f[0] * 1.4, f[2] * 1.4], .4, .3);
   const ev = []; if (hit) { const th = t0 + (re.air ? .30 : .55) * clamp(hit.s / Math.max(want, .5)) + .06; ev.push([th, () => { if (hit.v) { const v = hit.v; hold(v); const dm = Math.round(6 + lv * 4); hurt(v, dm, '撞上'); snd.play('thump', .9); snd.play('hit', .5, { lp: 900 }); shake(.012, .2); run((function* () { yield* react(v, 'chest', dir, 1, v.hp <= 0, { re: v.hp <= 0 ? 'sweep' : 'flinch' }); })()); H.word('撞倒', v.pw.head(), ''); } else { const dm = Math.round(7 + lv * 4); if (T.hp > 0 || !kill) hurt(T, dm, '撞牆'); snd.play('stone', .8, { rate: .9 }); snd.play('thump', .9, { rate: .8 }); shake(.018, .25); const q = Pp(T); puff(q[0] + f[0] * .3, q[2] + f[2] * .3, 9, .22, [-f[0] * .8, -f[2] * .8], .6, .4, .9); chips([q[0] + f[0] * .3, q[1] + .2, q[2] + f[2] * .3], 12, [-f[0] * 1.5, .5, -f[2] * 1.5]); } }]); }
-  const land = { fly: .62, chin: 1.55, spin: 1.45, belly: 1.75, head: 2.55, head2: 1.35, sweep: .32, pushb: 1.75 }[id]; if (land) ev.push([land, pw => { const q = pw.pelvis(); puff(q[0], q[2], 10, .26, [f[0] * .6, f[2] * .6], .5, .42); snd.play('thump', 1, { rate: .75 }); snd.play('scrape', .35); snd.play('cloth', .4); shake(.010, .18); pw.C.face.set('pain', 1, 20); }]);
-  t.play(re.n, { yaw: y, t: t0, to: re.te, k: .07, slide, ev, air: 0, rate: lv === 3 ? 1.05 : 1.12 }); E.mark?.('反應 ' + id, 11); if (G.vo?.impact!==t) { if (re.air || id === 'chin') flyCam(t, dir, lv, kill); else if (o.from && G.camS) { const c0 = [...G.camS.p], q0 = Pp(T), a0 = yawTo(q0, c0), g0 = groundH(q0[0], q0[2]), oth = B.U.filter(v => v !== T && v.pw.on).map(v => v.pw), L = [0, 28, -28, 56, -56, 88, -88, 125, -125].map(a => { const v = fwd(a0 + a); return [q0[0] + v[0] * 2.6, g0 + 1.15, q0[2] + v[2] * 2.6]; }); let bi = 0, bv = 1e9; L.forEach((c, i) => { const v = clear(c, [q0[0], q0[1] + .2, q0[2]]) + bodies(c, [q0[0], q0[1] + .3, q0[2]], oth, .1) + Math.floor((i + 1) / 2) * .22; if (v < bv - 1e-6) { bv = v; bi = i; } }); const P0 = L[bi]; cut(() => { const q = Pp(T), h_ = t.bone('head'); return { p: P0, t: [lerp(q[0], h_[0], .5), lerp(groundH(q[0], q[2]) + .85, (q[1] + h_[1]) / 2, .5), lerp(q[2], h_[2], .5)], f: 52, foc: q, dof: .15 }; }, bi < 3 ? { k: 8, soft: 1 } : { k: 0 }); } }
+  const land = { fly: .765, chin: 1.55, spin: 1.45, belly: 1.75, head: 2.55, head2: 1.35, sweep: .32, pushb: 1.75 }[id]; if (land) ev.push([land, pw => { const q = pw.pelvis(); puff(q[0], q[2], 10, .26, [f[0] * .6, f[2] * .6], .5, .42); snd.play('thump', 1, { rate: .75 }); snd.play('scrape', .35); snd.play('cloth', .4); shake(.010, .18); pw.C.face.set('pain', 1, 20); }]);
+  t.play(re.n, { yaw: y, t: t0, to: re.te, k: .07, slide, ev, air: 0, rate: lv === 3 ? 1.05 : 1.12 }); if(id==='fly' && o.from) t.m.grounded=true; E.mark?.('反應 ' + id, 11); if (G.vo?.impact!==t) { if (re.air || id === 'chin') flyCam(t, dir, lv, kill); else if (o.from && G.camS) { const c0 = [...G.camS.p], q0 = Pp(T), a0 = yawTo(q0, c0), g0 = groundH(q0[0], q0[2]), oth = B.U.filter(v => v !== T && v.pw.on).map(v => v.pw), L = [0, 28, -28, 56, -56, 88, -88, 125, -125].map(a => { const v = fwd(a0 + a); return [q0[0] + v[0] * 2.6, g0 + 1.15, q0[2] + v[2] * 2.6]; }); let bi = 0, bv = 1e9; L.forEach((c, i) => { const v = clear(c, [q0[0], q0[1] + .2, q0[2]]) + bodies(c, [q0[0], q0[1] + .3, q0[2]], oth, .1) + Math.floor((i + 1) / 2) * .22; if (v < bv - 1e-6) { bv = v; bi = i; } }); const P0 = L[bi]; cut(() => { const q = Pp(T), h_ = t.bone('head'); return { p: P0, t: [lerp(q[0], h_[0], .5), lerp(groundH(q[0], q[2]) + .85, (q[1] + h_[1]) / 2, .5), lerp(q[2], h_[2], .5)], f: 52, foc: q, dof: .15 }; }, bi < 3 ? { k: 8, soft: 1 } : { k: 0 }); } }
   // 說書下一場沿用武師，上一場落地的回呼不能再改同一具骨架。
   const raidOwner=B.o?.tale ? B.o : null, expired=()=>raidOwner && (!B.on || raidOwner!==B.o);
   const wait = re.fall || kill ? Math.min(1.5, re.te - re.t0) : Math.min(.9, re.te - re.t0); if (o.async) { run(after()); return; } yield wait; run(after());
@@ -561,6 +576,51 @@ function storyForm(u) {
   if (u.d.drunk && !u.st.shown) return null;
   return spec.seq;
 }
+// 同一側的插鏡。第一拍看刀與身體最近的位置，第二拍沿原動勢離開。
+// 時間用實秒。新指令、失手和下一刀會接管鏡頭，不另排延時回呼。
+function detailLens(p,t,dir,kind,sd,mv) {
+  if(!B.o.tale || !p.on || !t.on)return;
+  const f=fwd(dir), side=mul(rgt(dir),sd || screenSide(p,t,dir));
+  const others=B.U.filter(v=>v.pw.on && v.pw!==p && v.pw!==t).map(v=>v.pw);
+  const base=t.pelvis(), floor=groundH(base[0],base[2]);
+  const low=kind==='sweep', look=kind==='look', catchHand=kind==='catch';
+  const width=clamp(.48/(innerWidth/innerHeight),.92,1.32);
+  const shot=u=>{
+    const k=ss(0,look?.91:.62,u), steel=p.tipE(), head=t.zone('face');
+    let q,eye,focus,fov;
+    if(look) {
+      // 反掌指令前，看攻方發現空門。由眼神往胸口帶，不反打換邊。
+      focus=p.zone('face');
+      q=mix3(focus,p.zone('chest'),.26+.22*k);
+      eye=mad(mad(q,side,(.94-.20*k)*width),f,.85*width);
+      eye[1]-=.10+.14*k;
+      fov=42;
+    } else if(low) {
+      const feet=mix3(t.bone('footL'),t.bone('footR'),.5);
+      q=mix3(feet,steel,.18*(1-k));q[1]=floor+.48+.32*k;
+      eye=mad(mad(q,side,(1.91+.54*k)*width),f,-.54+.52*k);
+      eye[1]=floor+.135+.16*k;
+      focus=feet; fov=49+5*k;
+    } else if(catchHand) {
+      focus=guardPoint(p,t,mv);
+      q=mix3(focus,head,.24+.31*k);
+      eye=mad(mad(q,side,1.38*width),f,-.51+.37*k);
+      eye[1]-=.22; fov=45;
+    } else {
+      // 直刺順刀望去。肩和臉越過中線，刀尖繼續走原來的方向。
+      const chest=t.zone('chest');
+      focus=mix3(head,chest,.38);
+      q=mix3(focus,steel,.19*(1-k));
+      eye=mad(mad(q,side,(.88+.84*k)*width),f,-1.13+.40*k);
+      eye[1]-=.14; fov=45+4*k;
+    }
+    return {p:eye,t:q,f:fov,foc:focus,foc2:look?t.head():steel,dof:.095,hand:.04};
+  };
+  const a=shot(0);
+  if(clear(a.p,a.t) || bodies(a.p,a.t,others,.12) || occl(a.p,a.t,[look?t:p]))return;
+  cut(shot,{k:0});
+}
+
 function* spar(u, T, sequence) {
   const p = u.pw, t = T.pw, n = u.boss || u.d.lv >= 3 ? 4 : 3, L = window.SEQ_ || sequence || form(u.kind, n); hold(u); hold(T); u.at = T; if (T.down) yield* getUp(T); hold(T); if (!t.idling) settle(T); t.look = p; p.look = t; t.lbT = 1; room(u, T); let dir = yawTo(Pp(u), Pp(T)), sd = 1, ok = 0; if (Math.abs(angD(t.bodyYaw(), dir + 180)) > 20) { t.rest(0, { yaw: dir + 180, k: .35, step: 'L' }); } H.foeAct(u, '連招'); if (!B.o.tale) H.word(pick(['看你接得住幾招！', '接招！', '別眨眼！']), p.head(), 'say'); p.C.face.set(u.d.drunk ? 'cackle' : 'snarl', 1, 20); foeCam(p, t, dir, T, ST.move(L[0][0])); E.mark?.('套招 ' + L.map(x => x[0]).join(' '), 1);
   for (let i = 0; i < L.length; i++) { const [id, rs] = L[i], mv0 = ST.move(id); if (u.hp <= 0 || T.hp <= 0) return; const cont = i && L[i - 1][0].slice(0, 4) === 'x_tr' && id.slice(0, 4) === 'x_tr', z = mv0.z === 'sholL' || mv0.z === 'ribL' ? 'chest' : mv0.z, ev = EV[rs] || rs === 'side', recover = i && L[i-1][1] === 'jump', lead = i ? Math.min(mv0.tc - mv0.t0, recover ? .94 : .77) : Math.min(mv0.tc - mv0.t0, 1.0), mv = { ...mv0, t0: mv0.tc - lead }; dir = yawTo(Pp(u), Pp(T)); let al = alignTo(p, mv, t, z, dir); if (!i) { yield* approach(p, al.s, al.yaw0, { v: 3.6, keep: .31 }); yield wide(u, T); dir = yawTo(Pp(u), Pp(T)); al = alignTo(p, mv, t, z, dir); } // 翻身落地時刀手跟進半步，距離在起刀前決定，揮出後不追人。
@@ -585,6 +645,11 @@ function* spar(u, T, sequence) {
     if (!hit) { yield () => !p.m || p.m.n !== mv.n || p.m.t >= mv.tc; if (!p.m || p.m.n !== mv.n) return; if (reach(u,T,mv)>hitMargin(p,mv)) { yield* miss(T,p,mv,dir); return; } yield* sparHit(u, T, mv, z, dir); return; }
     const a = Math.max(.10, left()); if (!ev && p.m?.n === mv.n) p.m.to = tc; if (ev) { u.nt=1;
       slip(t,dn || EV[rs],dir,a);
+      if(B.o.tale && (rs==='jump'||rs==='side')){
+        const defending=t.m, striking=p.m;
+        yield ()=>p.m!==striking || t.m!==defending || left()<=.19;
+        if(p.m===striking && t.m===defending)detailLens(p,t,dir,rs==='jump'?'sweep':'slip',sd,mv);
+      }
       if(bridge) {
         const m=t.m, attack=p.m;
         m.bridge=true; m.evade.plant=.78;
@@ -608,10 +673,14 @@ function* spar(u, T, sequence) {
     } else { u.nt = 1; parry(T, p, mv, a, null, rs, ld); }
     yield () => !p.m || p.m.n !== mv.n || p.m.t >= tc; const c = ev ? limb(p, mv)[0] : guardPoint(p, t, mv); ok++; B.sc.def++; posture(u, 10); S.bond = Math.min(100, S.bond + 2);
     if (ev) { yield* passBlade(t,p,c,dir,true); }
-    else { guardSound(p, t, mv, .9); ring(0, c, .010, .55, .26, 1); shake(.011, .16); buzz(22); p.rate = t.rate = 0; yield { r: .075 }; p.rate = t.rate = 1; p.C.face.set('shock', 1, 2); /* 被托住、撥開：手往回彈一下 */ if (p.m && p.m.n === mv.n && !(L[i + 1] && L[i + 1][0].slice(0, 4) === 'x_tr' && id.slice(0, 4) === 'x_tr')) { p.m.rate = -.17; yield .09; if (p.m?.n === mv.n) p.m.rate = 0; yield .05; } else yield .05; }
+    else {
+      if(i===0 && B.o.tale && rs!=='pdn')detailLens(p,t,dir,'catch',sd,mv);
+      guardSound(p, t, mv, .9); ring(0, c, .010, .55, .26, 1); shake(.011, .16); buzz(22); p.rate = t.rate = 0; yield { r: .075 }; p.rate = t.rate = 1; p.C.face.set('shock', 1, 2); /* 被托住、撥開：手往回彈一下 */ if (p.m && p.m.n === mv.n && !(L[i + 1] && L[i + 1][0].slice(0, 4) === 'x_tr' && id.slice(0, 4) === 'x_tr')) { p.m.rate = -.17; yield .09; if (p.m?.n === mv.n) p.m.rate = 0; yield .05; } else yield .05; if(B.o.tale && !cont && i===0) yield {r:.215}; }
   }
   // 一套接完：他收不住，胸口整個空出來
-  if (ok < L.length || done()) return; t.pre = null; t.palm = null; u.st.open = 1; if (S.qi < S.qiM) S.qi++; H.bars(B.U); S.bond = Math.min(100, S.bond + 10); p.C.face.set('shock', 1, 12); H.word('全接下來了', t.head(), 'big'); p.play('r_flinch', { yaw: dir, t: .06, to: 1.1, k: .10, rate: .8 }); slow(.35, 40); const hitR = yield* QT.ask('tap', { w: '掌', t: '還他一掌', T: 1.5, slow: .12, out: 1 }); slow(1, 20); if (!hitR) { settle(T); yield .3; return; } const id=returnPalm(T,u); yield* palm(T, u, id==='sink'?'belly':'chest', 1.5, { id, v: 5, keep: 1, free: 1, counter: 1 }); settle(T); yield .25; return 'counter'; }
+  if (ok < L.length || done()) return; t.pre = null; t.palm = null; u.st.open = 1; if (S.qi < S.qiM) S.qi++; H.bars(B.U); S.bond = Math.min(100, S.bond + 10); p.C.face.set('shock', 1, 12); H.word('全接下來了', t.head(), 'big'); p.play('r_flinch', { yaw: dir, t: .06, to: 1.1, k: .10, rate: .8 }); slow(.35, 40);
+  detailLens(p,t,dir,'look',sd);
+  const hitR = yield* QT.ask('tap', { w: '掌', t: '還他一掌', T: 1.5, slow: .12, out: 1 }); slow(1, 20); if (!hitR) { settle(T); yield .3; return; } const id=returnPalm(T,u); yield* palm(T, u, id==='sink'?'belly':'chest', 1.5, { id, v: 5, keep: 1, free: 1, counter: 1 }); settle(T); yield .25; return 'counter'; }
 /** 套招沒接到：老老實實挨這一下 */
 function* sparHit(u, T, mv, z, dir) { const t = T.pw; t.pre = null; t.palm = null; const n = Math.max(3, Math.round((u.atk * 1.15 * mv.dmg - T.def) * tide())); hurt(T, n, ''); wound(n); snd.play(u.pw.w?.k === 'dao' && !mv.foot && !mv.sh ? 'flesh' : u.pw.w ? 'tock' : 'pak1', .9); shake(.02, .28); buzz(40); H.flash(); yield* takeCut(u,T,mv,z,dir); if (T.hp <= 0 && !B.gone && !B.o.noGasp) { yield* gasp(T, u, dir); return; } if (T.hp <= 0) { t.lbT = 0; yield* react(T, 'chest', dir, 3, true); return; } if (mv.low) { t.lbT = 0; yield* react(T, 'leg', dir, 1, false); } else if (mv.dmg >= 1.1) { t.lbT = 0; yield* react(T, z, dir, 2, false, { re: 'back' }); } else { t.play(z === 'belly' ? 'h_hurt2' : 'h_hurt1', { yaw: dir + 180, t: .02, to: 1.52, k: .06, rate: 1.2, end: () => { t.lbT = 1; settle(T); } }); yield .7; } }
 // ================= 挑釁：輪到你想的時候，旁邊的人不會乾站著 =================
@@ -926,14 +995,19 @@ function impactShot(p,t,dir,z,lv,edge) {
   const asp=Math.min(1,innerWidth/innerHeight), old=t.k==='old';
   const high=z==='face'||z==='chin'||z==='head', gut=z==='belly'||z.startsWith('rib');
   const pitch=leg?.19:high?.56:gut?.36:.45;
+  const fall=B.o.tale && !edge && !high && lv===3;
+  const lifting=z==='chin', winding=/turn|spin/.test(p.m?.n||'');
+  const others=fall?B.U.filter(u=>u.pw!==p&&u.pw!==t&&u.pw.on).map(u=>u.pw):[];
+  let followFeet;
   const origin=t.pelvis(), g=groundH(origin[0],origin[2]);
   let aim, eye;
   const shot=(time,dt)=>{
     const a=p.pelvis(), b=t.pelvis(), face=t.head(), hit=t.zone(z);
     // 先看真正的刀口或掌根，再順著受力方向抬到臉，最後才退到看清跌步的位置。
-    const wide=ss(edge?.43:.39,lv===3?1.07:.95,time), shock=ss(0,.078,time)*(1-ss(.078,.28,time));
-    const wince=ss(.065,.29,time)*(1-ss(.32,.59,time));
-    const axis=((edge?29:gut?47:49)+wince*9)*D*(1-wide*.63);
+    const wide=ss(edge?.43:.46,lv===3?1.14:1.03,time), shock=ss(0,.078,time)*(1-ss(.078,.28,time));
+    const wince=ss(.052,.18,time)*(1-ss(.36,.60,time));
+    // 保留正面受掌。截肋往下壓，托下巴從低處抬，回身掌順肩線轉。
+    const axis=((edge?29:gut?33:49)+wince*(winding?-14:9))*D*(1-wide*.63);
     const v=add(mul(r,side*Math.cos(axis)),mul(f,-Math.sin(axis)));
     const contact=edge?mix3(edge,hit,ss(.02,.23,time)):hit;
     const near=mix3(contact,face,pitch+(leg?.08:.26)*wince);
@@ -953,6 +1027,20 @@ function impactShot(p,t,dir,z,lv,edge) {
     const range=lerp(Math.max(1.28,(leg?1.03:gut?.80:high?.58:.70)/asp)-shock*.065,back,wide);
     const c=mad(q,v,range);
     c[1]=lerp(Math.max(g+.36,near[1]-(old?.21:high?.035:.09)+.07*wince),g+.86,wide);
+    if(lifting)c[1]-=.30*(1-wide)*(1-wince*.83);
+    if(gut)c[1]+=.19*(1-wide)*(1-1.65*wince);
+    if(fall && time>.46 && t.m?.n==='r_fly'){
+      // 由肩背失衡直接切向落地。低機位停在落點，讓人摔入畫內。
+      const progress=ss(.46,1.05,time);
+      const point=mix3(b,face,.22);
+      point[1]=Math.max(g+.37,point[1]-.095);
+      const lens=mad(mad(point,r,side*(2.52+.25*progress)),f,1.08);
+      lens[1]=g+.20+.15*progress;
+      if(followFeet===undefined)followFeet=!clear(lens,point)&&!bodies(lens,point,others,.1);
+      if(followFeet){
+        return {p:lens,t:point,f:49,foc:b,foc2:face,dof:.075,hand:.04};
+      }
+    }
     const k=1-Math.exp(-dt*19);
     aim=aim?mix3(aim,q,k):q; eye=eye?mix3(eye,c,k):c;
     return {p:eye,t:aim,f:lerp(43,53,wide),foc:face,foc2:hit,dof:.1,hand:.06};
@@ -1029,7 +1117,8 @@ function palmTrack(p,t,dir,mv,zone) {
   const side=screenSide(p,t,dir), f=fwd(dir), r=rgt(dir);
   const high=zone==='chin'||zone==='face', spin=/spin|turn/.test(mv.n);
   const low=zone==='belly'||zone.startsWith('rib');
-  const angle=(spin?40:high?31:low?23:35)*D;
+  const angle=(spin?48:high?31:low?23:35)*D;
+  const inch=mv.n==='h_inch', rising=zone==='chin';
 
   B.sd=side;
   const fov=51, tan=Math.tan(fov*D/2), tx=tan*Math.min(1,innerWidth/innerHeight);
@@ -1037,7 +1126,7 @@ function palmTrack(p,t,dir,mv,zone) {
   followShot((time,dt)=>{
     const a=p.pelvis(),b=t.pelvis(), g=groundH(a[0],a[2]), h=groundH(b[0],b[2]);
     const progress=p.m?.n===mv.n?ss(mv.t0,mv.tc,p.m.t):0;
-    const arc=angle+D*(8-16*progress);
+    const arc=angle+D*((spin?16:8)-(spin?39:16)*progress);
     const v=add(mul(r,side*Math.cos(arc)),mul(f,-Math.sin(arc)));
     const center=mix3(a,b,.47+.06*progress);
     center[1]=(g+h)*.5+.94+(high?.08:low?-.04:0)*progress;
@@ -1051,7 +1140,12 @@ function palmTrack(p,t,dir,mv,zone) {
     }
     radius=radius==null?size:lerp(radius,size,size>radius?k:k*.57);
     const eye=mad(aim,v,radius);
-    eye[1]=g+(high?.62:spin?1.24:low?.65:.77)+progress*.25;
+    eye[1]=g+(rising?.29:high?.62:spin?1.42:low?.58:.77)+progress*(spin?-.73:rising?.54:.25);
+    if(inch){
+      const beat=ss(.22,.89,progress);
+      const q=mix3(aim,p.palmAt(),.32*beat);
+      return {p:mix3(eye,q,beat*.27),t:q,f:51-4*beat,foc:p.palmAt(),foc2:t.head(),dof:.08,hand:.06};
+    }
     return {p:eye,t:aim,f:fov,foc:a,foc2:b,dof:.08,hand:.12};
   },{k:12,soft:1,see:p});
 }

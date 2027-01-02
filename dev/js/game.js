@@ -19,8 +19,8 @@ export function* after_() { S.st = 10; H.ffEnd(); E.canSkip = 0; S.fl.skip = 0; 
 const vload = () => { if (E.voice) E.voice.load(); else if (!E.novo) setTimeout(vload, 300); };
 async function bg() { for (const k of ORDER) { try { await loadChar(k); } catch (e) { console.warn(k, e.message); } await new Promise(r => setTimeout(r, 120)); } try { E.skull ||= await loadSkull(BASE); } catch (_) { } for (let i = 0; i < 9; i++) try { await loadTitle(); break; } catch (_) { await new Promise(r => setTimeout(r, 3000)); } }
 // 說書選段重看，從網址直接進入，不清空或寫入主線存檔。
-const replay = {slip:1,pinch:6,raid:0}[Q.get('replay')];
-const excerpt = replay === 0 || replay === 1 || replay === 6;
+const replay = {slip:1,pinch:6,quake:7,raid:0}[Q.get('replay')];
+const excerpt = replay === 0 || replay === 1 || replay === 6 || replay === 7;
 function* replayTale() {
   H.mode('talk');
   window.TP = replay;
@@ -36,7 +36,7 @@ function* replayTale() {
 }
 async function main() {
   try { const sv = excerpt ? null : load(), n_ = NEED[sv && sv.st > 0 && sv.st < 11 ? sv.st : 0].length, tb = G.tb = setInterval(() => bar(Math.min(.96, PG.n / (6.5e6 + 3.3e6 * n_))), 150); await boot(() => { }); H.init(); TH_.init(); E.dress = ST.dress; PH.init(); E.lost = () => PH.again('畫面被手機收走了，從剛剛的地方接回來'); E.crash = () => PH.again('卡住了，從這一段接回來'); preload(); E.photo = (p, k) => { shoot(p, k); photo(); }; get(BASE + 'voice.json', 'json', { soft: 20 }).then(j => { E.voice = new Voice(j); }).catch(() => { E.novo = 1; }); E.music = new Music(window.__music || await get(BASE + 'music.json').catch(() => ({}))); const st = excerpt ? 1 : TEST && Q.has('st') ? +Q.get('st') : sv && sv.st > 0 && sv.st < 11 ? sv.st : 0; if (sv && !Q.has('st')) setS(sv); if (Q.has('st')) { S.st = st; if (st > 4) { S.lai.in = 1; S.fl.lai = st > 5 ? 1 : 0; S.sky = st > 5 ? 1 : 0; S.lv = 2; } } await need(st); vload(); clearInterval(tb); bar(.97); cut(() => ({ p: [2, 2.2, -52], t: [0, 1.4, -34], f: 55 }), { k: 0 }); tick(.016); photo(); tick(.016); bar(1);
-    const L = $('#load'); L.classList.add('rdy'); $('#g-cont').style.display = sv && sv.st > 0 && sv.st < 11 ? '' : 'none'; if (sv && sv.st === 10) $('#g-cont').textContent = '回村裡練功'; $('#g-new').textContent = sv && sv.st > 0 ? '從頭開始' : '開始'; if (excerpt) $('#g-new').textContent = replay === 0 ? '獨闖黑風寨' : replay === 1 ? '三刀落空' : '二指夾刀';
+    const L = $('#load'); L.classList.add('rdy'); $('#g-cont').style.display = sv && sv.st > 0 && sv.st < 11 ? '' : 'none'; if (sv && sv.st === 10) $('#g-cont').textContent = '回村裡練功'; $('#g-new').textContent = sv && sv.st > 0 ? '從頭開始' : '開始'; if (excerpt) $('#g-new').textContent = replay === 0 ? '獨闖黑風寨' : replay === 1 ? '三刀落空' : replay === 7 ? '一掌定山' : '二指夾刀';
     let used = 0; const go = neu => { if (used) return; used = 1; try { snd.start(); } catch (_) { } PH.begin(); if (neu && !excerpt) { wipe(); setS(fresh()); if (Q.has('st')) S.st = st; } L.className = ''; snd.ambient?.(1, 1); run(excerpt ? replayTale() : chapters(), 'main'); bg(); }; $('#g-cont').addEventListener('click', () => go(0), { once: true }); let sure = 0; $('#g-new').addEventListener('click', () => { if (sv && sv.st > 0 && !sure) { sure = 1; $('#g-new').textContent = '進度會清掉，再按一次'; $('#g-new').classList.add('sure'); setTimeout(() => { sure = 0; $('#g-new').textContent = '從頭開始'; $('#g-new').classList.remove('sure'); }, 3200); return; } go(1); });
     $('#e-free').addEventListener('click', () => { $('#endm').className = ''; $('#ttl').className = ''; G.end = 0; document.body.classList.remove('done'); S.st = 10; save(); run(after_(), 'main'); });
     $('#e-new').addEventListener('click', () => { wipe(); location.reload(); }); $('#e-again').addEventListener('click', () => { $('#endm').className = ''; $('#ttl').className = ''; G.end = 0; document.body.classList.remove('done'); S.fl.replay = 1; run((function* () { yield need(9); const f = yield mkFoe('f3', 'f3'); yield* ST.finale(f); })(), 'main'); });

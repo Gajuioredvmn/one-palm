@@ -92,16 +92,35 @@ for (const fps of [24, 30, 60, 120]) {
   const o = new Pawn({key:'master',rig:r,geos:{},cloth:{reset(){}},face:{}},{idle:'n_sit'})
   o.put([0,0,0],0)
   o.play('o_final',{O:{p:[0,0,0],yaw:0},yaw:0,t:0,k:0,rate:1})
-  let landing
-  for (let frame=0; frame<Math.ceil(fps*2.55); frame++) {
+  let landing, prevPalm, peakTurn=0, support=0, minHip=2, hipBefore, hipAfter
+  for (let frame=0; frame<Math.ceil(fps*2.90); frame++) {
     o.step(1/fps)
     const [x,y,z]=o.palmAt()
+    const palm=r.Q[r.ix.handR]
+    if(o.m.t>=.22 && o.m.t<=1.2){
+      minHip=Math.min(minHip,o.pelvis()[1])
+      assert(y < o.head()[1]-.21,'抽手不遮眼')
+    }
+    if(o.m.t>2.29 && !hipBefore)hipBefore=o.pelvis()[1]
+    if(o.m.t>2.535 && !hipAfter)hipAfter=o.pelvis()[1]
+    if(o.m.t<2.9){
+      support=Math.max(support,Math.min(...['L','R'].map(side=>Math.min(
+        o.bone('foot'+side)[1]-r.h[side].ah,o.bone('toe'+side)[1]-.020))))
+    }
+    if(prevPalm && o.m.t>.20){
+      const turn=360/Math.PI*Math.acos(Math.min(1,Math.abs(palm.reduce((v,x,j)=>v+x*prevPalm[j],0))))
+      peakTurn=Math.max(peakTurn,turn)
+    }
+    prevPalm=[...palm]
     if (y<=.032 && !landing) landing=o.m.t
     if (o.m.t>=2.16) {
       assert(y>=0 && y<=.032 && r.info.dR<=1.01)
       assert(Math.hypot(x+.13,z-.65)<.012)
     }
   }
+  assert(support<.012,'跨步時至少一足著地')
+  assert(minHip>.86 && peakTurn*fps<520)
+  assert(hipBefore-hipAfter>.036,'先按住地面，後沉肩發勁')
   assert(landing>2 && landing<=2.19)
   console.log(fps,'fps – 掌落',landing.toFixed(3))
 }
