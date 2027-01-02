@@ -37,12 +37,12 @@ export function shapeStrike(p, tracks, fx) {
   const hand = ss(-.16, -.022, x) * (1 - ss(.04, .30, x));
   const root = tracks.root[0].v, spine = tracks.spine[0].v;
   // 先沉胯，再送腰。轉身掌原片已有大幅轉體，不累加扭腰。
-  const sink = (short ? .034 : .016) * wind;
+  const sink = (short ? .050 : .028) * wind;
   root[1] -= sink + (up ? -.013 : .008) * drive;
-  root[2] += (short ? .026 : .013) * (drive - wind);
+  root[2] += (short ? .026 : .013) * (drive - 1.7 * wind);
   if (!round) {
-    root[3] += 3.0 * (drive - wind);
-    spine[0] += 3.5 * (hand - wind);
+    root[3] += 3.0 * (drive - 2.0 * wind);
+    spine[0] += 3.5 * (hand - 2.2 * wind);
     spine[1] += (up ? -1.8 : 1.5) * hand;
   }
   // 送掌最後才豎腕、拇指內扣。回抽時由小指側先鬆開。

@@ -21,6 +21,8 @@ export const spark = (p, d, n = 14) => { for (let i = 0; i < n; i++) { const a =
 export const ring = (i, p, a, sp, life, w = 1) => { G.imp[i] = { p, a, sp, life, t: 0, w }; };
 export const ink = (t, p, neg = 0) => { G.ink = { t, p: p || null, neg }; };
 export const shake = (a, t) => { if (!G.shk || G.shk.a * G.shk.t / G.shk.T < a) G.shk = { a, t, T: t }; };
+/** 鏡頭順著力道被推一下再彈回來（shake 是亂抖，這個有方向） */
+export const kick = (d, a) => { G.kick = { d, a, t: 0 }; };
 export const buzz = v => { if (OPT.vb) try { navigator.vibrate?.(v); } catch (_) { } };
 export const slow = (ts, k = 30) => { G.tsT = ts; G.tsK = k; };
 // ================= 排程：yield 秒數／條件／{r:真實秒數} =================
@@ -64,7 +66,7 @@ function camera(dt) {
   // 鏡頭不准鑽進人的身體：太近就往外讓（s.raw＝故意貼著拍的）
   { const o_ = [0, 0, 0], M = .34; if (!s.raw && E.L) for (let i = 0; i < 7; i++) { const c_ = add(p, o_), q = nearBody(c_, 1); if (!q || q.d >= M) break; let w = sub(c_, q.q); w[1] *= .6; const l = len(w), bk = norm(sub(p, c.t)); w = l < .03 ? bk : mul(w, 1 / l); w = norm(add(w, mul(bk, .5))); for (let j = 0; j < 3; j++) o_[j] += w[j] * (M + .01 - q.d); }
     const b_ = G.cutT <= dt * 1.5 || !G.bo ? (G.bo = o_) : G.bo; const kb = 1 - Math.exp(-dt * (Math.hypot(...o_) > Math.hypot(...b_) ? 50 : 9)); for (let i = 0; i < 3; i++) { b_[i] += (o_[i] - b_[i]) * kb; p[i] += b_[i]; } const g = groundH(p[0], p[2]) + .14; if (p[1] < g) p[1] = g; }
-  if (G.shk) { const q = G.shk; q.t -= dt; if (q.t <= 0) G.shk = null; else { const a = q.a * Math.pow(q.t / q.T, 1.6); p[0] += Math.sin(q.t * 151) * a; p[1] += Math.sin(q.t * 193 + 1) * a; } } if (s.hand) { p[0] += Math.sin(G.rt * 1.3) * .006 * s.hand; p[1] += Math.sin(G.rt * 1.7 + 1) * .005 * s.hand; }
+  if (G.shk) { const q = G.shk; q.t -= dt; if (q.t <= 0) G.shk = null; else { const a = q.a * Math.pow(q.t / q.T, 1.6); p[0] += Math.sin(q.t * 151) * a; p[1] += Math.sin(q.t * 193 + 1) * a; } } if (G.kick) { const q = G.kick, a = q.a * Math.exp(-q.t * 11) * Math.cos(q.t * 30); p[0] += q.d[0] * a; p[1] -= a * .22; p[2] += q.d[2] * a; if ((q.t += dt) > .5) G.kick = null; } if (s.hand) { p[0] += Math.sin(G.rt * 1.3) * .006 * s.hand; p[1] += Math.sin(G.rt * 1.7 + 1) * .005 * s.hand; }
   cam.position.set(...p); cam.up.set(s.roll ? Math.sin(s.roll * D) : 0, 1, 0); cam.lookAt(...c.t); const fv = asp < 1 ? c.f : 2 * Math.atan(Math.tan(c.f * D / 2) * .78) / D; cam.fov = fv; cam.aspect = asp; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); const gfx = E.gfx, P = gfx.P; U.uPx.value = 2 * Math.tan(cam.fov * D / 2) / gfx.H;
   { const f = norm(sub(c.p, c.t)), r = cross([0, 1, 0], f), sd = s.ks ?? .5, L_ = norm(add(add(mul(f, .8), mul(r, sd)), [0, .45, 0])), K_ = U.uKey.value, w = G.cutT <= dt * 1.5 ? 1 : 1 - Math.exp(-dt * 8); for (let i = 0; i < 3; i++) K_[i] = lerp(K_[i], L_[i], w); K_[3] = lerp(K_[3], s.kl ?? G.kl ?? .55, w);
     { const S_ = U.uSun.value, sg = S_[0] * r[0] + S_[2] * r[2] >= 0 ? 1 : -1, B_ = norm(add(add(mul(f, -.62), mul(r, sg * .78)), [0, .42, 0])), q = U.uRim.value; for (let i = 0; i < 3; i++) q[i] = lerp(q[i], B_[i], w); q[3] = lerp(q[3], s.rim ?? G.rim ?? 1, w); } }

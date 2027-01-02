@@ -35,7 +35,7 @@
 
 - `index.html`、`game.js`、`assets/`：遊戲本體。放到任何靜態網站就能玩，直接雙擊打不開
 - `dev/js/`：原始碼
-  - `game.js` 流程　`story.js` 劇情　`battle.js` 打鬥　`strike.js` 招式　`data.js` 數值　`enc.js` 路上的山賊　`train.js` 練功
+  - `game.js` 流程　`story.js` 劇情　`battle.js` 打鬥　`strike.js` 招式　`impact.js` 打擊感（停格、受力、慢動作）　`data.js` 數值　`enc.js` 路上的山賊　`train.js` 練功
   - `hud.js` 介面　`result.js` 戰鬥結算　`gear.js` 裝備　`icons.js` 物品圖　`brush.js` 結尾草書　`face.js` 表情　`char.js` 角色　`pawn.js` 走動　`village.js`、`ridge.js` 場景　`solids.js` 碰撞　`cine.js` 對話分鏡　`drive.js` 走路操作　`fur.js` 打翻的桌凳　`voice.js` 配音　`sound.js` 音效　`music.js` 配樂　`hen.js` 雞
 - `dev/tools/`：做角色和自動測試的程式。`full.py` 會自己從頭玩到尾，`camprox.py`、`armclip.py`、`clipw.py`、`prox.py` 量穿模，`icons3d.py`、`ui3d.py`、`bust.py` 做介面上的物品和人像，`legfit.py` 把身形調回真人比例，`solidgen.py` 掃整張地圖補碰撞
 - `dev/voice/`：配音的程式（VoxCPM2，在自己電腦上跑，不用錢）。`script.json` 是每一句台詞怎麼唸
