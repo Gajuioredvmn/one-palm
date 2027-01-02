@@ -38,20 +38,22 @@ export function shapeStrike(p, tracks, fx) {
     set('ftL',[.14+.025*step,left,-.09+.61*step,-9+13*step,-7*Math.sin(step*Math.PI),0,4+2*step]);
     set('ftR',[-.15,0,-.1,-6-12*sink,38*sink,0,-6*sink]);
     tracks.ftR[0].v[2]=lerp(-.10,tracks.ftR[0].v[2],ss(4.14,4.38,t));
-    set('root',[-.071*shift,.975-.056*shift-.557*sink-.054*load+.105*rise,
+    set('root',[-.071*shift,.975-.056*shift-.582*sink-.043*load+.105*rise+.007*(m.exhale||0),
       -.012+.049*step+.06*sink+.024*load, -3+13*sink, -5+54*sink+5*load-22*rise, 8*sink-3*rise]);
     set('spine',[-3+15*sink,11+34*sink-3*load,-2-3*sink]);
-    set('head',[8-30*sink,-9-48*sink-5*ss(2.58,2.98,t)+13*rise,1.5]);
+    set('head',[8-30*sink,-9-48*sink-5*ss(2.58,2.98,t)+13*rise-3*(m.exhale||0),1.5]);
     set('clav',[-4*(1-sink),1,6*sink,1+15*sink+4*load]);
     set('hL',[.14+.26*sink,-.43,-.115-.15*sink,-.43+.86*sink,-.88,-.19,-.32,.05,-.94,.87,-.17,-.25]);
     set('hR',[-.15-.26*Math.sin(reach*Math.PI),-.43+.09*reach,-.07+.40*reach,
       .48*(1-reach),-.82,.56*reach-.13,.24+.64*reach,.1,-.94+.58*reach,-.83,-.32,-.39],1-ss(1.28,2.12,t));
     set('fL',softHand);
-    set('fR',softHand.map((v,i)=>lerp(v,straightHand[i],ss(1.36,2.06,t)*hold)));
+    const resting=[.37,.038,.045,.045,.048,.04];
+    set('fR',softHand.map((v,i)=>lerp(v,resting[i],ss(1.36,2.06,t)*hold)));
     const w=ss(1.31,1.92,t)*hold;
     if(w>0){
       const h=p.O.p, a=ss(1.29,2.11,t), sweep=ss(1.4,2.09,t);
-      fx.plR={w,c:[h[0]-.39+.26*sweep,h[1]+.025+.81*(1-a),h[2]+.19+.46*sweep],
+      // 地面支撐時容許腕背伸，與下沉的重心配合。其他掌法沿用原限位。
+      fx.plR={w,bend:60+13*touch,c:[h[0]-.39+.26*sweep,h[1]+.008+.81*(1-a),h[2]+.19+.46*sweep],
         n:[.63*(1-sweep),-1,-.10*(1-sweep)],f:[.1*(1-touch),-.64*(1-sweep),1],e:[-.85,.1,-.45]};
     }
     return;

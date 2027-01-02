@@ -13,6 +13,21 @@ export class Snd {
   sum(d, L) { const c = this.c, n = Math.floor(d * c.sampleRate), o = c.createBuffer(1, n, c.sampleRate), a = o.getChannelData(0); for (const [b, g, t] of L) { const s = b.getChannelData(0), f = Math.floor(t * c.sampleRate); for (let i = 0; i < s.length && i + f < n; i++) a[i + f] += s[i] * g; } return this.norm(o); }
   build() {
     const B = this.B, T = 2 * Math.PI, N = (d, f, s) => this.mk(d, f, 1, s), wn = (d, e, s = 3) => N(d, (t, r) => (r() * 2 - 1) * e(t), s);
+    // 同一把刀的幾個振型。受夾時止振，折斷後短刃翻落，第二跳只剩刀環。
+    const metal=(len,f,damper)=>N(len,t=>
+      (Math.sin(T*f*t)+.55*Math.sin(T*f*2.68*t)*Math.exp(-6*t)+
+      .35*Math.sin(T*f*4.37*t)*Math.exp(-11*t))*Math.exp(-damper*t)*Math.min(1,1800*t));
+    const chips=this.filt(wn(.105,t=>Math.exp(-64*t),91),'hp',2450);
+    B.tick=this.norm(this.sum(.17,[[metal(.16,1590,39),.42,0],[chips,.74,0]]),.61);
+    B.snapSteel=this.norm(this.sum(.76,[[chips,1.12,0],[chips,.6,.017],[metal(.25,536,24),.85,0],
+      [metal(.64,1368,9),.52,.019],[metal(.66,1751,8),.26,.023],
+      [this.filt(wn(.091,t=>Math.exp(-37*t),157),'bp',880,1),2.2,0]]));
+    B.shard=this.norm(this.sum(.82,[[metal(.51,967,13),.72,0],[chips,1,0],
+      [metal(.74,2257,9),.27,.017],[metal(.48,2176,13),.17,.046]]));
+    B.grit=this.norm(this.filt(N(.32,(t,r)=>(r()-.5)*(r()<.009?1:.19)*Math.exp(-19*t),78),'bp',980,.64));
+    B.weight=this.norm(this.filt(N(.24,(t,r)=>Math.exp(-23*t)*(.32*(r()-.5)+
+      Math.sin(T*(78*t+.64*(1-Math.exp(-96*t))))),63),'lp',450));
+    B.kick=this.norm(this.sum(.29,[[B.weight,.82,.01],[B.grit,.55,0],[chips,.16,.016]]));
     B.wind = this.norm(this.filt(this.mk(6, (t, r) => (r() * 2 - 1), 2, 11), 'bp', 420, .5), .5); B.leaf = this.norm(this.filt(this.filt(this.mk(6, (t, r, i, k) => (r() * 2 - 1) * (.35 + .65 * Math.pow(Math.max(0, Math.sin(t * T / 6 * 5 + k) * .5 + .5), 3)) * (r() < .02 ? 3 : 1), 2, 17), 'hp', 2600, .6), 'lp', 8200, .6), .5);
     // 雞：咯、咯咯咯（聲帶脈衝＋喉嚨共鳴）
     { const hen = (L, seq) => { let ph = 0; return this.norm(this.filt(this.filt(N(L, (t, r) => { let a = 0, f = 0; for (const [t0, d, f0, f1, g] of seq) { const u = (t - t0) / d; if (u < 0 || u > 1) continue; f = f0 + (f1 - f0) * u; a = g * Math.min(1, u * 9) * Math.pow(1 - u, .7); } ph += f / 44100; const p = ph % 1, s = (p < .28 ? Math.sin(p / .28 * Math.PI) : -.18) + (r() * 2 - 1) * .16; return a * s * (.8 + .2 * Math.sin(t * 190)); }, 5), 'bp', 1050, 1.6), 'lp', 5200)); }; B.cluck = hen(.34, [[0, .075, 520, 400, .9], [.15, .085, 560, 410, 1]]); B.squawk = hen(.95, [[0, .06, 600, 470, .8], [.10, .06, 640, 480, .9], [.20, .42, 760, 1180, 1.1], [.64, .24, 980, 560, .9]]); }
@@ -53,6 +68,22 @@ export class Snd {
     // 勁從背後透出去：低頻一頂，接著空氣被撕開
     B.pierce = this.sum(1.5, [[N(1.3, t => Math.sin(T * (46 * t + 150 * (1 - Math.exp(-t * 13)) / 13)) * Math.exp(-t * 3.6), 85), 1.2, 0], [this.filt(N(.9, (t, r) => (r() * 2 - 1) * Math.min(1, t * 60) * Math.exp(-t * 7), 86), 'bp', 900, .6), 1.3, .01], [this.filt(N(.6, (t, r) => (r() * 2 - 1) * Math.min(1, t * 90) * Math.exp(-t * 12) * (.5 + .5 * Math.sin(t * 190)), 87), 'hp', 1800, .7), .55, .02]]);
     const qin = (f, d, br, s) => { const sr = this.c.sampleRate, n = Math.floor(d * sr), b = this.c.createBuffer(1, n, sr), a = b.getChannelData(0), P = sr / f, L = Math.floor(P), fr = P - L, D = new Float32Array(L + 2), r = rnd(s); let lp = 0; for (let i = 0; i < L + 2; i++) { lp += (r() * 2 - 1 - lp) * br; D[i] = lp; } let k = 0, y1 = 0; for (let i = 0; i < n; i++) { const x = D[k], z = D[(k + 1) % (L + 1)], v = x * (1 - fr) + z * fr, y = (v * .5 + y1 * .5) * .9975; y1 = v; D[k] = y; k = (k + 1) % (L + 1); const t = i / sr; a[i] = (x + .12 * Math.sin(T * f * 2 * t) * Math.exp(-t * 2)) * Math.min(1, t * 700); } return this.norm(this.filt(b, 'lp', 3200)); }; B.q1 = qin(73.42, 4.2, .42, 101); B.q2 = qin(110, 3.6, .5, 103); B.q3 = qin(146.83, 3.4, .55, 107); B.q4 = qin(98, 3.8, .45, 109); B.breath = this.norm(this.filt(this.filt(N(1.1, (t, r) => (r() * 2 - 1) * Math.pow(Math.sin(Math.PI * Math.min(1, t / 1.1)), 1.6), 111), 'bp', 1150, .6), 'hp', 420)); B.hit = this.sum(.5, [[N(.4, t => Math.sin(T * (105 * t + 60 * (1 - Math.exp(-t * 40)) / 40)) * Math.exp(-t * 17)), 1, 0], [this.filt(wn(.2, t => Math.exp(-t * 48), 113), 'bp', 1100, .7), 1.3, 0]]);
+  }
+  contact(zone,lv,iron=false) {
+    const head=zone==='face'||zone==='head', heavy=lv===3, power=.69+.095*lv;
+    this.play('pak'+lv,power,{rate:head?1.11:.97,wet:.23});
+    this.play('weight',head?.28:.53,{rate:heavy?.87:1.08,at:.016,wet:.09});
+    if(iron)return;
+    this.play(head?'slap':'flesh',head?.38:.33,{at:.007,rate:heavy?.88:1.04,wet:.15});
+    if(!head&&lv>1)this.play('breath',.23,{at:.098,rate:1.22,wet:.11});
+  }
+  entry(i) {
+    const pan=[-.52,.48,.03][i]??0;
+    this.play('step',.67,{rate:1.05-.1*i,pan,wet:.19});
+    this.play('grit',.43,{at:.028,pan});
+    this.play('cloth2',.47,{at:.17,pan:-pan});
+    this.play(i===1?'tock2':i===2?'clang':'steel',.46,{at:.32,rate:i===2?.76:1.13,pan:-pan});
+    this.play('step',.53,{at:.54,pan:-pan,rate:.87});
   }
   play(n, g = 1, o = {}) { if (!this.ok || this.dead || !OPT.fx || !this.B[n] || this.c.state !== 'running') return null; const c = this.c, s = c.createBufferSource(), v = c.createGain(); s.buffer = this.B[n]; s.playbackRate.value = (this.slow || 1) * (o.rate || 1) * (o.fix ? 1 : .96 + Math.random() * .08); v.gain.value = g; s.connect(v); let e = v; if (o.lp) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; v.connect(f); e = f; } if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = o.pan || 0; e.connect(p); e = p; } e.connect(this.fx); if (o.wet !== 0) { const w = c.createGain(); w.gain.value = o.wet ?? .5; e.connect(w); w.connect(this.rv); } s.start(c.currentTime + (o.at || 0)); return { s, v, stop: (t = .1) => { v.gain.cancelScheduledValues(c.currentTime); v.gain.setTargetAtTime(0, c.currentTime, t / 3); s.stop(c.currentTime + t * 2); } }; }
   loop() { const c = this.c; for (const [n, g] of [['wind', .22], ['leaf', .13]]) { const s = c.createBufferSource(), v = c.createGain(); s.buffer = this.B[n]; s.loop = true; v.gain.value = g; s.connect(v); v.connect(this.amb); s.start(); this[n + 'G'] = v; } }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// 八具從本作武師烘出的低模。站位朝寨心，鏡頭移過去也看得到背影。
+// 同一組八個姿勢各烘兩種精度，第一排保留面部與衣褶。站位朝寨心，鏡頭移過去也看得到背影。
 // 兩腳輪流走 4 步，支撐腳抵銷重心的前移。震波按距離傳到各排。
 const base = `
 uniform vec3 uO,uPulse; uniform vec2 uWatch;
@@ -63,45 +63,65 @@ const figure = base.replace('void main()', 'in vec4 pigment; out vec3 N,V; void 
  v.xz=turn(yaw)*v.xz;
  float tilt=roll*1.53;
  v.yz=turn(-tilt)*(v.yz-vec2(.84,0.))+vec2(.84-.645*roll+height,0.);
- v.y=max(.012,v.y);
+ v.y=max(.001,v.y);
  vec3 w=uO+vec3(0.,v.y,0.);
  w.xz+=pivot+v.x*right+v.z*front;
  vec3 n=normal;
  n.yz=turn(-arm)*n.yz; n.xz=turn(yaw)*n.xz; n.yz=turn(-tilt)*n.yz;
  N=vec3(0.,n.y,0.);N.xz=n.x*right+n.z*front; V=cameraPosition-w;
- tone=mix(pigment.rgb*vec3(1.28+.21*sin(phase),1.33,1.36-.18*sin(phase)),vec3(.77,.82,.81),.035*max(0.,r-7.));
+ tone=mix(pigment.rgb*vec3(1.15+.115*sin(phase),1.22,1.25-.13*sin(phase)),vec3(.77,.82,.81),.019*max(0.,r-8.7));
  gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
 }`;
 const shade = `in vec3 tone,N,V; void main(){
  vec3 n=normalize(N),v=normalize(V);
- float light=.69+.36*smoothstep(-.27,.62,dot(n,vec3(-.58,.79,-.2)));
- float edge=smoothstep(.025,.28,abs(dot(v,n)));
+ float light=.59+.51*smoothstep(-.27,.62,dot(n,vec3(-.58,.79,-.2)));
+ float edge=smoothstep(.07,.39,abs(dot(v,n)));
  o=vec4(mix(vec3(.06,.068,.09),tone*light,edge*.91+.09)*(1.-.34*uDk),1.);
 }`;
-const shadow = base+`
+const shadow = base.replace('out vec3 tone;', 'out vec4 footDist; out vec4 shadePos;')+`
  vec2 q=v.xz*vec2(.99,1.50);
  vec2 feet=soles.yw*size, other=soles.xz*size;
  feet.y+=stepZ(t,1.)-walk+retreatFoot; other.y+=stepZ(t,0.)-walk;
  vec3 w=uO+vec3(0.,.014,0.);
  w.xz+=pivot+right*q.x+front*q.y;
- float sole=1.-smoothstep(.035,.21,min(length((q-feet)*vec2(1.,.7)),length((q-other)*vec2(1.,.7))));
- float blob=1.-smoothstep(.04,.85,length(q*vec2(1.32,1.14-.42*roll)));
- tone=vec3((.45*sole*(1.-roll)+blob*(.36+.42*roll))/(1.+height*5.));
+ footDist=vec4(q-feet,q-other);
+ shadePos=vec4(q,roll,height);
  gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
 }`;
 
+// 陰影要逐像素算距離，四角頂點都落在腳印外，插值會讓整片透明。
+const footShadow = `
+in vec4 footDist,shadePos;
+void main(){
+ vec2 df=footDist.xy*vec2(1.,.66), db=footDist.zw*vec2(1.,.66);
+ float sole=1.-smoothstep(.052,.236,min(length(df),length(db)));
+ float blob=1.-smoothstep(.067,.86,length(shadePos.xy*vec2(1.22,1.12-.34*shadePos.z)));
+ float alpha=(.58*sole*(1.-shadePos.z)+blob*(.25+.46*shadePos.z))/(1.+shadePos.w*6.);
+ o=vec4(.097,.078,.068,alpha);
+}`;
 function bytes(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0));}
 export function buildCrowd(models,mat,u,random) {
   const group=new THREE.Group(), offsets=models.map(()=>[]);
   for(let row=0;row<3;row++)for(let j=0;j<12;j++){
     const angle=((j-5.5)*11.6+(row%2?2.8:-2)+2*random())*Math.PI/180;
     const r=8.2+2.13*row+.59*random();
-    offsets[(j*3+row*5+Math.floor(j/4))%models.length].push(r*Math.sin(angle),r*Math.cos(angle),random()*25,.97+.11*random());
+    const pose=(j*3+row*5+Math.floor(j/4))%8;
+    offsets[pose+(row===0 && models.length>=16?8:0)].push(r*Math.sin(angle),r*Math.cos(angle),random()*25,.97+.11*random());
   }
   models.forEach(({p,c,i,feet},n)=>{
+    if(!offsets[n].length)return;
     const pos=new Int16Array(bytes(p).buffer);
     const instances=new THREE.InstancedBufferAttribute(new Float32Array(offsets[n]),4);
-    const uniforms={...u,soles:{value:new THREE.Vector4(...feet.flat())}};
+    // 站姿資料給的是踝骨。用鞋底的落點對齊腳印和換步的分界。
+    const sole=feet.map(([x,z])=>{
+      let sx=0,sz=0,count=0;
+      for(let j=0;j<pos.length;j+=3){
+        const dx=pos[j]/5000-x,dz=pos[j+2]/5000-z;
+        if(pos[j+1]<165 && dx*dx+dz*dz<.084){sx+=dx;sz+=dz;count++;}
+      }
+      return count?[x+sx/count,z+sz/count]:[x,z];
+    });
+    const uniforms={...u,soles:{value:new THREE.Vector4(...sole.flat())}};
     for(const body of [false,true]){
       const g=new THREE.InstancedBufferGeometry();
       g.instanceCount=instances.count;
@@ -115,7 +135,7 @@ export function buildCrowd(models,mat,u,random) {
         g.setAttribute('position',new THREE.Float32BufferAttribute([-1,0,-1,1,0,-1,-1,0,1,1,0,1],3));
         g.setIndex([0,1,2,1,3,2]);
       }
-      const m=body?mat(figure,shade,uniforms,{depthWrite:true}):mat(shadow,'in vec3 tone; void main(){o=vec4(.06,.054,.05,tone.x);}',uniforms);
+      const m=body?mat(figure,shade,uniforms,{depthWrite:true}):mat(shadow,footShadow,uniforms);
       m.forceSinglePass=true;
       const mesh=new THREE.Mesh(g,m);
       mesh.frustumCulled=false;mesh.renderOrder=body?-10:-14;

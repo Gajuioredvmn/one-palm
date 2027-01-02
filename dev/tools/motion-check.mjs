@@ -116,7 +116,9 @@ for (const fps of [24, 30, 60, 120]) {
     if (o.m.t>=2.16) {
       const shoe=o.bone('footL')
       assert(Math.hypot(shoe[0]-.165,shoe[1]-r.h.L.ah,shoe[2]-.52)<.006,'按地時穩住前腳')
-      assert(y>=0 && y<=.032 && r.info.dR<=1.01)
+      assert(y>=0 && y<=.012 && r.info.dR<=1.01)
+      assert(Math.abs(qr(palm,r.h.R.f)[1])<.06,'掌貼地時不能只用指尖撐地')
+      assert(r.info.wR<74,'按地時腕部不能反折')
       assert(Math.hypot(x+.13,z-.65)<.012)
     }
   }
