@@ -89,6 +89,21 @@ E.sepAll = d => {
     if (!hit) break; }
   // 打到旁邊去了：不准站進石頭、柱子裡
   for (let i = 0; i < n; i++) { const u = U[i], p = u.pw; let dx = 0, dz = 0, l = 0; const tr = (P, r) => { const q = push([P[0], 0, P[2]], r), x = q[0] - P[0], z = q[2] - P[2], m = Math.hypot(x, z); if (m > l && m < 1.2) { l = m; dx = x; dz = z; } }; if (u.down || u.hp <= 0) { if (p.sol_ > 40 && p.m && p.m.t >= p.m.to - .01) continue; for (const b of ['pelvis', 'spine3', 'head', 'shinL', 'shinR', 'footL', 'footR']) { const P = p.bone(b); if (P[1] - surfH(P[0], P[2]) < .7) tr(P, .15); } p.sol_ = l > .004 ? 0 : (p.sol_ || 0) + 1; } else if (!cine) { p.sol_ = 0; tr(Pp(u), .30); } if (l > .004) { const k = Math.min(1, .05 / l); p.shift(dx * k, dz * k); } }
+  // 雙人站位與刀身避讓結算完才校正。只移肘腕，兩腳、臂長及刀柄握姿不變。
+  if(!cine) for(const {pw:t} of U){
+    const bind=t.m?.bind;
+    if(!bind || bind.a.m!==bind.attack || !t.palm?.R)continue;
+    const {a,mv,tc}=bind;
+    const k=ss(-.056,-.003,a.m.t-tc)*(1-ss(.017,.12,t.m.t-bind.stop));
+    if(k<=0)continue;
+    const [point,radius]=interception(a,t,mv);
+    const palm=t.palmAt(), v=sub(point,palm), l=len(v);
+    if(l<.0001 || l>.30)continue;
+    const n=norm(mix3(t.palm.R.n,norm(v),.54));
+    const delta=sub(mad(point,n,-radius),palm);
+    t.r.arm('R',mad(t.bone('handR'),delta,k*clamp(.137/Math.max(.001,len(delta)))));
+    t.r.write();
+  }
 };
 // 出手初段跟住對手，落腳後不再追。接觸時只量間隙，不把人拉到刀前。
 const trail = (u, T, mv, z) => run((function* () { const p = u.pw; let a = T.pw.zone(z); u.nt = 0; while (p.m && p.m.n === mv.n && p.m.t < mv.tc - .08 && !u.nt) { yield; if (u.nt || !p.m || p.m.n !== mv.n || p.m.t >= mv.tc - .08) break; const b = T.pw.zone(z), x = b[0] - a[0], y = b[2] - a[2], l = Math.hypot(x, y); if (l > .001 && l < .35) { const k = Math.min(1, E.d * 1.6 / l); slide(u, x * k, y * k); } a = b; } })());
@@ -113,7 +128,13 @@ function sepWpn(d) {
       const fr = u => !u.busy && !u.down || /guard|hurt|flinch|_d(uck|roll|odge)/.test(u.pw.m?.n || ''), me = !a.busy ? 1 : fr(c) ? 0 : tg ? 0 : .5; if (me < 1) slide(c, dx * (1 - me), dz * (1 - me)); if (me > 0) slide(a, -dx * me, -dz * me); } }
 }
 // 要動手了：站在路線上、站在對手旁邊的人先跳開
-function room(u, T, o = {}) { const A = Pp(u), Q = Pp(T), L = Math.max(.01, dist(A, Q)), f = [(Q[0] - A[0]) / L, 0, (Q[2] - A[2]) / L]; for (const v of all_()) { if (v === u || v === T || v.busy || v.down || o.not === v) continue; const P = Pp(v), s = (P[0] - A[0]) * f[0] + (P[2] - A[2]) * f[2], w = (P[0] - A[0]) * f[2] - (P[2] - A[2]) * f[0], n = dist(P, Q); if (!(n < 2.0 || s > -.4 && s < L + 2.2 && Math.abs(w) < 1.0)) continue; const sg = w >= 0 ? 1 : -1, tr = [1, -1].map(k => { const c = clamp(s, 0, L + .6), x = A[0] + f[0] * c + f[2] * sg * k * 2.3, z = A[2] + f[2] * c - f[0] * sg * k * 2.3; return { q: inA([x, 0, z]), k }; }).map(e => ({ ...e, bad: (solidAt(e.q[0], e.q[2], .3) ? 5 : 0) + (e.k < 0 ? 1.5 : 0) + (dist(e.q, Q) < 1.6 ? 3 : 0) })).sort((a, b) => a.bad - b.bad)[0]; if (v.task) { v.task.done = true; v.see=0; } v.wt = 2; v.task = run((function* () { yield* flank(v,v.side===u.side?T:u,tr.q,3); if (!v.busy && !v.down && v.hp > 0) v.pw.rest(0, { yaw: yawTo(Pp(v), Pp(T)), k: .4 }); })()); } }
+function room(u, T, o = {}) { const A = Pp(u), Q = Pp(T), L = Math.max(.01, dist(A, Q)), f = [(Q[0] - A[0]) / L, 0, (Q[2] - A[2]) / L]; for (const v of all_()) { if (v === u || v === T || v.busy || v.down || o.not === v) continue; const P = Pp(v), s = (P[0] - A[0]) * f[0] + (P[2] - A[2]) * f[2], w = (P[0] - A[0]) * f[2] - (P[2] - A[2]) * f[0], n = dist(P, Q);
+    // 前排已經隔開一個身位，後排可留在掌勁的延長線上。
+    if(u.hero && v.side===T.side && s>L+1.06 && Math.abs(w)<.62){
+      v.wt=Math.max(v.wt||0,1.8);
+      continue;
+    }
+    if (!(n < 2.0 || s > -.4 && s < L + 2.2 && Math.abs(w) < 1.0)) continue; const sg = w >= 0 ? 1 : -1, tr = [1, -1].map(k => { const c = clamp(s, 0, L + .6), x = A[0] + f[0] * c + f[2] * sg * k * 2.3, z = A[2] + f[2] * c - f[0] * sg * k * 2.3; return { q: inA([x, 0, z]), k }; }).map(e => ({ ...e, bad: (solidAt(e.q[0], e.q[2], .3) ? 5 : 0) + (e.k < 0 ? 1.5 : 0) + (dist(e.q, Q) < 1.6 ? 3 : 0) })).sort((a, b) => a.bad - b.bad)[0]; if (v.task) { v.task.done = true; v.see=0; } v.wt = 2; v.task = run((function* () { yield* flank(v,v.side===u.side?T:u,tr.q,3); if (!v.busy && !v.down && v.hp > 0) v.pw.rest(0, { yaw: yawTo(Pp(v), Pp(T)), k: .4 }); })()); } }
 const near = u => { let b = null, bd = 1e9; for (const v of u.side === 'h' ? foes() : ours()) { const d = dist(Pp(u), Pp(v)); if (d < bd) { bd = d; b = v; } } return b; }, crowd = u => B.U.some(v => v !== u && dist(Pp(u), Pp(v)) < 1.35);
 const inA = (p, r = .5) => { const dx = p[0] - B.c[0], dz = p[2] - B.c[1], l = Math.hypot(dx, dz), m = B.r - r; if (l > m) { p[0] = B.c[0] + dx / l * m; p[2] = B.c[1] + dz / l * m; } return push(p, .32); };
 // 環伺時步幅小，面朝圈內。腳跟隨跨步落地，下一步再量一次刀距。
@@ -141,6 +162,8 @@ function ringside(u,T,force) {
     v.pw.C.face.set(near?'shock':'glare',1,near?.6:1);
     v.wt=1.2;
     if(near) v.cover=G.t+.75;
+    // 正在撞擊線上的人來不及讓開，但能先抬手護臉。
+    if(force>=2 && dot(away,norm(sub(q,h)))>.91)continue;
     const next=near ? add(P,mul(away,force===3?.68:.37)) : add(P,mul(norm(sub(h,P)),.36));
     v.task=run(flank(v,u,inA(next),near?2:1));
   }
@@ -272,7 +295,7 @@ export function* palm(u, T, z, q, o = {}) {
   const p = u.pw, t = T.pw; hold(u); hold(T); if (!t.idling && !T.down && !o.ch && !(twoH(T) && T.g?.k === 'up')) t.rest(0, { k: .2 }); p.lbT = 1; let zone = z === 'rib' ? (chance(.5) ? 'ribL' : 'ribR') : z === 'shol' ? 'sholL' : z;
   const behind = Math.abs(angD(t.bodyYaw(), yawTo(Pp(T), Pp(u)))) > 115 && !T.down; const L = S.known.filter(k => behind ? ['step', 'push', 'inch', 'stomp', 'turn'].includes(k) : PZ[k].includes(z)); let id = palmChoice(u,T,L,behind,o), mv = ST.PALM[id]; u.mvk = id; if (z === 'rib') zone = id === 'side' ? 'ribR' : 'ribL';
   // 他轉過來面對；背對著的就打背
-  let face = yawTo(Pp(T), Pp(u)); if (behind) { zone = 'back'; } else if (Math.abs(angD(t.bodyYaw(), face)) > 22) t.rest(0, { yaw: face, k: .32, step: 'L' }); t.look = p; const dir0 = yawTo(Pp(u), Pp(T)), da = zone === 'ribL' ? -50 : zone === 'ribR' ? 50 : (RF() - .5) * 16; room(u, T); const dir = () => dir0 + (zone === 'ribL' || zone === 'ribR' ? 0 : da);
+  let face = yawTo(Pp(T), Pp(u)); if (behind) { zone = 'back'; } else if (Math.abs(angD(t.bodyYaw(), face)) > 22) t.rest(0, { yaw: face, k: .32, step: 'L' }); t.look = p; const dir0 = o.wheel?.y ?? yawTo(Pp(u), Pp(T)), da = (o.wheel || id==="inch") ? 0 : zone === 'ribL' ? -50 : zone === 'ribR' ? 50 : (RF() - .5) * 16; room(u, T); const dir = () => dir0 + (zone === 'ribL' || zone === 'ribR' ? 0 : da);
   // 他護著、閃得掉、還是打得進去：放手的那一刻就決定了
   let oc = 'hit'; if (u.hero && T.side === 'f' && !o.sky && !B.o.flat) { if (q >= 1.3 && !o.ch && !o.free && !o.sk) { if (S.qi > 0) { S.qi--; H.bars(B.U); if (S.qi <= 1) tip('qi', '最準的那一掌要用一口<em>內力</em>。擋得準、按<em>息</em>都會回來'); } else { q = 1.02; H.word('氣不夠', p.head(), 'low'); } } if (!o.free && !behind && !T.d.iron && !T.down) oc = o.sk ? (guarded(T, z) && !SKILL[o.sk].over ? 'break' : 'hit') : guarded(T, z) ? (q >= 1.3 ? 'break' : 'block') : q < .98 && !gdOff(T) && chance((T.d.nim || 0) * (1.2 - q) * 1.6) ? 'slip' : 'hit'; }
   if (oc !== 'block' && (zone === 'ribL' || zone === 'ribR')) { t.rest(0, { yaw: dir0 + 180 + da, k: .34, step: da > 0 ? 'L' : 'R' }); }
@@ -297,9 +320,10 @@ export function* palm(u, T, z, q, o = {}) {
   fitPalm();
   snd.play('cloth',.5);
   const track=u.hero && innerWidth<innerHeight && !o.sky;
-  if (track) palmTrack(p,t,dir0,mv,zone);
+  if (o.wheel) t.look=null;
+  else if (track) palmTrack(p,t,dir0,mv,zone);
   else if (dist(Pp(u),A.s)>1.7) runCam(p,t,dir0);
-  yield* approach(p,A.s,A.yaw0,{v:o.v,keep:o.ch?.47:.28});
+  if(!o.wheel) yield* approach(p,A.s,A.yaw0,{v:o.v,keep:o.ch?.47:.28});
   if (o.ch) for (let a=0;a<.28&&t.m&&/flinch|hurt/.test(t.m.n)&&t.m.t<.42;a+=E.d) yield;
   A=ST.alignPalm(p,mv,tz,zone,dir(),gapF);
   fitPalm();
@@ -313,7 +337,8 @@ export function* palm(u, T, z, q, o = {}) {
   p.C.face.set(fatigue>.55?'grit':elder?'focus':novice>.65?'stern':'fierce',1,12);
   t.C.face.set(T.st.open?'shock':'grit',1,12);
   // 節奏：有的快打快收，有的中間沉一下再發
-  const wu = mv.tc - mv.t0, sw = pick([0, .10, .18]), rt = (elder ? 1.08 : lerp(1,1.25,RF())) * (wu > 1.2 ? 1.25 : 1); p.play(mv.n, { ...warp(p, mv, A), t: mv.t0, k: o.ch ? .19 : .27, mir: mv.mir, rate: rt, warp: s => { const x = (s - mv.t0) / wu;
+  const wu = mv.tc - mv.t0, sw = pick([0, .10, .18]), rt = (elder ? 1.08 : lerp(1,1.25,RF())) * (wu > 1.2 ? 1.25 : 1); p.play(mv.n, { ...warp(p, mv, A), t: mv.t0, k: o.wheel ? .125 : o.ch ? .19 : .27, mir: mv.mir, rate: rt, warp: s => { const x = (s - mv.t0) / wu;
+    if(o.wheel)return 1.28+.45*ss(.24,.7,x)-.7*ss(.82,1,x);
     // 搶步送掌原片在最後一成急轉肩，留出前臂旋轉、掌根抵實的時間。
     const gather=ss(.06,.38,x)*(1-ss(.52,.75,x));
     const release=ss(.55,.82,x)*(1-ss(1,1.2,x));
@@ -341,6 +366,19 @@ export function* palm(u, T, z, q, o = {}) {
     })());
   }
   let zl = null; p.pre = (pw, d) => { const m = pw.m; if (!m || m.n !== mv.n) { pw.pre = null; pw.palm = null; return; } const x = m.t - mv.tc, w = x < 0 ? ss(-.28, -.033, x) : 1; if (d > 0 && x < -.08) { /* 只在進步時跟住，最後落腳到擊中由肩、肘、腕完成。 */ const zc = tz.zone(zone); if (zl) { const ax = zc[0] - zl[0], az = zc[2] - zl[2], q_ = Math.hypot(ax, az); if (q_ > .0008 && q_ < .30) {const k=Math.min(1,d*1.35/q_);slide(u,ax*k,az*k);} } zl = [...zc]; } pw.palm = w > 0 ? ST.palmFx(pw, zone, tz.zone(zone), dir(), w) : null; if (!whoo && x > -.22) { whoo = 1; if (u.hero && !B.o.tale) kiai(q); snd.play('whoosh2', .55, { rate: 1.1 }); } };
+  if(track && !o.ch && !o.sky && oc==='hit' && (o.wheel || wu>.74 && (zone==='face'||zone==='chest'))){
+    yield ()=>p.m?.n!==mv.n||p.m.t>=mv.tc-(o.wheel?.62:.42);
+    if(p.m?.n===mv.n){
+      const side=o.wheel?.side || screenSide(p,t,dir0), f=fwd(dir0),r=mul(rgt(dir0),side);
+      E.mark?.('送掌',1);
+      cut(time=>{
+        const k=ss(0,.34,time),h=p.palmAt(),face=p.zone('face');
+        const q=mix3(face,h,.09+.20*k), eye=mad(mad(q,r,1.14+.43*k),f,.57-.44*k);
+        eye[1]-=.17;
+        return {p:eye,t:q,f:43,foc:face,foc2:h,hand:.04};
+      },{k:0});
+    }
+  }
   if (oc === 'break' || oc === 'slip') { const lead = oc === 'slip' ? .20 : .13; yield () => !p.m || p.m.n !== mv.n || p.m.t >= mv.tc - lead; if (oc === 'break') { T.gb = 1; if (twoH(T)) settle(T); H.word('破！', t.zone(zone), 'big'); snd.play(twoH(T) ? 'tock' : 'pak1', .8, { rate: 1.1 }); shake(.008, .1); } else slipOff(T, dir()); }
   yield () => !p.m || p.m.n !== mv.n || p.m.t >= mv.tc - 1e-3; if (!p.m || p.m.n !== mv.n) { free(u); free(T); return; }
   p.m.to = mv.te;
@@ -369,11 +407,69 @@ export function* palm(u, T, z, q, o = {}) {
   // 收勢：看清楚他飛出去，再退回來
   yield () => !p.m || p.m.n !== mv.n || p.m.t >= mv.te; p.pre = null; p.palm = null; p.C.face.set(B.o.tale?'calm':'stern', 1, 4); if(!o.keep && !(p.k==='old' && p.m?.idle)) yield* backOff(u, T); free(u); }
 // ================= 學來的招：自己選，用內力 =================
+// 斗笠客的回身掌。先探過腰位，再繞支撐腳折入背門，終點接原片第一格。
+function* wheelStep(u,T){
+  const p=u.pw,t=T.pw,c=Pp(T),start=Pp(u),y=t.bodyYaw(),a=yawTo(c,start);
+  const end=ST.alignPalm(p,ST.PALM.turn,t,'back',y,h=>deep(h,t,fwd(y)));
+  const R=dist(c,start),r=dist(c,end.s),to=yawTo(c,end.s);
+  if(Math.abs(angD(y,a))>136 || solidAt(end.s[0],end.s[2],.28))return null;
+  const paths=[1,-1].map(side=>{
+    let sweep=angD(a,to);
+    if(sweep*side<0)sweep+=360*side;
+    const v=[start],len=[0]; let cost=0;
+    for(let i=1;i<=40;i++){
+      const x=i/40, radius=lerp(lerp(R,.95,ss(0,.53,x)),r,ss(.57,1,x));
+      const b=mad(c,fwd(a+sweep*(.14*x+.86*ss(.13,1,x))),radius);
+      if(solidAt(b[0],b[2],.29))cost+=6;
+      for(const h of all_())if(h!==u&&h!==T&&!h.down&&dist(b,Pp(h))<.69)cost+=.57;
+      len.push(len[i-1]+dist(v[i-1],b)); v.push(b);
+    }
+    return {side,v,len,cost:cost+len[40]};
+  }).sort((a,b)=>a.cost-b.cost);
+  const {side,v,len}=paths[0],L=len[40],duration=Math.max(.54,L/5.35);
+  if(paths[0].cost-L>=6)return null;
+  T.st.lost=1; t.look=p; p.look=null;
+  const f=fwd(y),b=mul(rgt(y),side);
+  E.mark?.('切步',1); p.go(5,.09);
+  // 由刀手肩側看人逼近，他轉頭慢了一步，鏡頭留在他面前。
+  cut(()=>{
+    const h=p.pelvis(),aim=mix3(h,p.head(),.25);
+    const eye=mad(mad(c,f,-1.43),b,1.06);eye[1]=c[1]+.34;
+    return {p:eye,t:aim,f:49,foc:h,foc2:t.head(),hand:.06};
+  },{k:0});
+  let i=1,l=0,passed=false;
+  for(let time=0;time<duration;){
+    const dt=Math.min(E.d,duration-time);
+    if(dt<=0){yield;continue;}
+    time+=dt;
+    const x=time/duration,d=L*(x-.052*Math.sin(2*Math.PI*x));
+    while(i<40&&len[i]<d)i++;
+    const h=mix3(v[i-1],v[i],clamp((d-len[i-1])/Math.max(.001,len[i]-len[i-1])));
+    p.v=p.vT=(d-l)/dt; l=d;
+    const heading=yawTo(p.p,h);
+    p.yaw+=angD(p.yaw,heading+angD(heading,end.yaw0)*ss(.73,1,x))*Math.min(1,dt*23);
+    p.p=push(h,.265,p);
+    if(!passed && dot(sub(h,c),f)<.32){
+      passed=true;t.look=null;t.C.face.set('surprise',1,15);snd.play('whoosh',.63);
+      cut(time=>{
+        const face=t.zone('face'),q=mix3(face,p.head(),.29);
+        const eye=mad(mad(face,f,1.71),b,1.15-.78*ss(0,.64,time));
+        eye[1]-=.16;
+        return {p:eye,t:q,f:41,foc:face,foc2:p.head(),hand:.04};
+      },{k:0});
+    }
+    yield;
+  }
+  E.mark?.('回身',1);
+  return dist(Pp(u),end.s)<.39 ? {y,side} : null;
+}
+
 function* skill(u, T, k, q) {
   const K = SKILL[k], p = u.pw, t = T.pw; const qc = qcost(k); if (S.qi < qc) { H.word('內力不夠', p.head(), 'low'); yield .4; return; } S.qi -= qc; H.bars(B.U); q = Math.max(1.12, q); H.big(PNAME[k]); snd.play('fw3', .7); snd.play('cue', .5, { rate: .8 }); hold(u); hold(T); if (T.down) yield* getUp(T); hold(T);
-  if (k === 'turn') { // 繞到背後
+  const wheel=k==='turn' && B.o.tale && u.hero ? yield* wheelStep(u,T) : null;
+  if (k === 'turn' && !wheel) { // 繞到背後
     const c = Pp(T), y = t.bodyYaw(), b = fwd(y), a0 = yawTo(c, Pp(u)), sd = [1, -1].map(s => { const f = fwd(y + 90 * s), x = c[0] + f[0] * 1.25, z = c[2] + f[2] * 1.25; return { s, b: (solidAt(x, z, .3) ? 9 : 0) + Math.abs(angD(a0, y + 90 * s)) * .01 }; }).sort((x, z) => x.b - z.b)[0].s, f1 = fwd(y + 90 * sd), P1 = [c[0] + f1[0] * 1.25, c[2] + f1[2] * 1.25], P2 = [c[0] - b[0] * 1.35, c[2] - b[2] * 1.35]; t.look = null; T.st.lost = 1; room(u, T); if (!solidAt(P2[0], P2[1], .3)) { const gy = groundH(c[0], c[2]); cut(() => { const a = Pp(u), n = norm([a[0] - c[0], 0, a[2] - c[2]]), r = [n[2] * -sd, 0, n[0] * sd]; return { p: [a[0] + n[0] * 1.75 + r[0] * .75, gy + 1.62, a[2] + n[2] * 1.75 + r[2] * .75], t: [c[0], gy + 1.08, c[2]], f: 56, foc: c, dof: .1 }; }, { k: 11 }); yield* walk(p, P1[0], P1[1], 6.4, { near: .6, end: 0, run: 1, max: .9, ghost: 1 }); snd.play('whoosh', .6); yield* walk(p, P2[0], P2[1], 6.0, { near: .3, end: 0, run: 1, max: .8, ghost: 1 }); H.word('後面！', p.head(), 'big'); t.C.face.set('surprise', 1, 14); } }
-  yield* palm(u, T, K.z, q, { id: k, sk: k, k: K.k || 1, re: k === 'low' ? 'sweep' : k === 'rise' ? 'chin' : undefined, v: 5.2 });
+  yield* palm(u, T, K.z, q, { wheel, id: k, sk: k, k: K.k || 1, re: k === 'low' ? 'sweep' : k === 'rise' ? 'chin' : undefined, v: 5.2 });
   if (k === 'stomp' && u.hp > 0) for (const v of foes()) if (v !== T && !v.down && dist(Pp(v), Pp(u)) < 3.2) { v.st.open = 1; v.av += 260 / v.spd; if (v.g) v.g.k = null; if (!v.busy) v.pw.play('r_flinch', { t: .06, to: 1.2, k: .08, yaw: v.pw.bodyYaw(), end: () => settle(v) }); H.word('站不穩', v.pw.head(), 'low'); }
   if (k === 'spin' && u.hp > 0) { const V = foes().filter(v => v !== T && !v.down && dist(Pp(v), Pp(u)) < 4.2).sort((x, z) => dist(Pp(x), Pp(u)) - dist(Pp(z), Pp(u)))[0]; if (V && !done()) { H.word('還有你！', p.head(), 'big'); hold(V); yield* palm(u, V, 'chest', q, { id: 'spin', sk: k, free: 1, k: .85, v: 6 }); } }
   if (k === 'drunk') { u.st.sway = 1; H.word('飄起來了', p.head(), ''); } }
@@ -393,7 +489,7 @@ function* backOff(u, T) { const p = u.pw, P = Pp(u); if (p.k==='old') { settle(u
 function* impact(u, T, zone, z, dir, q, mv, o = {}) {
   const p = u.pw, t = T.pw, d = fwd(dir), good = q >= 1.3 && !!++B.sc.hit, C = t.C, s = ST.POSE[zone] ? norm(ST.POSE[zone](d).n) : d; let dmg = (u.atk * 1.55 + 5) * q * (T.st.open ? 1.45 : 1) * (zone === 'back' ? 1.35 : 1) * (T.st.back ? 1.25 : 1) * (u.hero && u.st.fire ? 1.7 : 1) - T.def * .9; if (u.hero) u.st.fire = 0; const ef = u.hero && !B.o.tale && !o.sky ? effect(T.d, zone === 'ribL' || zone === 'ribR' ? 'rib' : zone.startsWith('shol') ? 'shol' : zone === 'back' ? '' : zone) : 0; dmg *= ef > 0 ? 1.42 : ef < 0 ? .66 : 1; dmg *= (.94 + RF() * .12) * edge() * (o.k || 1) * (o.brk ? .85 : 1) * (u.hero ? deft(z) * (B.o.tale ? 1 : ripe(u.mvk)) : 1); T.st.back = 0; const iron = T.d?.iron && !T.st.open && !o.sky; if (iron) dmg *= .14; dmg = Math.max(iron ? 1 : 4, Math.round(dmg)); const kill = T.hp - dmg <= 0 && !(T.d?.iron); const lv = kill || good ? 3 : q >= .9 ? 2 : 1;
   if (u.hero && T.side==='f') ringside(u,T,lv);
-  E.mark?.('打到 ' + zone + ' ' + mv.n, 2); const TP = [0, .058, .076, .094][lv], DP = [0, .016, .026, .038][lv] * (iron ? .25 : 1), c0 = t.zone(zone); G.hitP = c0; p.rate = 0; t.rate = 0; slow(.18, 60); const pre = p.pre; let k = 0, el = 0; const bone = p.k!=='old' && kill && good && zone === 'chest' && !T.boss; if (u.hero && !o.sky && !iron) impactShot(p,t,dir,zone,lv); else pressCam(p,t,c0,dir,lv,zone);
+  E.mark?.('打到 ' + zone + ' ' + mv.n, 2); const TP = [0, .062, .088, .119][lv], DP = [0, .016, .026, .038][lv] * (iron ? .25 : 1), c0 = t.zone(zone); G.hitP = c0; p.rate = 0; t.rate = 0; slow(.18, 60); const pre = p.pre; let k = 0, el = 0; const bone = p.k!=='old' && kill && good && zone === 'chest' && !T.boss; if (u.hero && !o.sky && !iron) impactShot(p,t,dir,zone,lv); else pressCam(p,t,c0,dir,lv,zone);
   snd.contact(zone,lv,iron); if (iron) { snd.play('tok3', .9, { rate: .8 }); snd.play('steel', .3, { rate: .55 }); spark(c0, mul(d, -1), 14); } shake([0, .005, .009, .016][lv], .13); buzz(10 + lv * 9); if (kill && good && !bone) ink(.032, c0); for (let i = 0; i < 6 + lv * 3; i++) { const a = R() * 6.283; dust(c0, [Math.cos(a) * 1.7 - d[0] * .6, Math.sin(a) * 1.7, -d[2] * .6], .035 + R() * .05, .3, .32, { gr: 2.2, dr: 5 }); }
   t.C.face.set(iron ? 'grit' : 'braceHit', 1, 48); const bend = zone === 'belly' ? [4, 8, 9] : zone === 'chest' ? [-2,-5,-6] : zone === 'back' ? [10, -4, -8] : zone.startsWith('rib') ? [9,zone==='ribR'?12:-12,6] : [-5,4,-5], hd = zone === 'face' ? [34, 0, 14] : zone === 'chin' ? [0, -38, 0] : zone.startsWith('shol') ? [0, 14, -16] : [0, 18, 0];
   p.pre = pw => { const cc = add(t.zone(zone), mul(s, DP * k * .9)); pw.palm = ST.palmFx(pw, zone, cc, dir, 1); pw.palm.rp = [0, -.02 * k, 0]; }; if (bone) { C.bn ||= bones(C); }
@@ -474,15 +570,81 @@ function stopPalm(T, at) { const t = T.pw; let k = 0; t.pre = (pw, d) => { k = M
 const clr = (x, z) => { let m = 9; for (const c of ROCK) if (c[3] >= .35) m = Math.min(m, Math.hypot(x - c[0], z - c[1]) - c[2]); return MAP.bound ? Math.min(m, MAP.bound(x, z)) : m; };
 // 往哪邊倒：手上有刀的人倒下去連刀有一個半人長，旁邊有牆、或快要打出場外，就往空的地方偏一點
 function open_(T, dir, re) { const P = Pp(T), w = T.pw.w, nd = w && w.k === 'dao' ? 1.65 : 1.05, L0 = Math.abs(re.kb) || .3; let bc = 1e9, b = dir; for (const a of [0, 15, -15, 30, -30, 45, -45, 60, -60]) { const f = fwd(dir + a); let c = Math.abs(a) * .012; for (const L of re.fall ? [L0 + .55, L0 * .55 + .55] : [L0]) { const x = P[0] + f[0] * L, z = P[2] + f[2] * L; c += Math.max(0, nd - clr(x, z)) * 1.1 + Math.max(0, Math.hypot(x - B.c[0], z - B.c[1]) - (B.r - .7)) * .6; } if (c < bc - 1e-6) { bc = c; b = dir + a; } } return b; }
+// 只在兩具軀幹確實接近時傳力。取上一格到這一格的掃掠，避免掉幀漏撞。
+function* collideFoes(T,dir,lv,fall,flight){
+  const owner=B.o, t=T.pw, f=fwd(dir), start=Pp(T);
+  const body=p=>[p.pelvis(),p.bone('spine3'),p.head()];
+  let before=body(t);
+  while(B.on&&owner===B.o&&t.m===flight&&flight.t<Math.min(flight.to,flight.n0+1.19)){
+    yield;
+    if(!B.on||owner!==B.o||t.m!==flight)return;
+    const now=body(t);
+    if(dot(sub(now[0],start),f)>.10){
+      for(const v of B.U){
+        if(v===T||v.side!==T.side||v.busy||v.down||v.hp<=0||!v.pw.on)continue;
+        const q=v.pw,other=body(q);
+        if(dot(sub(other[0],before[0]),f)<-.09 || dist(now[0],other[0])>1.61)continue;
+        const hit=now.some((a,i)=>ss2(before[i],a,other[0],other[1])[0]<(i===2?.37:.47));
+        if(!hit)continue;
+        hold(v);
+        const hard=fall||lv===3;
+        hurt(v,6+lv*4,'撞上');
+        q.C.face.set('gasp',1,26);
+        E.mark?.('撞倒 '+v.id,1);
+        snd.play('thump',.93);snd.play('hit',.54,{lp:900});shake(.013,.16);
+        if(G.vo?.impact===t){
+          const side=screenSide(t,q,dir),r=mul(rgt(dir),side),g=groundH(start[0],start[2]);
+          cut(time=>{
+            const k=ss(0,.58,time),a=t.pelvis(),b=q.pelvis(),aim=mix3(a,b,.62);
+            aim[1]=Math.max(g+.36,aim[1]+.14*(1-k));
+            const eye=mad(mad(aim,r,3.48+.56*k),f,2.08-.29*k);
+            eye[1]=g+.43-.18*k;
+            return {p:eye,t:aim,f:48,foc:a,foc2:b,hand:.09};
+          },{k:0,impact:t});
+        }
+        yield* react(v,'chest',dir,1,v.hp<=0,{re:hard||!v.hp?'sweep':'back',secondary:true,async:true});
+        return;
+      }
+    }
+    before=now;
+  }
+}
+
 export function* react(T, zone, dir, lv, kill, o = {}) {
-  const t = T.pw, key = ST.BYZONE[zone] || ST.BYZONE.chest; let id = o.re || (kill || lv === 3 ? key[1] : lv === 2 && chance(.35) ? key[1] : key[0]); if (T.down) { t.C.face.set('pain', 1, 20); return; } if (!o.re && zone === 'chest' && lv === 1 && chance(.5)) id = 'flinch'; if (kill && !ST.REACT[id].fall) id = zone === 'face' ? 'spin' : 'fly'; const re = ST.REACT[id], back = id === 'pushb'; dir = back || re.kb ? open_(T, dir, re) : dir; const y = back ? dir : dir + 180, f = fwd(dir); T.busy = 1;
+  const t = T.pw, key = ST.BYZONE[zone] || ST.BYZONE.chest; let id = o.re || (kill || lv === 3 ? key[1] : lv === 2 && chance(.35) ? key[1] : key[0]); if (T.down) { t.C.face.set('pain', 1, 20); return; } if (!o.re && zone === 'chest' && lv === 1 && chance(.5)) id = 'flinch'; if (!kill&&!o.re&&zone==='chest'&&o.from?.hero &&
+      (lv===2||lv===3&&['inch','sink'].includes(o.from.mvk)))id='back';
+  if (kill && !ST.REACT[id].fall) id = zone === 'face' ? 'spin' : 'fly'; const re = ST.REACT[id], back = id === 'pushb'; dir = back || re.kb ? open_(T, dir, re) : dir; const y = back ? dir : dir + 180, f = fwd(dir); T.busy = 1;
   // 往後能退多遠：撞到人、撞到牆
-  const base = Math.abs(re.kb), want = re.kb ? base * lerp(.8, 1.35, RF()) * (lv === 3 ? 1.25 : 1) : id === 'belly' ? .42 + lv * .06 : 0, P = Pp(T); let lim = want, hit = null; for (let s = .3; s <= want; s += .12) { const x = P[0] + f[0] * s, z = P[2] + f[2] * s; const so = solidAt(x, z, .30); if (so) { lim = Math.max(.1, s - .1); hit = { so, s: lim }; break; } const v = B.U.find(v => v !== T && v !== o.from && v.hp > 0 && !v.down && dist(Pp(v), [x, 0, z]) < .55); if (v && !hit) { hit = { v, s }; lim = Math.min(want, s + .5); break; } }
+  const base=Math.abs(re.kb), P=Pp(T);
+  const want=o.secondary && !base ? 1.18 : base ? base*lerp(.8,1.35,RF())*(lv===3?1.25:1) : id==='belly'?.42+lv*.06:0;
+  let lim=want,hit=null;
+  for(let d=.3;d<=want;d+=.12){
+    const x=P[0]+f[0]*d,z=P[2]+f[2]*d;
+    if(solidAt(x,z,.30)){lim=Math.max(.1,d-.1);hit={s:lim};break;}
+  }
   { const len_ = T.pw.w && T.pw.w.k === 'dao' ? 1.45 : .95; if (re.fall) for (let s = lim; s <= lim + len_; s += .12) if (solidAt(P[0] + f[0] * s, P[2] + f[2] * s, .16)) { lim = Math.max(.1, Math.min(lim, s - len_ - .05)); break; } }   // 躺下來還有半個身子長，也不准躺進東西裡
   const ex = lim - base, t0 = re.t0, e0 = back ? 1.1 : .75; const slide = Math.abs(ex) > .05 ? tt => { const k = ss(t0, t0 + e0, tt) * ex; return [f[0] * k, f[2] * k]; } : null; snd.play(re.air ? 'cloth2' : 'cloth', .7); if (re.air || lv === 3) puff(P[0], P[2], 5, .18, [f[0] * 1.4, f[2] * 1.4], .4, .3);
-  const ev = []; if (hit) { const th = t0 + (re.air ? .30 : .55) * clamp(hit.s / Math.max(want, .5)) + .06; ev.push([th, () => { if (hit.v) { const v = hit.v; hold(v); const dm = Math.round(6 + lv * 4); hurt(v, dm, '撞上'); snd.play('thump', .9); snd.play('hit', .5, { lp: 900 }); shake(.012, .2); run((function* () { yield* react(v, 'chest', dir, 1, v.hp <= 0, { re: v.hp <= 0 ? 'sweep' : 'flinch' }); })()); H.word('撞倒', v.pw.head(), ''); } else { const dm = Math.round(7 + lv * 4); if (T.hp > 0 || !kill) hurt(T, dm, '撞牆'); snd.play('stone', .8, { rate: .9 }); snd.play('thump', .9, { rate: .8 }); shake(.018, .25); const q = Pp(T); puff(q[0] + f[0] * .3, q[2] + f[2] * .3, 9, .22, [-f[0] * .8, -f[2] * .8], .6, .4, .9); chips([q[0] + f[0] * .3, q[1] + .2, q[2] + f[2] * .3], 12, [-f[0] * 1.5, .5, -f[2] * 1.5]); } }]); }
+  const ev=[];
+  if(id==='back'){
+    for(const [at,foot] of [[.4,'footL'],[.68,'footR'],[1.05,'footR'],[1.43,'footL'],[1.76,'footR']]){
+      ev.push([at,p=>{
+        const heel=p.bone(foot);
+        snd.play('step',.55,{rate:.86+.16*at});
+        if(heel[1]-groundH(heel[0],heel[2])<.19)puff(heel[0],heel[2],4,.11,[f[0]*.54,f[2]*.54],.26,.18);
+      }]);
+    }
+  }
+  if(hit){
+    const th=t0+(re.air?.30:.55)*clamp(hit.s/Math.max(want,.5))+.06;
+    ev.push([th,()=>{
+      const dm = Math.round(7 + lv * 4); if (T.hp > 0 || !kill) hurt(T, dm, '撞牆'); snd.play('stone', .8, { rate: .9 }); snd.play('thump', .9, { rate: .8 }); shake(.018, .25); const q = Pp(T); puff(q[0] + f[0] * .3, q[2] + f[2] * .3, 9, .22, [-f[0] * .8, -f[2] * .8], .6, .4, .9); chips([q[0] + f[0] * .3, q[1] + .2, q[2] + f[2] * .3], 12, [-f[0] * 1.5, .5, -f[2] * 1.5]);
+    }]);
+  }
   const land = { fly: .765, chin: 1.55, spin: 1.45, belly: 1.75, head: 2.55, head2: 1.35, sweep: .32, pushb: 1.75 }[id]; if (land) ev.push([land, pw => { const q = pw.pelvis(); puff(q[0], q[2], 10, .26, [f[0] * .6, f[2] * .6], .5, .42); snd.play('thump', 1, { rate: .75 }); snd.play('scrape', .35); snd.play('cloth', .4); shake(.010, .18); pw.C.face.set('pain', 1, 20); }]);
-  t.play(re.n, { yaw: y, t: t0, to: re.te, k: .07, slide, ev, air: 0, rate: lv === 3 ? 1.05 : 1.12 }); if(id==='fly' && o.from) t.m.grounded=true; E.mark?.('反應 ' + id, 11); if (G.vo?.impact!==t) { if (re.air || id === 'chin') flyCam(t, dir, lv, kill); else if (o.from && G.camS) { const c0 = [...G.camS.p], q0 = Pp(T), a0 = yawTo(q0, c0), g0 = groundH(q0[0], q0[2]), oth = B.U.filter(v => v !== T && v.pw.on).map(v => v.pw), L = [0, 28, -28, 56, -56, 88, -88, 125, -125].map(a => { const v = fwd(a0 + a); return [q0[0] + v[0] * 2.6, g0 + 1.15, q0[2] + v[2] * 2.6]; }); let bi = 0, bv = 1e9; L.forEach((c, i) => { const v = clear(c, [q0[0], q0[1] + .2, q0[2]]) + bodies(c, [q0[0], q0[1] + .3, q0[2]], oth, .1) + Math.floor((i + 1) / 2) * .22; if (v < bv - 1e-6) { bv = v; bi = i; } }); const P0 = L[bi]; cut(() => { const q = Pp(T), h_ = t.bone('head'); return { p: P0, t: [lerp(q[0], h_[0], .5), lerp(groundH(q[0], q[2]) + .85, (q[1] + h_[1]) / 2, .5), lerp(q[2], h_[2], .5)], f: 52, foc: q, dof: .15 }; }, bi < 3 ? { k: 8, soft: 1 } : { k: 0 }); } }
+  t.play(re.n, { yaw: y, t: t0, to: re.te, k: .07, slide, ev, air: 0, rate: id==='back'?1.3:lv === 3 ? 1.05 : 1.12 });
+  if(o.from?.hero && T.side==='f' && base>1 && lv>=2 && !o.secondary)
+    run(collideFoes(T,dir,lv,re.fall,t.m));
+  if(id==='fly' && o.from) t.m.grounded=true; E.mark?.('反應 ' + id, 11); if (G.vo?.impact!==t) { if (re.air || id === 'chin') flyCam(t, dir, lv, kill); else if (o.from && G.camS) { const c0 = [...G.camS.p], q0 = Pp(T), a0 = yawTo(q0, c0), g0 = groundH(q0[0], q0[2]), oth = B.U.filter(v => v !== T && v.pw.on).map(v => v.pw), L = [0, 28, -28, 56, -56, 88, -88, 125, -125].map(a => { const v = fwd(a0 + a); return [q0[0] + v[0] * 2.6, g0 + 1.15, q0[2] + v[2] * 2.6]; }); let bi = 0, bv = 1e9; L.forEach((c, i) => { const v = clear(c, [q0[0], q0[1] + .2, q0[2]]) + bodies(c, [q0[0], q0[1] + .3, q0[2]], oth, .1) + Math.floor((i + 1) / 2) * .22; if (v < bv - 1e-6) { bv = v; bi = i; } }); const P0 = L[bi]; cut(() => { const q = Pp(T), h_ = t.bone('head'); return { p: P0, t: [lerp(q[0], h_[0], .5), lerp(groundH(q[0], q[2]) + .85, (q[1] + h_[1]) / 2, .5), lerp(q[2], h_[2], .5)], f: 52, foc: q, dof: .15 }; }, bi < 3 ? { k: 8, soft: 1 } : { k: 0 }); } }
   // 說書下一場沿用武師，上一場落地的回呼不能再改同一具骨架。
   const raidOwner=B.o?.tale ? B.o : null, expired=()=>raidOwner && (!B.on || raidOwner!==B.o);
   const wait = re.fall || kill ? Math.min(1.5, re.te - re.t0) : Math.min(.9, re.te - re.t0); if (o.async) { run(after()); return; } yield wait; run(after());
@@ -504,8 +666,16 @@ export const LD_ = (a, mv) => LD(a, mv); export const limb_ = (a, mv) => limb(a,
 const PBk = (a, mv, c, t) => { if (mv.z === 'belly' || mv.foot) return 'pdn'; const y = c[1] - t.bone('spine3')[1]; return y > .20 * t.s ? 'pup' : y < -.22 * t.s ? 'pdn' : 'pin'; };
 // 刀要在劈到之前先托住手腕：早一點點接
 // 掌拍腕、撥刀背、扁擔架刀，各自落在實際接觸的一側。
+function interception(p,t,mv) {
+  if(p.w?.k==='pole' && !mv.foot && !mv.sh){
+    // 棍身是連續的，取掌根下最近的那一點。
+    const a=p.tip(-1),line=sub(p.tip(1),a);
+    return [mad(a,line,clamp(dot(sub(t.palmAt(),a),line)/dot(line,line),.09,.91)),.021];
+  }
+  return limb(p,mv);
+}
 function guardPoint(p, t, mv) {
-  const [center, radius] = limb(p, mv);
+  const [center, radius] = interception(p,t,mv);
   if (t.w?.k === 'pole' && t.w.p) {
     const edged = p.w?.p && !mv.foot && !mv.sh;
     const a = edged ? p.tip(p.w.k === 'pole' ? -1 : 0) : center;
@@ -519,16 +689,19 @@ function guardSound(p, t, mv, volume) {
   const staff = (p.w?.k === 'pole' && !mv.foot && !mv.sh) || t.w?.k === 'pole';
   snd.play(staff ? 'tok1' : 'pak1', volume, { rate: .95 + RF() * .1 });
 }
-const LD = (a, mv) => a.w?.k === 'dao' && !mv.thrust && !mv.foot && !mv.sh ? (mv.n === 'f_backhand' ? .055 : mv.n === 'f_diag' ? .074 : .074) : a.w?.k === 'pole' ? .03 : .01;
+const LD = (a, mv) => a.w?.k === 'dao' && !mv.thrust && !mv.foot && !mv.sh ? (mv.n === 'f_backhand' ? .048 : mv.n === 'f_diag' ? .061 : mv.n==='f_chop' ? .052 : .057) : a.w?.k === 'pole' ? .03 : .01;
 /** k＝哪一種格法；left＝還有幾秒打到；O＝對方那一招的原點 */
 export function parry(T, a, mv0, left, O, k, ld = 0) { const mv = ld ? { ...mv0, tc: mv0.tc - ld } : mv0, t = T.pw, [c0, r0] = ST.peek(a, mv, O || (a.m?.slide ? { p: [a.O.p[0] + a.m.slide(mv.tc)[0] - (a.m.sx || 0), a.O.p[1], a.O.p[2] + a.m.slide(mv.tc)[1] - (a.m.sz || 0)], yaw: a.O.yaw } : a.O), q => [limb(q, mv)[0], [...q.pelvis()]]); k ||= PBk(a, mv, c0, t); const b = PB[k], y = yawTo(Pp(T), Pp({ pw: a })), f = fwd(y), r = rgt(y), h0 = t.bone('spine3'), hz = Math.hypot(c0[0] - h0[0], c0[2] - h0[2]), dy = c0[1] - h0[1], rc = .575 * t.s, st = clamp(Math.min(hz - Math.sqrt(Math.max(.03, rc * rc - dy * dy)), dist(Pp(T), r0) - .60), mv.foot ? -.21 : -.10, clamp(left * 1.34, .15, .37)), rt = clamp(.34 / Math.max(.12, left), .7, 1.9), t0 = Math.max(.02, b.tc - left * rt), v = norm([c0[0] - h0[0], 0, c0[2] - h0[2]]); t.lbT = 1;
   t.play(b.n, { yaw: y, t: t0, k: clamp(left * .72, .10, .19), to: b.te, rate: rt, slide: Math.abs(st) > .03 ? s => { const e = ss(t0, b.tc, s) * st; return [v[0] * e, v[2] * e]; } : undefined }); // 先佔住攔截點，最後幾格才貼腕。對手撤刀時不再一路追著刀跑。
   const attacker = a.m, defender = t.m;
+  defender.bind={a,attack:attacker,mv,tc:mv.tc,stop:b.tc};
+  t.C.face.set(t.k==='old'?'focus':'grit',.96,16);
+  a.C.face.set('snarl',.88,12);
   let w = 0, off_ = 0, target = c0;
-  t.pre = (pw, d) => { const m = pw.m; if (!attacker || m !== defender || a.m !== attacker || m.t > b.tc + .09) off_ = 1;
-    w = clamp(w + (off_ ? -d / .135 : d / Math.max(.055, left * .82))); if (w <= .001 && off_) { pw.palm = null; pw.pre = null; return; } const [live, rd] = limb(a, mv);
+  t.pre = (pw, d) => { const m = pw.m; if (!attacker || m !== defender || a.m !== attacker || m.t > b.tc + .085) off_ = 1;
+    w = clamp(w + (off_ ? -d / .135 : d / Math.max(.055, left * .82))); if (w <= .001 && off_) { pw.palm = null; pw.pre = null; return; } const [live, rd] = interception(a,pw,mv);
     if (!off_) target = mix3(c0, live, ss(-.025, 0, attacker.t - mv.tc));
-    const c = target, N = norm([f[0] * b.N[0] + r[0] * b.N[2], b.N[1], f[2] * b.N[0] + r[2] * b.N[2]]), F = norm([f[0] * b.F[0] + r[0] * b.F[2], b.F[1], f[2] * b.F[0] + r[2] * b.F[2]]), h = pw.bone('spine3'); let q = sub(c, mul(N, rd)); const dd = sub(q, h), l = len(dd); if (l > .64 * pw.s) q = add(h, mul(dd, .64 * pw.s / l)); pw.palm = { R: { w: ss(0, 1, w), c: q, n: N, f: F, e: [-r[0] * .8, -.6, -r[2] * .8] } }; }; return k; }
+    const c = target, N = norm([f[0] * b.N[0] + r[0] * b.N[2], b.N[1], f[2] * b.N[0] + r[2] * b.N[2]]), F = norm([f[0] * b.F[0] + r[0] * b.F[2], b.F[1], f[2] * b.F[0] + r[2] * b.F[2]]), h = pw.bone('spine3'); let q = sub(c, mul(N, rd)); const dd = sub(q, h), l = len(dd); if (l > .72 * pw.s) q = add(h, mul(dd, .72 * pw.s / l)); pw.palm = { R: { w: ss(0, 1, w), c: q, n: N, f: F, e: [-r[0] * .8, -.6, -r[2] * .8] } }; }; return k; }
 // ================= 套招：一招接一招，看清楚就擋、就閃，最後一掌收掉 =================
 // 每一招可以怎麼接：pup 往上托、pin 往旁邊撥、pdn 往下按、duck 低頭、jump 跳、side 側身、back 仰身
 const RS = { chop: ['pup', 'side'], diag: ['pup', 'side'], backhand: ['pin', 'duck'], spin: ['duck'], drag: ['back'], feint: ['side', 'pin'], low: ['jump'], kick: ['pdn', 'side'], bash: ['side'], stag: ['back', 'pup'], stab: ['pin', 'side'], rise: ['back', 'pin'], wrap: ['duck'], dslash1: ['pin', 'back'], dslash2: ['side'], dthrust: ['side'],
@@ -627,17 +800,87 @@ function detailLens(p,t,dir,kind,sd,mv) {
   cut(shot,{k:0});
 }
 
+// 成功接招後才切鏡。先從橈側看接點，轉到攻方發覺刀走不下去的臉。
+function* bindBeat(p,t,mv,dir,side,perfect,read){
+  const f=fwd(dir), r=mul(rgt(dir),side), held=t.m, attack=p.m;
+  const old=t.k==='old', low=!!mv.foot, source=guardPoint(p,t,mv);
+  const others=B.U.filter(v=>v.pw.on&&v.pw!==t&&v.pw!==p).map(v=>v.pw);
+  const distPalm=len(sub(source,t.palmAt()));
+  const room=clamp(.48*innerHeight/innerWidth,1,1.32);
+  const wide=distPalm>.108;
+  const anchor=()=>mix3(guardPoint(p,t,mv),t.palmAt(),.5);
+  const candidates=[-.54,.39,-.17,.74].map(a=>{
+    const v=norm(mad(r,f,a));
+    const eye=mad(source,v,1.10*room);
+    const penalty=clear(eye,source)+bodies(eye,source,others,.13)+
+      occl(eye,source,[p,t])*.12+Math.abs(dot(v,norm(sub(t.bone('larmR'),source))))*.4;
+    return {v,penalty};
+  }).sort((a,b)=>a.penalty-b.penalty);
+  const axis=candidates[0].v;
+  if(held?.bind)held.t=clamp(held.t,held.bind.stop-.028,held.bind.stop+.024);
+  const pp=p.rate,tt=t.rate;
+  try{
+    p.rate=t.rate=0; p.guardBeat=true;
+    p.C.face.set(perfect?'shock':'strain',1,19);
+    t.C.face.set(old?'focus':'grit',1,18);
+    guardSound(p,t,mv,perfect?.86:.71); shake(.006,.095);buzz(19);
+    E.mark?.('截腕 '+mv.n,1);
+    cut(u=>{
+      const k=ss(.04,.44,u), hand=anchor(), eyes=t.zone('face');
+      const q=mix3(hand,eyes,low?.045:.092+.24*k);
+      const eye=mad(q,axis,(wide?1.58:1.01+.32*k)*room);
+      eye[1]+=(low?.16:-.082)+k*.045;
+      return {p:eye,t:q,f:42,foc:hand,foc2:eyes,dof:.072,raw:1};
+    },{k:0});
+    const duration=read?.42:.27;
+    for(let s=0;s<duration && B.on && p.m===attack && t.m===held;s+=E.rd){
+      // 撞上停腕後手肘仍吃力，眼神從腕移到對手。
+      const press=ss(0,.12,s)*(1-ss(.14,duration,s));
+      if(held.bind)held.bind.load=press;
+      yield {r:0};
+    }
+    if(read&&B.on&&p.m===attack&&t.m===held){
+      const actor=perfect?p:t;
+      E.mark?.(perfect?'刀手失色':'沉肩卸力',1);
+      actor.C.face.set(perfect?'surprise':old?'focus':'strain',.94,14);
+      cut(u=>{
+        const q=actor.zone('face'),k=ss(0,.38,u);
+        const eye=mad(mad(q,r,.59+.06*k),f,(perfect?1:-1)*(.99-.12*k));
+        eye[1]-=.116;
+        return {p:eye,t:mad(q,[0,1,0],-.039),f:37,foc:q,raw:1};
+      },{k:0});
+      yield {r:.318};
+    }
+  }finally{
+    p.rate=pp;t.rate=tt;p.guardBeat=false;
+    if(held?.bind)held.bind.load=0;
+  }
+}
+function edgeShot(p,t,dir,sd){
+  const side=mul(rgt(dir),sd),f=fwd(dir);
+  cut(u=>{
+    const head=t.zone('face'), k=ss(.02,.71,u);
+    const point=mad(head,f,-.033);
+    point[1]+=.066;
+    const eye=mad(mad(point,side,1.08-.09*k),f,-.28+.21*k);
+    eye[1]-=.096;
+    return {p:eye,t:point,f:41,foc:head,foc2:p.tipE(),dof:.064,raw:1};
+  },{k:0});
+  slow(.235,72);
+}
+
 function* spar(u, T, sequence) {
   const p = u.pw, t = T.pw, n = u.boss || u.d.lv >= 3 ? 4 : 3, L = window.SEQ_ || sequence || form(u.kind, n); hold(u); hold(T); u.at = T; if (T.down) yield* getUp(T); hold(T); if (!t.idling) settle(T); t.look = p; p.look = t; t.lbT = 1; room(u, T); let dir = yawTo(Pp(u), Pp(T)), sd = 1, ok = 0; if (Math.abs(angD(t.bodyYaw(), dir + 180)) > 20) { t.rest(0, { yaw: dir + 180, k: .35, step: 'L' }); } H.foeAct(u, '連招'); if (!B.o.tale) H.word(pick(['看你接得住幾招！', '接招！', '別眨眼！']), p.head(), 'say'); p.C.face.set(u.d.drunk ? 'cackle' : 'snarl', 1, 20); foeCam(p, t, dir, T, ST.move(L[0][0])); E.mark?.('套招 ' + L.map(x => x[0]).join(' '), 1);
   for (let i = 0; i < L.length; i++) { const [id, rs] = L[i], mv0 = ST.move(id); if (u.hp <= 0 || T.hp <= 0) return; const cont = i && L[i - 1][0].slice(0, 4) === 'x_tr' && id.slice(0, 4) === 'x_tr', z = mv0.z === 'sholL' || mv0.z === 'ribL' ? 'chest' : mv0.z, ev = EV[rs] || rs === 'side', recover = i && L[i-1][1] === 'jump', lead = i ? Math.min(mv0.tc - mv0.t0, recover ? .94 : .77) : Math.min(mv0.tc - mv0.t0, 1.0), mv = { ...mv0, t0: mv0.tc - lead }; dir = yawTo(Pp(u), Pp(T)); let al = alignTo(p, mv, t, z, dir); if (!i) { yield* approach(p, al.s, al.yaw0, { v: 3.6, keep: .31 }); yield wide(u, T); dir = yawTo(Pp(u), Pp(T)); al = alignTo(p, mv, t, z, dir); } // 翻身落地時刀手跟進半步，距離在起刀前決定，揮出後不追人。
-    const bridge=t.k==='old' && id==='wrap' && rs==='back';
-    if(bridge) al=ST.align(p,mv,t.zone('chest'),dir,.058);
+    const bridge=id==='wrap' && rs==='back';
+    if(bridge) al=ST.align(p,mv,t.zone('chest'),dir,.181);
     if (recover && rs === 'pup' && mv.n === 'f_diag') {
       al = ST.align(p, mv, t.zone(z), dir, .104);
     }
     if (!cont) sd = sparCam(p, t, dir, mv, rs, i ? sd : screenSide(p,t,dir));
     const tempo=u.kind==='t3'?-.075:u.kind==='f3'?.13:u.kind==='g1'?.05:0;
     const TL = (recover ? .89 : i ? .71 : .83) + (B.o.tale ? tempo+.13*condition(u) : 0), rt = clamp(lead / TL, .62, 1.7); if (cont) { p.m.to = 9; p.m.rate = rt; } else p.play(mv.n, { ...warp(p, mv, al, .14), t: mv.t0, k: recover ? .43 : i ? .29 : .30, rate: rt }); if (B.o.tale && u.kind==='f3') p.m.loadStep={tc:mv.tc,start:mv.t0,heavy:true,tired:condition(u)};
+    if(bridge)p.m.edgeDrop={tc:mv.tc,depth:.116};
     if (!i) moveTitle(mv, p); trail(u, T, mv, z); snd.play('fw' + pick([1, 2]), .6, { at: Math.max(0, TL - .30) }); E.mark?.('套招出手 ' + mv.n, 10);
     // 還有一點點就打到：時間慢下來，等你接
     const ld = ev ? 0 : LD(p, mv), tc = mv.tc - ld, left = () => p.m && p.m.n === mv.n ? (tc - p.m.t) / rt : 0, need = rs === 'jump' ? .34 : ev ? .30 : .26; yield () => !p.m || p.m.n !== mv.n || left() <= need; if (!p.m || p.m.n !== mv.n) return; const Q = QK[rs]; let kd = Q[0], dn = null; if (rs === 'side') { const c = E.cam, e = c.matrixWorld.elements, rr = rgt(dir + 180), s_ = (rr[0] * e[0] + rr[2] * e[2]) > 0 ? 1 : -1, go = window.SIDE_ || SDR[id] || -1; dn = go > 0 ? 'h_dleft' : 'h_dright'; kd = go * s_ > 0 ? 'right' : 'left'; }
@@ -656,32 +899,23 @@ function* spar(u, T, sequence) {
         yield ()=>p.m!==striking || t.m!==defending || left()<=.19;
         if(p.m===striking && t.m===defending)detailLens(p,t,dir,rs==='jump'?'sweep':'slip',sd,mv);
       }
-      if(bridge) {
+      if(bridge){
         const m=t.m, attack=p.m;
-        m.bridge=true; m.evade.plant=.78;
-        yield ()=>t.m!==m || p.m!==attack || left()<=.082;
-        if(t.m===m && p.m===attack) {
-          const side=mul(rgt(dir),sd), forward=fwd(dir);
-          const cam=h=>add(mad(h,side,1.24),mul(forward,-.24));
-          const h=t.zone('face');
-          // 場邊若有人擋鏡，保留原雙人景。
-          if(!bodies(cam(h),h,B.U.filter(v=>v.pw!==p&&v.pw!==t&&v.pw.on).map(v=>v.pw),.09)) {
-            cut(()=>{
-              const face=t.zone('face'), q=mad(face,forward,-.08);
-              q[1]+=.09;
-              const eye=cam(q); eye[1]-=.105;
-              return {p:eye,t:q,f:47,foc:face,foc2:p.tipE(),dof:.075,raw:1};
-            },{k:0});
-            slow(.22,70);
-          }
-        }
+        m.bridge=true; m.evade.plant=.81;
+        yield ()=>t.m!==m || p.m!==attack || left()<=.063;
+        if(t.m===m && p.m===attack) edgeShot(p,t,dir,sd);
       }
     } else { u.nt = 1; parry(T, p, mv, a, null, rs, ld); }
     yield () => !p.m || p.m.n !== mv.n || p.m.t >= tc; const c = ev ? limb(p, mv)[0] : guardPoint(p, t, mv); ok++; B.sc.def++; posture(u, 10); S.bond = Math.min(100, S.bond + 2);
     if (ev) { yield* passBlade(t,p,c,dir,true); }
     else {
-      if(i===0 && B.o.tale && rs!=='pdn')detailLens(p,t,dir,'catch',sd,mv);
-      guardSound(p, t, mv, .9); ring(0, c, .010, .55, .26, 1); shake(.011, .16); buzz(22); p.rate = t.rate = 0; yield { r: .075 }; p.rate = t.rate = 1; p.C.face.set('shock', 1, 2); /* 被托住、撥開：手往回彈一下 */ if (p.m && p.m.n === mv.n && !(L[i + 1] && L[i + 1][0].slice(0, 4) === 'x_tr' && id.slice(0, 4) === 'x_tr')) { p.m.rate = -.17; yield .09; if (p.m?.n === mv.n) p.m.rate = 0; yield .05; } else yield .05; if(B.o.tale && !cont && i===0) yield {r:.215}; }
+      yield* bindBeat(p,t,mv,dir,sd,true,i===0||i===L.length-1);
+      if(p.m?.n===mv.n && !L[i+1]?.[0].startsWith('x_tr')){
+        p.m.rate=-.26;
+        yield .105;
+        if(p.m?.n===mv.n)p.m.rate=0;
+      }
+    }
   }
   // 一套接完：他收不住，胸口整個空出來
   if (ok < L.length || done()) return; t.pre = null; t.palm = null; u.st.open = 1; if (S.qi < S.qiM) S.qi++; H.bars(B.U); S.bond = Math.min(100, S.bond + 10); p.C.face.set('shock', 1, 12); H.word('全接下來了', t.head(), 'big'); p.play('r_flinch', { yaw: dir, t: .06, to: 1.1, k: .10, rate: .8 }); slow(.35, 40);
@@ -730,6 +964,7 @@ function* slash(u, T, id, nth) {
   const hw = mv.hw && !nth ? clamp(.10 / (.10 + Math.max(.12, TL0 - lead / rt) * rt), .06, 1) : 0, lt = hw ? 1 : !B.o.easy && lead > .5 && chance(nth ? (u.d.rh || 0) * .4 : u.d.rh || 0) ? 1 : 0, rh = lt ? pick([.24, .32, .42]) : 1, wf = s => { if (hw) return Math.abs(s - mv.hw) < .05 ? hw : 1; if (!lt) return 1; const x = (s - mv.t0) / lead; return x > .56 && x < .70 ? rh : x >= .70 ? 1.5 : 1; }, rem = s => { if (!lt) return (mv.tc - s) / rt; let a = 0; const n = 24, h = (mv.tc - s) / n; for (let i = 0; i < n; i++) a += h / wf(s + h * (i + .5)); return a / rt; };
   if (!nth) moveTitle(mv, p);
   p.play(mv.n, { ...warp(p, mv, al, .12), t: mv.t0, k: nth ? .24 : .27, rate: rt, warp: lt ? wf : undefined });
+  if(mv.n==='f_wrap' && T.hero)p.m.edgeDrop={tc:mv.tc,depth:.078};
   if (heavy || tired) p.m.loadStep={tc:mv.tc,start:mv.t0,heavy,tired};
   ST.aimKick(p,mv,al,t.zone(z));
   trail(u, T, mv, z); const at = () => rem(p.m.t); snd.play('fw' + pick([1, 2]), .5, { at: Math.max(0, TL - .35) }); B.tel = { T, low: mv.low, t: at, v: lt ? () => (mv.tc - p.m.t) / rt : null, TL: Math.min(TL, 1.1), k: mv.low ? 'low' : 'mid' }; B.inp = null; H.defend(1, mv.low); E.mark?.('出刀 ' + mv.n, 16); let contact = mv.tc, press = null, pt = 0, used = 0; if (B.o.tut) run(B.o.tut('foe', B, mv, at) || (function* () { })());
@@ -751,13 +986,17 @@ function* slash(u, T, id, nth) {
   if (press==='d') {
     if (perf) { S.bond=Math.min(100,S.bond+8); u.st.open=1; }
     if (T.hero) {
+      if(t.m?.bridge)edgeShot(p,t,dir,screenSide(p,t,dir));
       yield* passBlade(t,p,limb(p,mv)[0],dir,perf);
       if(perf && (yield* counter(T,u,dir))) return 'counter';
     } else snd.play('whoosh',.5);
     yield () => !p.m || p.m.n !== mv.n || p.m.t >= Math.min(mv.te,mv.tc+.85);
     return;
   }
-  if (press === 'g' && !mv.low) { guardSound(p, t, mv, perf ? .9 : .5); shake(perf ? .016 : .008, .2); if (perf) { ring(0, c, .014, .9, .4, 1.1); ink(.05, c, 1); buzz(30); H.word(T.lai ? '好！' : '拍開', c, 'big'); posture(u, 34); S.bond = Math.min(100, S.bond + 10); u.st.open = 1; p.rate = t.rate = 0; yield { r: .12 }; p.rate = t.rate = 1; p.play('r_flinch', { yaw: dir, t: .06, to: 1.1, k: .08 }); p.C.face.set('shock', 1, 20); slow(.4, 40); if (T.hero) { const r = yield* counter(T, u, dir); t.pre = null; t.palm = null; if (r) return 'counter'; } else yield { r: .25 }; slow(1, 6); t.pre = null; t.palm = null; settle(T); yield .5; return; }
+  if (press === 'g' && !mv.low) {
+    if(T.hero)yield* bindBeat(p,t,mv,dir,screenSide(p,t,dir),perf,true);
+    else guardSound(p,t,mv,perf?.9:.5);
+    if (perf) { ring(0, c, .014, .9, .4, 1.1); ink(.05, c, 1); buzz(30); H.word(T.lai ? '好！' : '拍開', c, 'big'); posture(u, 34); S.bond = Math.min(100, S.bond + 10); u.st.open = 1; p.play('r_flinch', { yaw: dir, t: .06, to: 1.1, k: .08 }); p.C.face.set('shock', 1, 20); slow(.4, 40); if (T.hero) { const r = yield* counter(T, u, dir); t.pre = null; t.palm = null; if (r) return 'counter'; } else yield { r: .25 }; slow(1, 6); t.pre = null; t.palm = null; settle(T); yield .5; return; }
     const n = Math.max(1, Math.round((u.atk * mv.dmg - T.def) * .42 * tide())); hurt(T, n, '擋'); t.pre = null; t.palm = null;
     if (T.hero) {
       t.play('r_flinch', { yaw: dir + 180, t: .06, to: .9, k: .08, end: () => settle(T) });
@@ -861,7 +1100,9 @@ function* passBlade(t,p,c,dir,close) {
   if(!m?.evade) return;
   p.C.face.set('surprise',.83,10);
   if(m.bridge) {
-    slow(.19,50); yield {r:.29}; slow(.84,24);
+    E.mark?.('刀過眉',1);
+    slow(.092,73); yield {r:.44};
+    slow(.68,36);
     pairShot(p,t,dir,{height:.73,aim:.99,fov:51,angle:23,room:.41,side:B.sd,paired:true,mv:ST.move('wrap')});
   } else if(close) { slow(.48,36); yield {r:.16}; slow(1,12); }
   yield () => t.m!==m || m.t>=m.evade.plant;
@@ -886,10 +1127,11 @@ export function dodge(T, mv, dir, left = .26, swipe=0) { const t = T.pw; if (T.l
   const choices=DODGE[Object.keys(ST.SABER).find(k=>ST.SABER[k]===mv)]||mv.dg||['h_dback'];
   const e=E.cam.matrixWorld.elements, r=rgt(dir+180);
   const leftward=(r[0]*e[0]+r[2]*e[2])*swipe>0;
-  const n=mv.low?'h_djump':swipe?(leftward?'h_dleft':'h_dright'):
+  const n=mv.low?'h_djump':!swipe&&mv.n==='f_wrap'?'h_dlean':swipe?(leftward?'h_dleft':'h_dright'):
     t.k==='old'?(choices.includes('h_dduck')?'h_dduck':choices.includes('h_dlean')?'h_dlean':
       choices.includes('h_dleft')?'h_dleft':'h_dback'):zz(choices,'dg');
   slip(t,n,dir,left,()=>{t.x={...t.x,yk:1};t.lbT=1;settle(T);});
+  if(n==='h_dlean'&&mv.n==='f_wrap'){t.m.bridge=true;t.m.evade.plant=.81;}
 }
 // 拍開／閃開的那一瞬間按掌：順勢還一掌，不用等輪到
 function returnPalm(T,u) {
@@ -1018,12 +1260,18 @@ function impactShot(p,t,dir,z,lv,edge) {
     const a=p.pelvis(), b=t.pelvis(), face=t.head(), hit=t.zone(z);
     // 先看真正的刀口或掌根，再順著受力方向抬到臉，最後才退到看清跌步的位置。
     const wide=ss(edge?.43:.46,lv===3?1.14:1.03,time), shock=ss(0,.078,time)*(1-ss(.078,.28,time));
-    const wince=ss(.052,.18,time)*(1-ss(.36,.60,time));
+    const wince=ss(.088,.29,time)*(1-ss(.39,.62,time));
     // 保留正面受掌。截肋往下壓，托下巴從低處抬，回身掌順肩線轉。
     const axis=((edge?29:gut?33:49)+wince*(winding?-14:9))*D*(1-wide*.63);
     const v=add(mul(r,side*Math.cos(axis)),mul(f,-Math.sin(axis)));
     const contact=edge?mix3(edge,hit,ss(.02,.23,time)):hit;
-    const near=mix3(contact,face,pitch+(leg?.08:.26)*wince);
+    const near=mix3(contact,face,lerp(leg?pitch:pitch*.47,leg?.29:.78,wince));
+    if(z==='back' && time>.235 && time<.55){
+      const k=ss(.235,.55,time),q=mix3(face,b,.12+.16*k);
+      const eye=mad(mad(q,r,side*(.68+k*.68)),f,1.29+.6*k);
+      eye[1]-=.13;
+      return {p:eye,t:q,f:41,foc:face,foc2:b,hand:.06};
+    }
     const duo=mix3(a,b,.57);
     duo[1]=Math.max(g+.68,(face[1]+g)*.5+.16);
     const q=mix3(near,duo,wide);
@@ -1037,7 +1285,7 @@ function impactShot(p,t,dir,z,lv,edge) {
     const back=Math.max(2.7,(lerp(1.5,span,together)*.56+.42)/(.47*asp));
     q[0]=lerp(q[0],b[0],wide*(1-together));
     q[2]=lerp(q[2],b[2],wide*(1-together));
-    const range=lerp(Math.max(1.28,(leg?1.03:gut?.80:high?.58:.70)/asp)-shock*.065,back,wide);
+    const range=lerp(Math.max(1.06,(leg?1.03:gut?.70:high?.53:.61)/asp)-shock*.065,back,wide);
     const c=mad(q,v,range);
     c[1]=lerp(Math.max(g+.36,near[1]-(old?.21:high?.035:.09)+.07*wince),g+.86,wide);
     if(lifting)c[1]-=.30*(1-wide)*(1-wince*.83);

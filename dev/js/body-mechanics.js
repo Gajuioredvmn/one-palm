@@ -12,7 +12,30 @@ const cupHand = [.37, .095, .12, .16, .21, .06];
 export function shapeStrike(p, tracks, fx) {
   const m = p.m;
   if (!m) return;
-  if(p.k==='old' && (m.n==='o_slip' || m.bridge)) ironBridge(tracks,m,fx);
+  if(m.n==='o_slip' || m.bridge) ironBridge(tracks,m,fx);
+  if(m.n==='o_lean'){
+    const t=m.t, plant=ss(.286,.415,t)*(1-ss(.62,.88,t)), drive=ss(.395,.5,t)*(1-ss(.52,.86,t));
+    const foot=tracks.ftR[0].v;
+    foot[1]=lerp(foot[1],0,plant);foot[2]=lerp(foot[2],.725,plant);
+    foot[4]=lerp(foot[4],0,plant);
+    tracks.root[0].v[1]-=.038*(plant-drive);
+    tracks.spine[0].v[1]+=4*drive;
+    // 收頷，頭錯開來人的肩線，留出帽沿的空間。
+    tracks.head[0].v[0]-=17*plant;
+    tracks.head[0].v[1]+=16*plant+13*drive;
+    tracks.head[0].v[2]-=13*plant;
+  }
+  if(m.edgeDrop){
+    // 先定刀路。以屈膝帶低全身，連刀帶腕一起走，不追已經閃開的頭。
+    const {tc,depth}=m.edgeDrop;
+    tracks.root[0].v[1]-=depth*ss(tc-.28,tc-.032,m.t)*(1-ss(tc+.069,tc+.34,m.t));
+  }
+  if(m.bind){
+    const k=m.bind.load||0;
+    tracks.root[0].v[1]-=.024*k;
+    tracks.spine[0].v[1]+=4*k;
+    if(tracks.clav?.[0])tracks.clav[0].v[2]+=5*k;
+  }
   if(m.cutHurt) {
     const {k,side,low}=m.cutHurt;
     // 先護住傷側，手肘放開。頭略低，視線從斗笠下回到對手身上。
@@ -167,9 +190,9 @@ function ironBridge(T,m,fx) {
   if(!hips&&!arch&&!gaze) return;
   const root=T.root[0].v, spine=T.spine[0].v, head=T.head[0].v;
   root[1]-=(story?.092:.014)*hips;
-  root[2]+=(story?.164:.09)*hips;
-  root[4]=lerp(root[4],story?-38:-25,arch);
-  spine[1]=lerp(spine[1],story?-27:-17,arch);
+  root[2]+=(story?.164:.176)*hips;
+  root[4]=lerp(root[4],story?-38:-34,arch);
+  spine[1]=lerp(spine[1],story?-27:-21,arch);
   head[1]=lerp(head[1],6,gaze);
   if(fx.hd) fx.hd=fx.hd.map(v=>v*(1-gaze));
 }

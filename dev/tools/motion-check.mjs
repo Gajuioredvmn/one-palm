@@ -277,3 +277,34 @@ for (const [clip, start, peak, end] of [['o_slip',1.86,2.23,2.78],['h_dlean',.06
   }
   assert.deepEqual(times,[0,0,.016,.045])
 }
+
+// 橫斬從握刀的手腕壓刀。驗證刀柄仍繫在手裡，並檢查低幀率跨越刀尖最近點。
+for(const fps of [30,60]){
+  const sample=drop=>{
+    const r=new Rig(JSON.parse(asset('t3')))
+    const p=new Pawn({key:'t3',rig:r,geos:{},cloth:{reset(){}},face:{}},{idle:'e_t3',k:'t3'})
+    p.put([0,0,0],0)
+    p.w={k:'dao',mode:'one',L:.81}
+    p.play('f_wrap',{k:0,O:{p:[0,0,0],yaw:0},t:.8})
+    if(drop)p.m.edgeDrop={tc:1,depth:.116}
+    for(let i=0;i<fps/5;i++)p.step(1/fps)
+    const grip=r.wpnAt()
+    assert(diff(grip.c,p.bone('handR'))<.14,'橫斬時刀柄離手')
+    for(let i=1;i<=5;i++){
+      const a=p.bone('f'+i+'1R'),b=p.bone('f'+i+'2R')
+      assert(diff(a,b)<.069,'壓刀時指節脫位')
+    }
+    return p.tipE()[1]
+  }
+  const original=sample(false), low=sample(true)
+  assert(original-low>.08,'纏頭刀沒有隨沉身壓低')
+}
+
+// 擋住之後，刀手及接腕者都可以在停擊時更新表情，恢復時關掉額外時間。
+for(const [m,guardBeat] of [[{bind:{}},false],[{},true]]){
+  const times=[],p=Object.create(Pawn.prototype)
+  Object.assign(p,{on:true,m,guardBeat,rate:0,C:{group:{visible:true},face:{to:'shock',step:d=>times.push(d)}}})
+  p.po=[0,null];p.post(.017)
+  p.m={};p.guardBeat=false;p.po=[0,null];p.post(.017)
+  assert.deepEqual(times,[.017,0])
+}

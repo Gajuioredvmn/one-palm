@@ -94,7 +94,7 @@ export class Pawn {
   /** 飛石手：一顆石頭往上拋、接住 */
   toss(d) { const m = this.m, on = this.C.key === 'g3' && !this.ovr && this.C.group.visible && m && (m.n === 'e_g3' || m.n === 'c_g3'), s = this.stn; if (!on) { if (s) s.visible = false; return; } const S = this.stn ||= (() => { const o = prop('stone', { r: .038 }); this.C.group.add(o); return o; })(); S.visible = true; const h = this.palmAt('R'), i = this.r.ix.handR, n = qr(this.r.Q[i], this.r.h.R.n), b = add(h, mul(n, .034)); this.sq_ = (this.sq_ || 0) + Math.max(0, d) * 7; let p = b; if (m.n === 'e_g3') { const u = (m.t % 1.5) / 1.5, a = .30, e = .86; if (u > a && u < e) { const k = (u - a) / (e - a), T = (e - a) * 1.5; this.s0_ ||= b; p = [lerp(this.s0_[0], b[0], k), lerp(this.s0_[1], b[1], k) + .5 * 9.8 * T * T * k * (1 - k) * .62, lerp(this.s0_[2], b[2], k)]; } else this.s0_ = b; } place(S, p, qa([.4, .8, .45], p === b ? .6 : this.sq_)); }
   post(realDt=0) { const q = this.po; if (!q) return; this.po = null; if (this.C.key === 'g3') this.toss(q[0]); if (this.on && this.C.group.visible) { alive(this, q[0]); this.C.drape?.(this,q[0]); // 命中停格只停動捕。閉眼、皺眉、嘴角收緊仍然要跟著受力在這幾幀內完成。
-      const blink=this.rate===0 && this.fxA && ['braceHit','expel','gasp','grit'].includes(this.C.face.to);
+      const blink=this.rate===0 && (this.m?.bind || this.guardBeat || this.fxA && ['braceHit','expel','gasp','grit'].includes(this.C.face.to));
       this.C.face.step(blink?Math.min(.045,realDt):q[0]);
       if (q[1]) this.clothStep(q[0], q[1]); } }
   // 整個人平移（踩住的腳留在原地）
@@ -155,6 +155,15 @@ export class Pawn {
     this.feet(d, fx);
     // 關節：超過人體極限的收回來、前後格不准忽然跳；收完再確認手臂沒有進到身體、腳沒有進到地裡
     if (!this.noJt) { const calm = !m || m.idle || /^(n_|b_|l_(guard|wave|point|brag|scared|eat)|h_guard|f_(guard|hip))/.test(m.n); const two = r.two > 0 && r.pole && !this.tied, o_ = { calm, tum: fx.tum, noLeg: !!fx.kick, skip: this.tied ? 'RL' : two ? 'L' : '', on: this.ftOn(), pl: { L: this.ft_?.L.on, R: this.ft_?.R.on } }; let ch = guard(r, this.jt ||= {}, d, o_); if (two) { r.poleR(d); this.pd = r.pd_; ch |= oneArm(r, this.jt, 'L', d, o_) | 1; } if (ch) { if (r.tc) r.armOut(); if (!fx.tum && (fx.air ?? 1) >= .5) this.ftC(); r.write(); } }
+    if (m?.edgeDrop && w?.k==='dao' && w.mode!=='drop') {
+      // 橫刀掠眉，刀尖隨握柄一同壓平。刀、掌、十五節指骨共用腕心。
+      const x=m.t-m.edgeDrop.tc, wgt=ss(-.148,-.042,x)*(1-ss(.047,.19,x));
+      if(wgt>0){
+        const axis=qr(r.wpnAt().q,[0,1,0]), along=cross(axis,[0,-1,0]);
+        const pitch=clamp(Math.asin(clamp(axis[1],-1,1))-.19,0,.19);
+        if(pitch>0&&len(along)>.01)this.flexGrip(qa(norm(along),pitch*wgt));
+      }
+    }
     if (w && !this.noClr) this.wpnOut(d); if (!this.noJt && hands(r, this.tied ? 'RL' : '')) r.write(); this.self_(d); if (w && !this.noClr) this.wpnHd(); this.held();
     // 掌根特寫裡，前腳已經踩實。深屈膝時通用關節防穿插可能掀起鞋底。
     // 按原踏點重算雙段腿，膝仍可彎；起身前淡出約束。
@@ -187,18 +196,23 @@ export class Pawn {
   // 自己碰自己：手、手臂、頭、腿，碰得到、穿不過
   // 只限即時播放，試算打點不寫入上一幀。手腕轉動時五指跟掌骨一起走。
   followPalm(prev, d) {
-    const r = this.r, i = r.ix.handR, goal = r.Q[i], origin = r.P[i];
+    const r = this.r, i = r.ix.handR, goal = r.Q[i];
     const angle = 2*Math.acos(clamp(Math.abs(prev.reduce((a,x,j)=>a+x*goal[j],0))));
     const max = d*D*860;
     if (angle <= max) return;
     const q = qs(prev,goal,max/angle), delta = qm(q,qc(goal));
-    r.Q[i] = q;
+    this.flexGrip(delta);
+    hands(r,'L');
+    r.write();
+  }
+  flexGrip(delta){
+    const r=this.r,i=r.ix.handR,origin=r.P[i];
+    r.Q[i]=qm(delta,r.Q[i]);
     for (let a=1;a<=5;a++) for (let b=1;b<=3;b++) {
       const k = r.ix['f'+a+b+'R'];
       r.P[k] = add(origin,qr(delta,sub(r.P[k],origin)));
       r.Q[k] = qm(delta,r.Q[k]);
     }
-    hands(r,'L');
     r.write();
   }
   self_(d) { if (this.noTc) return; const r = this.r, F = this.fit, M = this.ts ||= {}; { const g = this.ft_ && !this.air_ ? { L: this.ftL('L'), R: this.ftL('R') } : null; if (legsApart(r, F, M, d, { L: this.ft_?.L.on, R: this.ft_?.R.on, g, lock: !this.air_, x: this.lxs() })) { this.ftC(); r.write(); } if (this.ft_) this.ftO(1); } if (r.two > 0 && r.pole && !this.tied) { M.s = null; return; } let pin = ''; if (this.palm) for (const s of 'LR') if (this.palm[s] && this.palm[s].w > .25) pin += s; const m = this.m, calm = !m || m.idle || /^(n_|b_|l_(guard|wave|point|brag|scared|eat|hands)|h_guard|f_(guard|hip))/.test(m.n); if (apart(r, F, M, d, { pin, calm })) { if (r.tc) r.armOut(); if (!this.tied) hands(r, pin); apart(r, F, M, 0, { pin, calm, again: 1 }); r.write(); } }

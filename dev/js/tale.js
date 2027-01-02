@@ -53,7 +53,7 @@ function pinch(o, f, a, P) {
 const GAP = .032, SGN = 1;
 /** 一招：沒接到，說書人就說「不對，重來」，紙一翻，從頭再講一次 */
 const WO = { f: { L: .8, w: .084 } }, OOPS = ['……不對不對，我講錯了。重來。', '哎，他沒那麼慢。再講一次。'];
-let pc = 0; function* piece(f, o, F) { if (++pc && window.TP > 0 && window.TP !== pc) return; for (let n = 0; ; n++) { const ok = yield* f(n); QT.off(); slow(1, 8); if (ok || out()) return; snd.play('tick', .5, { rate: .6 }); const d = tell(OOPS[n % 2]); yield* wipe(() => lay(F), .45, .4); slow(1, 99); yield { r: Math.max(.9, d - .7) }; tell(''); } }
+let pc = 0; function* piece(f, o, F) { if (++pc && window.TP && window.TP !== pc) return; for (let n = 0; ; n++) { const ok = yield* f(n); QT.off(); slow(1, 8); if (ok || out()) return; snd.play('tick', .5, { rate: .6 }); const d = tell(OOPS[n % 2]); yield* wipe(() => lay(F), .45, .4); slow(1, 99); yield { r: Math.max(.9, d - .7) }; tell(''); } }
 /** 三道關共用老人的氣血與內力。寨中小卒用原班武師分飾，人物狀態每關重建。 */
 const gates = [
   { title:'寨門', line:[['t1','守門刀',0,1,47],['t3','快刀',2.3,3.4,102],['t2','巡山客',-2.5,3,64]] },
@@ -61,7 +61,7 @@ const gates = [
   { title:'聚義堂', line:[['f3','寨主',0,2.2,205],['t3','左護衛',-2.4,1,69],['t1','右護衛',2.4,1,62]] }
 ];
 function* raid(i, units, old, F, elder) {
-  if (out() || window.TP > 0) return;
+  if (out() || window.TP > 0 || window.TP<0 && i) return;
   const story = S, before = {...B}, {title,line} = gates[i];
   const entry = {...elder, items:{...elder.items}, fl:{...elder.fl}};
   const o = P.old, priorSet = o.set, priorBack=o.back;
@@ -85,6 +85,8 @@ function* raid(i, units, old, F, elder) {
       lay(F); old(0,-1.2);
       const hero=mkHero(o); hero.n='斗笠客';
       const foes=line.map(([k,n,x,z,hp])=>{
+        // 「一掌破陣」只有開場站位不同，擊飛、撞倒仍由實戰判定。
+        if(window.TP===-3&&k==='t2'){x=.04;z=2.83;}
         const f=units[k];
         guard(f.pw,x,z,yawTo(A(x,z),A(0,-1.2)));
         return {...f,n,hp,hpM:hp,spd:k==='g1'||k==='f3'||k==='t3'?182:f.spd,
@@ -96,11 +98,15 @@ function* raid(i, units, old, F, elder) {
       if (out()) break;
       let first=true;
       const result=yield* battle({
-        U:[hero,...foes],c:[IS.O[0],IS.O[2]],r:6.4,first:'boy',
+        U:[hero,...foes],c:[IS.O[0],IS.O[2]],r:6.4,first:window.TP===-2?'t3':'boy',
         tale:1,gate:i,title,noGasp:1,noGd:i===0,
         *tut(k,b,mv){
           if (k==='hero' && first) {
             H.hint(['按住<em>掌</em>，滑選部位再放開','左手走位，繞開他護住的地方','先拆護衛，或直取<em>寨主</em>'][i]);
+            if(window.TP===-1||window.TP===-3){
+              b.sk=window.TP===-1?'turn':'inch';
+              H.hint(window.TP===-1?'按<em>掌</em>，切到背門':'對準守門刀，按<em>掌</em>把他打向後排');
+            }
             first=false;
           } else if (k==='foe' && (mv.low || !i)) H.hint(mv.low?'紅圈只可<em>閃</em>':'收圈時<em>擋</em>、點<em>閃</em>或左右滑步');
         },
@@ -180,8 +186,8 @@ export function* tale() {
         slow(1,20); yield until(o,'o_slip',1.52);
         if (out()) return 1;
         // 末刀回到側面全身，露出雙腳和兩個人相反的重心。
-        const e = atk(f,'wrap',A(-.35,-.055,1.22),180,.66,.26);
-        blade(f,e,.11,{row:0,life:.11});
+        const e = atk(f,'wrap',A(-.35,-.132,1.22),180,.66,.26);
+        f.m.edgeDrop={tc:e.tc,depth:.066}; blade(f,e,.08,{row:0,life:.09});
         shotOf([-4.73,.73,-.56],[-.10,.93,.19],50,{m:[.11,.036,.11],orb:0});
         yield until(o,'o_slip',1.98);
         if (!(yield* QT.ask('down',{w:'讓',t:'往後仰',T:3.2,slow:.03}))) return 0;
@@ -263,25 +269,69 @@ export function* tale() {
       shotOf([-1.9, .85, 4.4], [.05, .95, 1.9], 52, { m: [.06, 0, -.04], foc: A(0, 3, 1) }); yield until(o, 'o_leap', 1.40); snd.play('step', .9); IS.splat(A(0, 3.1, .012), 1.6, { g: 1, T: 90 }); IS.burst(A(0, 3.1, .1), 8, .4, 2.6, { T: .9, sm: 1 }); yield until(o, 'o_leap', 1.62); for (const [f, sx] of [[a, 1], [c, -1]]) { const p = pel(f), h = [p[0], 1.2, p[2]]; IS.stroke(u => [lerp(o.palmAt('R')[0], h[0], u), lerp(1.05, h[1], u) + Math.sin(u * 3.14) * .1, lerp(o.palmAt('R')[2], h[2], u)], .30, { T: .10, life: .6, row: 2 }); hurl(f, 'r_pushb', 180 + sx * 10, 180, .6, .04, .6, { t: .62, to: 2.5 }); } snd.play('pak1', .9); snd.play('pak3', .7); shake(.02, .25); buzz(40); slow(.3, 50); yield { r: .35 }; slow(1, 8); yield 1.1; return 1; }, o, F); tell('');
     // ---------- 五、靠 ----------
     yield* piece(function* (n) {
-      if (out()) return 1; const t = q.t2; lay(F); old(0, 0); const bz = .98, mv = MV('bash'), al = ST.align(t, mv, A(.06, .43, 1.02), 250, 0); t.show(true); t.ghost = true; t.C.face.set('yell', 1, 12); t.put([al.s[0], 0, al.s[2] + 4.2], 180); t.go(5, .05); t.v = 4.6; run(walk(t, al.s[0], al.s[2], 5.0, { run: 1, ghost: 1, max: 1.5, near: .25, end: 0, r: .01 })); const st = run((function* () { while (!out() && !t.m) { snd.play('thump', .5, { rate: .7 }); shake(.008, .12); yield .27; } })());
-      shotOf([-1.25, 1.35, -2.5], [.02, 1.05, 1.6], 50, { m: [0, 0, .05], foc: A(0, 0, 1) }); if (!n) tell('最壯的那個撞上來。撞到一座山。'); yield () => out() || Math.hypot(t.p[0] - al.s[0], t.p[2] - al.s[2]) < .34; const a = atk(t, 'bash', A(.06, .43, 1.02), 250, .52, .14); stop(st); go('o_lean', 0, 0, 0, { k: .08 }); shotOf([-2.7, .82, .75], [.05, .92, .75], 50, { m: [.12, 0, 0], foc: A(0, .5, 1) }); yield until(o, 'o_lean', .30);
-      if (!(yield* QT.ask('ring', { w: '靠', t: '圈收到底，按', T: n ? 2.6 : 2.1, slow: .03 }))) return 0; slow(1, 60); yield until(o, 'o_lean', .49); t.C.face.set('gasp',.93,25); const h = mul(add(o.bone('uarmL'),t.bone('uarmL')),.5);
-      const brace=add(mul(h,.52),mul(t.head(),.48));
+      if (out()) return 1; const t = q.t2; lay(F); old(0, 0); t.take(null); const mv = MV('bash'), al = ST.align(t, mv, A(.18, .884, 1.02), 250, 0); t.show(true); t.ghost = true; t.C.face.set('yell', 1, 12); t.put([al.s[0], 0, al.s[2] + 4.2], 180); t.go(5, .05); t.v = 4.6; run(walk(t, al.s[0], al.s[2], 5.0, { run: 1, ghost: 1, max: 1.5, near: .25, end: 0, r: .01 })); const st = run((function* () { while (!out() && !t.m) { snd.play('thump', .5, { rate: .7 }); shake(.008, .12); yield .27; } })());
+      shotOf([-1.25, 1.35, -2.5], [.02, 1.05, 1.6], 50, { m: [0, 0, .05], foc: A(0, 0, 1) }); if (!n) tell('最壯的那個撞上來。撞到一座山。'); yield () => out() || Math.hypot(t.p[0] - al.s[0], t.p[2] - al.s[2]) < .34; const a = atk(t, 'bash', A(.18, .884, 1.02), 250, .52, .14); stop(st); go('o_lean', 0, 0, 0, { k: .08 }); shotOf([-2.7, .82, .75], [.05, .92, .75], 50, { m: [.12, 0, 0], foc: A(0, .5, 1) }); yield until(o, 'o_lean', .19);
+      if (!(yield* QT.ask('ring', { w: '靠', t: '圈收到底，按', T: n ? 2.6 : 2.1, slow: .03 }))) return 0;
       tell('');
-      E.mark?.('貼靠',1);
-      cut(u=>({p:add(brace,[-1.53-.12*u,.04,-.36]),t:brace,f:42,foc:h,raw:1}),{k:0});
-      snd.contact('chest',3); shake(.014,.14); buzz(70);
-      // 先看見他被撞得吐氣，反作用力到腳底才離地。
-      slow(.13,90);
-      IS.splat(h,.39,{T:.32});
-      yield {r:.47};
+      // 進步抬膝，鏡頭在落腳前抵達。震腳與撞肩只差一個短拍。
+      slow(.39,90);
+      E.mark?.('進步',1);
+      const sole=A(-.044,.74,.068);
+      cut(u=>({p:add(sole,[-.91,.088,-.33+.17*u]),t:add(sole,[0,.106-.072*ss(0,.33,u),-.035]),
+        f:43,foc:sole,raw:1}),{k:0});
+      yield until(o,'o_lean',.414);
       if(out())return 1;
+      E.mark?.('震腳',1);
+      snd.play('step',.92,{rate:.8}); snd.play('weight',.63,{wet:.16});
+      snd.play('grit',.62,{at:.018}); shake(.006,.085);
+      IS.burst(sole,9,.045,1.45,{T:.31,sm:1});
+      yield until(o,'o_lean',.449);
+      if(out())return 1;
+      const shoulder=()=>mul(add(o.bone('uarmR'),t.bone('uarmL')),.5);
+      cut(u=>{
+        const h=shoulder(), k=ss(.045,.38,u), focus=add(h,mul(sub(t.zone('face'),h),.14+.36*k));
+        return {p:add(focus,[-1.49+.16*k,-.105,1.12+.06*k]),t:focus,f:42,foc:h,foc2:t.head(),raw:1};
+      },{k:0});
+      o.m.to=.508; t.m.to=a.tc-.018;
+      slow(.85,62); yield until(o,'o_lean',.49);
+      if(out())return 1;
+      const h=shoulder();
+      E.mark?.('貼靠',1);
+      t.C.face.set('gasp',1,42);o.C.face.set('focus',.85,22);
+      snd.contact('chest',3); shake(.017,.11); buzz(70);
+      const victim=t.m;
+      slow(.25,90);
+      // 肩背壓住胸，胸椎和頭先後卸力，最後拔腳。
+      try {
+        for(let a=0;a<.32&&!out();a+=E.rd){
+          const k=ss(0,.14,a), neck=ss(.054,.28,a);
+          t.fxA={sp:[-7*k,-12*k,5*k],hd:[8*neck,13*neck,-3*neck],rp:[0,-.032*k,-.036*k]};
+          yield {r:0};
+        }
+      } finally {t.fxA=null;}
+      if(out()||t.m!==victim)return 1;
+      o.m.to=1.56;
       IS.burst(h,9,.23,4.5,{T:.62,d:[0,1.3,4]});
       inkHit([h[0],0,h[2]-.5],1.32);
-      hurl(t,'r_fly',180,2,14.5,2.6,1.15,{t:.10,to:1.5});
+      hurl(t,'r_fly',180,2,12.7,1.47,.91,{t:.10,to:1.5,rate:1.26});
       snd.play('fw3',.57);
-      yield {r:.14}; name('靠','貼山靠');
-      slow(.8, 10); shotOf([.95, 1.5, -2.3], [.1, 2.0, 8], 50, { m: [0, .05, 0], foc: A(0, .5, 1) }); yield .74; snd.play('crack2', 1); snd.play('boom', .7); shake(.05, .5); C.fort.forEach((m, i) => run((function* () { const d = Math.abs(i - 4); yield d * .04; for (let t_ = 0; t_ < 1.1; t_ += E.d) { m.u.uR.value = Math.sin(t_ * 24) * .05 * Math.exp(-t_ * 4) / (1 + d * .6); yield; } m.u.uR.value = 0; })())); IS.burst(A(.3, 16.5, 2), 12, 1.4, 5, { T: 1.2, sm: 1 }); IS.splat(A(.3, 16.2, 2.2), 4.5, { T: 1.1 }); slow(1, 9); yield .75; return 1; }, o, F); tell('');
+      E.mark?.('離地',1);
+      slow(.34,60);yield {r:.075};
+      // 先讓人飛出貼身鏡，再沿發力方向看清腳離地和撞寨門的落點。
+      const flight=t.m;
+      cut(u=>{
+        const k=ss(0,.48,u),h=pel(t),aim=add(h,[0,.21,0]);
+        return {p:add(h,[-2.59-.55*k,-.72,-1.66-.79*k]),t:aim,f:51,foc:h,raw:1};
+      },{k:0});
+      slow(.58,40);
+      yield until(t,'r_fly',.41);
+      if(out()||t.m!==flight)return 1;
+      name('靠','鐵山靠');
+      slow(.96,14);
+      shotOf([1.38,1.24,-1.84],[.1,1.57,9],47,{m:[0,-.19,.77],foc:A(0,12,1)});
+      yield until(t,'r_fly',1.16);
+      if(out())return 1;
+      snd.play('crack2', 1); snd.play('boom', .7); shake(.05, .5); C.fort.forEach((m, i) => run((function* () { const d = Math.abs(i - 4); yield d * .04; for (let t_ = 0; t_ < 1.1; t_ += E.d) { m.u.uR.value = Math.sin(t_ * 24) * .05 * Math.exp(-t_ * 4) / (1 + d * .6); yield; } m.u.uR.value = 0; })())); IS.burst(A(.3, 16.5, 2), 12, 1.4, 5, { T: 1.2, sm: 1 }); IS.splat(A(.3, 16.2, 2.2), 4.5, { T: 1.1 }); slow(1, 9); yield .75; t.take('dao',units.t2.d.wo); return 1; }, o, F); tell('');
     yield* raid(2,units,old,F,elder);
     // ---------- 六、夾：刀落下來 → 兩指一合 → 刀停住發抖 → 斷鋼、落地、退步 ----------
     yield* piece(function* (n) {
