@@ -1,3 +1,4 @@
+import { catchWrist, settleBack } from './hand-contact.js';
 import { moveTitle } from './move-title.js';
 // 打鬥：照出手快慢輪流。輪到自己可以先走位、選人、選打哪裡；對手出手時抓時機擋或閃；伙伴會自己補刀
 import { charge } from './charge.js'; import * as QT from './qte.js';
@@ -80,20 +81,31 @@ const alignTo = (p, mv, t, z, dir) => mv.sh || mv.foot ? ST.alignBody(p, mv, t.z
 E.sepAll = d => {
   if (d <= 0) return; const cine = !B.on; if (cine && !['cine', 'talk'].includes(document.body.dataset.m)) return; const U = (cine ? E.L.map(p => p.su_ ||= { pw: p, hp: 1, cn: 1 }) : [...B.U, ...E.L.filter(p => p.on && !B.U.some(u => u.pw === p)).map(p => p.su_ ||= { pw: p, hp: 1, cn: 1 })]).filter(u => u.pw.on && u.pw.C.group.visible && !u.pw.stepSky && !u.pw.C.hideSep && !u.pw.noSep), n = U.length; if (n < 2) return; { for (const u of U) { if (!u.cn) continue; const n_ = u.pw.m?.n || ''; u.down = /^r_/.test(n_) && !/_up/.test(n_) ? 1 : 0; u.busy = !u.down && !/^r_|guard|hurt|flinch|_d(uck|roll|odge)/.test(n_) && !u.pw.idling; } } const sum = U.map(() => 0);
   const S = U.map(segs);
+  // 刀手弓背時，脊椎膠囊會凸出衣面。只把出掌側交由背部接觸面處理。
+  const limbs=(i,j)=>{
+    const m=U[i].pw.m;
+    return m?.pressBack===U[j].pw && Math.abs(m.t-m.strike.tc)<.17
+      ? S[i].L.filter((_,k)=>k!==3&&k!==5) : S[i].L;
+  };
   const c0_ = (G.cutT ?? 1) < .05 ? .4 : .05; let cap = c0_; const mv = (i, dx, dz) => { const u = U[i], q = Math.hypot(dx, dz); if (q < 1e-4) return 1; if (sum[i] + q > cap) { const k = Math.max(0, cap - sum[i]) / q; if (k < .05) return 0; dx *= k; dz *= k; } const P = Pp(u); if (solidAt(P[0] + dx, P[2] + dz, .15)) return 0; sum[i] += Math.hypot(dx, dz); u.pw.shift(dx, dz); S[i] = segs(u); return 1; };
   const part = (i, j, h, tg) => { const a = U[i], c = U[j], A = Pp(a), C = Pp(c); let dx = h.n[0], dz = h.n[2], q = Math.hypot(dx, dz); if (q < .025) { dx = C[0] - A[0]; dz = C[2] - A[2]; q = Math.hypot(dx, dz) || 1; } else if (dx * (C[0] - A[0]) + dz * (C[2] - A[2]) < 0) { dx = -dx; dz = -dz; } dx *= (h.m + .002) / q; dz *= (h.m + .002) / q; const fr = u => (u.down || u.hp <= 0 ? 1 : !u.busy || /^r_|guard|hurt|flinch|_d(uck|roll|odge)/.test(u.pw.m?.n || '') ? 2 : 0) + (B.cur === u ? -1 : 0) + (u.cn && /^r_/.test(u.pw.m?.n || '') ? 1 : 0), fa = fr(a), fc = fr(c), w = tg || fc > fa ? 1 : fa > fc ? 0 : .5; const go = (u, v, x, z) => mv(u, x, z) || mv(v, -x, -z) || mv(u, -z, x) || mv(u, z, -x); if (w > 0) go(j, i, dx * w, dz * w); if (w < 1) go(i, j, -dx * (1 - w), -dz * (1 - w)); };
   for (let it = 0; it < 9; it++) { let hit = 0;
     for (let i = 0; i < n; i++) { const a = U[i], p = a.pw, w = p.w, wp = w && w.p && w.mode !== 'drop' && w.m.visible; for (let j = 0; j < n; j++) { if (i === j || dist(Pp(a), Pp(U[j])) > 2.8) continue; const c = U[j], tg = a.busy && a.at === c;
         if (wp) { const seg = [[w.k === 'pole' ? p.tip(-1) : p.tip(0), p.tipE(), .012]], h = cross_(seg, [...S[j].T, ...S[j].L], tg ? .012 : 0); if (h) { hit = 1; cap = Math.max(.08, c0_); part(i, j, h, tg); cap = c0_; } }
-        if (j > i && dist(Pp(a), Pp(c)) < 1.7) { const at = tg || c.busy && c.at === a || a.busy && a.hero || c.busy && c.hero, al_ = a.stk || c.stk ? .080 : .035, x = cross_(S[i].T, S[j].T, 0); if (x) { hit = 1; part(i, j, x, 0); } const y = cross_(S[i].L, S[j].T, at ? al_ : 0); if (y) { hit = 1; part(i, j, y, 0); } const z = cross_(S[i].T, S[j].L, at ? al_ : 0); if (z) { hit = 1; part(i, j, z, 0); } } } }
+        if (j > i && dist(Pp(a), Pp(c)) < 1.7) { const at = tg || c.busy && c.at === a || a.busy && a.hero || c.busy && c.hero, al_ = a.stk || c.stk ? .080 : .035, x = cross_(S[i].T, S[j].T, 0); if (x) { hit = 1; part(i, j, x, 0); } const y = cross_(limbs(i,j), S[j].T, at ? al_ : 0); if (y) { hit = 1; part(i, j, y, 0); } const z = cross_(S[i].T, limbs(j,i), at ? al_ : 0); if (z) { hit = 1; part(i, j, z, 0); } } } }
     if (!hit) break; }
   // 打到旁邊去了：不准站進石頭、柱子裡
   for (let i = 0; i < n; i++) { const u = U[i], p = u.pw; let dx = 0, dz = 0, l = 0; const tr = (P, r) => { const q = push([P[0], 0, P[2]], r), x = q[0] - P[0], z = q[2] - P[2], m = Math.hypot(x, z); if (m > l && m < 1.2) { l = m; dx = x; dz = z; } }; if (u.down || u.hp <= 0) { if (p.sol_ > 40 && p.m && p.m.t >= p.m.to - .01) continue; for (const b of ['pelvis', 'spine3', 'head', 'shinL', 'shinR', 'footL', 'footR']) { const P = p.bone(b); if (P[1] - surfH(P[0], P[2]) < .7) tr(P, .15); } p.sol_ = l > .004 ? 0 : (p.sol_ || 0) + 1; } else if (!cine) { p.sol_ = 0; tr(Pp(u), .30); } if (l > .004) { const k = Math.min(1, .05 / l); p.shift(dx * k, dz * k); } }
   // 雙人站位與刀身避讓結算完才校正。只移肘腕，兩腳、臂長及刀柄握姿不變。
   if(!cine) for(const {pw:t} of U){
+    if(t.m?.pressBack)settleBack(t,t.m.pressBack);
     const bind=t.m?.bind;
     if(!bind || bind.a.m!==bind.attack || !t.palm?.R)continue;
     const {a,mv,tc}=bind;
+    if(a.w?.k==='dao' && !mv.thrust && !mv.sh && !mv.foot && !mv.el && !t.w){
+      catchWrist(t,a,bind);
+      continue;
+    }
     const k=ss(-.056,-.003,a.m.t-tc)*(1-ss(.017,.12,t.m.t-bind.stop));
     if(k<=0)continue;
     const [point,radius]=interception(a,t,mv);
@@ -346,7 +358,7 @@ export function* palm(u, T, z, q, o = {}) {
       +release*(elder ? .24 : .18)-novice*.13*(1-ss(.08,.3,x))
       - fatigue*(.17*gather+.22*ss(1,1.25,x));
     return mv.n==='h_push'?lerp(tempo,.78/rt,ss(.56,.68,x)*(1-ss(1.04,1.2,x))):tempo;
-  } }); p.m.effort=fatigue; p.m.novice=novice; p.m.strike = mv; p.m.to = mv.tc; u.mvk = id; moveTitle(mv, p); if (!track && o.ch) chainCam(p, t, dir0, o.ch); else if (!track) strikeCam(p, t, dir0, mv, zone); snd.play('fw' + pick([1, 2, 3]), .8, { at: .02 }); let whoo = 0;
+  } }); p.m.pressBack=o.wheel&&zone==='back'?t:null; p.m.effort=fatigue; p.m.novice=novice; p.m.strike = mv; p.m.to = mv.tc; u.mvk = id; moveTitle(mv, p); if (!track && o.ch) chainCam(p, t, dir0, o.ch); else if (!track) strikeCam(p, t, dir0, mv, zone); snd.play('fw' + pick([1, 2, 3]), .8, { at: .02 }); let whoo = 0;
   // 刀手中門已空，讓出這次送掌的路徑。格擋成功則保留架勢。
   if (t.w?.k==='dao' && !behind && oc==='hit' && (zone==='belly'||zone==='chest')) {
     const w=t.w, attack=p.m;
@@ -365,7 +377,9 @@ export function* palm(u, T, z, q, o = {}) {
       } finally {w.lower=0;}
     })());
   }
-  let zl = null; p.pre = (pw, d) => { const m = pw.m; if (!m || m.n !== mv.n) { pw.pre = null; pw.palm = null; return; } const x = m.t - mv.tc, w = x < 0 ? ss(-.28, -.033, x) : 1; if (d > 0 && x < -.08) { /* 只在進步時跟住，最後落腳到擊中由肩、肘、腕完成。 */ const zc = tz.zone(zone); if (zl) { const ax = zc[0] - zl[0], az = zc[2] - zl[2], q_ = Math.hypot(ax, az); if (q_ > .0008 && q_ < .30) {const k=Math.min(1,d*1.35/q_);slide(u,ax*k,az*k);} } zl = [...zc]; } pw.palm = w > 0 ? ST.palmFx(pw, zone, tz.zone(zone), dir(), w) : null; if (!whoo && x > -.22) { whoo = 1; if (u.hero && !B.o.tale) kiai(q); snd.play('whoosh2', .55, { rate: 1.1 }); } };
+  let zl = null; p.pre = (pw, d) => { const m = pw.m; if (!m || m.n !== mv.n) { pw.pre = null; pw.palm = null; return; } const x = m.t - mv.tc, w = x < 0 ? ss(-.28, -.033, x) : 1; if (d > 0 && x < -.08) { /* 只在進步時跟住，最後落腳到擊中由肩、肘、腕完成。 */ const zc = tz.zone(zone); if (zl) { const ax = zc[0] - zl[0], az = zc[2] - zl[2], q_ = Math.hypot(ax, az); if (q_ > .0008 && q_ < .30) {const k=Math.min(1,d*1.35/q_);slide(u,ax*k,az*k);} } zl = [...zc]; } pw.palm = w > 0 ? ST.palmFx(pw, zone, tz.zone(zone), dir(), w) : null;
+    if(m.pressBack&&pw.palm)pw.palm.R.bend=69;
+     if (!whoo && x > -.22) { whoo = 1; if (u.hero && !B.o.tale) kiai(q); snd.play('whoosh2', .55, { rate: 1.1 }); } };
   if(track && !o.ch && !o.sky && oc==='hit' && (o.wheel || wu>.74 && (zone==='face'||zone==='chest'))){
     yield ()=>p.m?.n!==mv.n||p.m.t>=mv.tc-(o.wheel?.62:.42);
     if(p.m?.n===mv.n){
@@ -492,7 +506,7 @@ function* impact(u, T, zone, z, dir, q, mv, o = {}) {
   E.mark?.('打到 ' + zone + ' ' + mv.n, 2); const TP = [0, .062, .088, .119][lv], DP = [0, .016, .026, .038][lv] * (iron ? .25 : 1), c0 = t.zone(zone); G.hitP = c0; p.rate = 0; t.rate = 0; slow(.18, 60); const pre = p.pre; let k = 0, el = 0; const bone = p.k!=='old' && kill && good && zone === 'chest' && !T.boss; if (u.hero && !o.sky && !iron) impactShot(p,t,dir,zone,lv); else pressCam(p,t,c0,dir,lv,zone);
   snd.contact(zone,lv,iron); if (iron) { snd.play('tok3', .9, { rate: .8 }); snd.play('steel', .3, { rate: .55 }); spark(c0, mul(d, -1), 14); } shake([0, .005, .009, .016][lv], .13); buzz(10 + lv * 9); if (kill && good && !bone) ink(.032, c0); for (let i = 0; i < 6 + lv * 3; i++) { const a = R() * 6.283; dust(c0, [Math.cos(a) * 1.7 - d[0] * .6, Math.sin(a) * 1.7, -d[2] * .6], .035 + R() * .05, .3, .32, { gr: 2.2, dr: 5 }); }
   t.C.face.set(iron ? 'grit' : 'braceHit', 1, 48); const bend = zone === 'belly' ? [4, 8, 9] : zone === 'chest' ? [-2,-5,-6] : zone === 'back' ? [10, -4, -8] : zone.startsWith('rib') ? [9,zone==='ribR'?12:-12,6] : [-5,4,-5], hd = zone === 'face' ? [34, 0, 14] : zone === 'chin' ? [0, -38, 0] : zone.startsWith('shol') ? [0, 14, -16] : [0, 18, 0];
-  p.pre = pw => { const cc = add(t.zone(zone), mul(s, DP * k * .9)); pw.palm = ST.palmFx(pw, zone, cc, dir, 1); pw.palm.rp = [0, -.02 * k, 0]; }; if (bone) { C.bn ||= bones(C); }
+  p.pre = pw => { const cc = add(t.zone(zone), mul(s, DP * k * (pw.m?.pressBack ? .15 : .9))); pw.palm = ST.palmFx(pw, zone, cc, dir, 1); if(pw.m?.pressBack)pw.palm.R.bend=69; pw.palm.rp = [0, -.02 * k, 0]; }; if (bone) { C.bn ||= bones(C); }
   const can = u.hero && good && !kill && !iron && !T.down && !o.sky && !o.free && !B.o.flat && (o.ch || 0) < 2 && S.qi > 0 && !(B.o.easy && S.hits < 4); let ch = 0; const TC = can ? Math.max(TP, .46) : TP; if (can) { B.inp = null; H.counter(1, '追'); }
   u.stk=1;
   while (el<TC) { el+=E.rd; k = 1 - Math.exp(-el / .024); const u_ = Math.min(1, el / TP); if (can && !ch && (B.inp === 'c' || E.auto && E.autoCounter && el > .14)) { ch = 1; H.counter(0); if (el > .16) break; } const neck=ss(.015,TP,el), weight=ss(.019,TP+.014,el), breath=ss(.15,.44,el);
@@ -505,7 +519,7 @@ function* impact(u, T, zone, z, dir, q, mv, o = {}) {
       sp:[side*11*snap,0,-side*7*snap],
       cl:(zone==='belly'?[4,9,4,9]:side?[6,side*7,6,-side*7]:[5,-6,5,-6]).map(v=>v*snap),
       rp:[0,-.052*weight*load,-.036*weight*load] }; dent(C, t.zone(zone), s, DP * k); if (bone) xray(C, el / TP, c0); if (lv === 3 && u_ > .55 && !o.th) { o.th = 1; snd.play('pierce', .5); } yield { r: 0 }; }
-  u.stk = 0; if (can) { H.counter(0); B.inp = null; } if (bone) xray(C, -1); p.rate = t.rate = 1; slow(1,30); p.pre = (pw) => { const m = pw.m; if (!m || m.n !== mv.n) { pw.pre = null; pw.palm = null; return; } const w = 1 - ss(.025, .235, m.t - mv.tc); pw.palm = w > .01 ? ST.palmFx(pw, zone, add(c0, mul(d, .05 + (m.t - mv.tc) * .4)), dir, w) : null; };
+  u.stk = 0; if (can) { H.counter(0); B.inp = null; } if (bone) xray(C, -1); p.rate = t.rate = 1; slow(1,30); p.pre = (pw) => { const m = pw.m; if (!m || m.n !== mv.n) { pw.pre = null; pw.palm = null; return; } const w = 1 - ss(.025, .235, m.t - mv.tc); pw.palm = w > .01 ? ST.palmFx(pw, zone, add(c0, mul(d, m.pressBack ? .006 : .05 + (m.t - mv.tc) * .4)), dir, w) : null; };
   releaseLoad(t,.16,w=>dent(C,w?t.zone(zone):null,s,DP*w));
   if (lv===3 && !iron) {
     // 掌風由接觸點透到背後，腳下的土沿受力方向掠走。
@@ -701,7 +715,17 @@ export function parry(T, a, mv0, left, O, k, ld = 0) { const mv = ld ? { ...mv0,
   t.pre = (pw, d) => { const m = pw.m; if (!attacker || m !== defender || a.m !== attacker || m.t > b.tc + .085) off_ = 1;
     w = clamp(w + (off_ ? -d / .135 : d / Math.max(.055, left * .82))); if (w <= .001 && off_) { pw.palm = null; pw.pre = null; return; } const [live, rd] = interception(a,pw,mv);
     if (!off_) target = mix3(c0, live, ss(-.025, 0, attacker.t - mv.tc));
-    const c = target, N = norm([f[0] * b.N[0] + r[0] * b.N[2], b.N[1], f[2] * b.N[0] + r[2] * b.N[2]]), F = norm([f[0] * b.F[0] + r[0] * b.F[2], b.F[1], f[2] * b.F[0] + r[2] * b.F[2]]), h = pw.bone('spine3'); let q = sub(c, mul(N, rd)); const dd = sub(q, h), l = len(dd); if (l > .72 * pw.s) q = add(h, mul(dd, .72 * pw.s / l)); pw.palm = { R: { w: ss(0, 1, w), c: q, n: N, f: F, e: [-r[0] * .8, -.6, -r[2] * .8] } }; }; return k; }
+    const c = target; let N = norm([f[0] * b.N[0] + r[0] * b.N[2], b.N[1], f[2] * b.N[0] + r[2] * b.N[2]]), F = norm([f[0] * b.F[0] + r[0] * b.F[2], b.F[1], f[2] * b.F[0] + r[2] * b.F[2]]), h = pw.bone('spine3'); let q = sub(c, mul(N, rd)); if(a.w?.k==='dao' && !mv.thrust && !mv.sh && !mv.foot && !mv.el && !t.w){
+      const axis=norm(sub(a.bone('larmR'),a.bone('handR')));
+      const guardN=k==='pin'?add(mul(r,.85),[0,-.52,0]):N;
+      const transverse=sub(guardN,mul(axis,dot(axis,guardN)));
+      if(len(transverse)>.25){
+        const load=ss(-.16,-.048,attacker.t-mv.tc);
+        N=norm(mix3(N,norm(transverse),load));
+        q=mad(mix3(c,mix3(a.bone('handR'),a.bone('larmR'),.30),load),N,-.033);
+      }
+    }
+    const dd = sub(q, h), l = len(dd); if (l > .72 * pw.s) q = add(h, mul(dd, .72 * pw.s / l)); pw.palm = { R: { w: ss(0, 1, w), c: q, n: N, f: F, e: [-r[0] * .8, -.6, -r[2] * .8] } }; }; return k; }
 // ================= 套招：一招接一招，看清楚就擋、就閃，最後一掌收掉 =================
 // 每一招可以怎麼接：pup 往上托、pin 往旁邊撥、pdn 往下按、duck 低頭、jump 跳、side 側身、back 仰身
 const RS = { chop: ['pup', 'side'], diag: ['pup', 'side'], backhand: ['pin', 'duck'], spin: ['duck'], drag: ['back'], feint: ['side', 'pin'], low: ['jump'], kick: ['pdn', 'side'], bash: ['side'], stag: ['back', 'pup'], stab: ['pin', 'side'], rise: ['back', 'pin'], wrap: ['duck'], dslash1: ['pin', 'back'], dslash2: ['side'], dthrust: ['side'],
@@ -816,7 +840,9 @@ function* bindBeat(p,t,mv,dir,side,perfect,read){
       occl(eye,source,[p,t])*.12+Math.abs(dot(v,norm(sub(t.bone('larmR'),source))))*.4;
     return {v,penalty};
   }).sort((a,b)=>a.penalty-b.penalty);
-  const axis=candidates[0].v;
+  const wrist=mv.n==='f_backhand'&&held?.bind&&p.w?.k==='dao'&&!t.w;
+  // 從手背斜上方看向腕骨，兩邊都要看見，前臂不能遮掉拇指。
+  const axis=wrist ? norm(add(add(mul(rgt(dir),.51),mul(f,-.45)),[0,.77,0])) : candidates[0].v;
   if(held?.bind)held.t=clamp(held.t,held.bind.stop-.028,held.bind.stop+.024);
   const pp=p.rate,tt=t.rate;
   try{
@@ -829,9 +855,9 @@ function* bindBeat(p,t,mv,dir,side,perfect,read){
       const k=ss(.04,.44,u), hand=anchor(), eyes=t.zone('face');
       const q=mix3(hand,eyes,low?.045:.092+.24*k);
       const eye=mad(q,axis,(wide?1.58:1.01+.32*k)*room);
-      eye[1]+=(low?.16:-.082)+k*.045;
+      eye[1]+=(wrist?.02:low?.16:-.082)+k*.045;
       return {p:eye,t:q,f:42,foc:hand,foc2:eyes,dof:.072,raw:1};
-    },{k:0});
+    },{k:0,pair:[p,t]});
     const duration=read?.42:.27;
     for(let s=0;s<duration && B.on && p.m===attack && t.m===held;s+=E.rd){
       // 撞上停腕後手肘仍吃力，眼神從腕移到對手。

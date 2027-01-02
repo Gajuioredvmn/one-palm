@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 const root = resolve(process.argv[2] || fileURLToPath(new URL('../../', import.meta.url)))
 const tmp = fs.mkdtempSync(join(os.tmpdir(), 'one-palm-motion-'))
 process.on('exit', () => fs.rmSync(tmp, { force: true, recursive: true }))
-for (const file of ['pawn', 'rig', 'm', 'clip', 'poses', 'joints', 'touch', 'drive', 'body-mechanics', 'strike', 'net', 'caps']) {
+for (const file of ['pawn', 'rig', 'm', 'clip', 'poses', 'joints', 'touch', 'drive', 'body-mechanics', 'hand-contact', 'strike', 'net', 'caps']) {
   const src = join(root, 'dev/js', file + '.js')
   if (fs.existsSync(src)) fs.copyFileSync(src, join(tmp, file + '.js'))
 }
@@ -20,6 +20,42 @@ mock('core.js', "import {surfH,groundH} from './world.js';export {groundH};expor
 mock('alive.js', 'export function alive(){}')
 mock('props.js', 'export function place(){} export function prop(){}')
 const load = file => import(pathToFileURL(join(tmp, file + '.js')))
+// 掌心在腕外，食指根卻穿進前臂。另一手、軸外的指尖都不能推開截腕手。
+{
+  const { forearmClearance } = await load('hand-contact')
+  const pts = [.05,0,.04, .005,0,.04, -.01,.09,.04, -.01,0,.04]
+  const r = { names:['handR','f21R','f23R','handL'], skin(out,_,p,i){out.splice(0,3,...p.slice(i,i+3))} }
+  const attributes = { position:{array:pts}, bi:{array:r.names.flatMap((_,i)=>[i,0,0,0])}, bw:{array:[]} }
+  const hand = { r,C:{geos:{hand:{attributes}}} }
+  const attacker = { s:1,bone:n=>n==='handR'?[0,0,0]:[0,0,.26] }
+  const delta = forearmClearance(hand,attacker,[1,0,0])
+  assert.ok(Math.abs(delta-.022)<1e-6,'截腕應以食指根校正')
+  for(let i=0;i<pts.length;i+=3)pts[i]+=delta
+  assert.ok(forearmClearance(hand,attacker,[1,0,0])<1e-6,'腕面貼住後不再漂移')
+}
+// 平背、受力凹陷、離掌。測試用三角形沿 +Z 退讓，讓小指先於掌心碰到衣面。
+{
+  const { settleBack } = await load('hand-contact')
+  const geo = pts=>({attributes:{position:{array:pts},bi:{array:pts.flatMap((_,i)=>[i,0,0,0])},bw:{array:[]}},index:{array:[0,1,2]}})
+  const skin = (out,_,p,i)=>out.splice(0,3,...p.slice(i,i+3))
+  let wrist
+  const p={m:{t:1,strike:{tc:1}},palm:{R:{n:[0,0,1]}},palmAt:()=>[0,0,0],bone:()=>[0,0,0],
+    r:{names:['handR','f53R'],skin,arm:(s,w)=>{wrist=w[2]},write(){}},
+    C:{geos:{hand:geo([0,0,-.003,.018,0,.015])}}}
+  const dent={x:0,y:0,z:0,w:0}
+  const t={r:{names:['spine3','spine3','spine3'],skin},zone:()=>[0,0,0],
+    C:{geos:{wear:geo([-.04,-.01,0,.04,-.01,0,0,.06,0])},dn:{value:[dent]},dd:{value:{x:0,y:0,z:1}}}}
+  settleBack(p,t)
+  assert.ok(wrist<-.015 && wrist>-.019,'小指應在衣外')
+  dent.w=.01
+  settleBack(p,t)
+  assert.ok(wrist>-.010 && wrist<-.005,'衣面凹陷時手掌應跟上')
+  p.m.t=1.04
+  dent.w=.035
+  wrist=0
+  settleBack(p,t)
+  assert.equal(wrist,0,'離掌後不可吸回背面')
+}
 const asset = file => fs.readFileSync(join(root, 'assets', file + '.json'))
 globalThis.window = globalThis
 globalThis.fetch = async () => new Response(asset('mo'))

@@ -134,6 +134,11 @@ export function shapeStrike(p, tracks, fx) {
   const sink = (short ? .034 : .016) * wind;
   root[1] -= sink + (up ? -.013 : .008) * drive;
   root[2] += (short ? .026 : .013) * (drive - wind);
+  if(m.pressBack){
+    // 切到背門後以腰送肩，腳底留在落腳處，掌根先到。
+    root[2]+=.022*drive;
+    spine[1]+=3.8*drive;
+  }
   if (!round) {
     root[3] += 3.0 * (drive - wind);
     spine[0] += 3.5 * (hand - wind);
