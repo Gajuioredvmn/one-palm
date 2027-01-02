@@ -586,7 +586,8 @@ function detailLens(p,t,dir,kind,sd,mv) {
   const low=kind==='sweep', look=kind==='look', catchHand=kind==='catch';
   const width=clamp(.48/(innerWidth/innerHeight),.92,1.32);
   const shot=u=>{
-    const k=ss(0,look?.91:.62,u), steel=p.tipE(), head=t.zone('face');
+    const k=ss(0,look?.91:.62,u), head=t.zone('face');
+    const steel=p.w?.k==='pole'?p.tip(mv?.e||1):p.tipE();
     let q,eye,focus,fov;
     if(look) {
       // 反掌指令前，看攻方發現空門。由眼神往胸口帶，不反打換邊。
@@ -610,9 +611,14 @@ function detailLens(p,t,dir,kind,sd,mv) {
       // 直刺順刀望去。肩和臉越過中線，刀尖繼續走原來的方向。
       const chest=t.zone('chest');
       focus=mix3(head,chest,.38);
-      q=mix3(focus,steel,.19*(1-k));
-      eye=mad(mad(q,side,(.88+.84*k)*width),f,-1.13+.40*k);
-      eye[1]-=.14; fov=45+4*k;
+      const handle=p.w?.k==='pole'?p.tip(-(mv.e||1)):p.bone('handR');
+      const line=sub(steel,handle);
+      const pass=mad(handle,line,clamp(dot(sub(focus,handle),line)/Math.max(.001,dot(line,line))));
+      const reach=len(sub(pass,focus));
+      q=mix3(focus,pass,Math.min(.38,.135/Math.max(.001,reach))*(1-.42*k));
+      const room=width*(1.68+.64*k+.53*clamp(reach-.16,0,.65));
+      eye=mad(mad(q,side,room),f,-.81+.32*k);
+      eye[1]-=.14; fov=48+3*k;
     }
     return {p:eye,t:q,f:fov,foc:focus,foc2:look?t.head():steel,dof:.095,hand:.04};
   };
